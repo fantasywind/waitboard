@@ -24,6 +24,15 @@ public final class Engine {
     private var deadRepos = Set<RepoRef>()
     private var runnerOrgsGone = Set<String>()
     private var polledAt: Date?
+    /// Last runner-count row written per "org|arch", so a steady count is not written on every poll
+    private var lastCounts: [String: (at: Date, online: Int, busy: Int)] = [:]
+    /// Repos the queue was polled for this round, and the finished runs still to be looked up for the Gantt chart
+    private var queueRepos: [RepoRef] = []
+    private var pendingRuns: [BackfillRun] = []
+    private var listedAt: [String: Date] = [:]
+    private var runnerHistories: [String: RunnerHistory] = [:]
+
+    struct BackfillRun: Equatable { let repo: RepoRef; let id: Int; let workflow: String; let branch: String; let createdAt: Date }
 
     public init(client: GitHubClient = GitHubClient(), history: History = History(), loader: SessionLoader = SessionLoader(), prefs: Prefs = Prefs()) {
         self.client = client; self.history = history; self.loader = loader; self.prefs = prefs
@@ -83,6 +92,8 @@ public final class Engine {
         guard failure != .notLoggedIn else { return }
         pollTrain(now: now)
         pollQueue(repos: watchedRepos(sessions: sessions, contexts: ctx), now: now)
+        backfill(now: now)
+        refreshRunnerHistories(now: now)
         // after everything on screen: a few lookups per poll, so the first poll is not held up
         discoverTrains(repos: watchedRepos(sessions: sessions, contexts: ctx), now: now)
         history.purge(olderThanDays: prefs.historyDays, now: now)
@@ -198,12 +209,14 @@ public final class Engine {
             switch answer {
             case .success(let found):
                 knownArchs[org, default: []].formUnion(found.map(\.arch))  // already normalized by ActionRunner.arch
+                recordCounts(org: org, runners: found, now: now)
                 runners += found
             case .failure(.forbidden): denied.append(org)
             case .failure(.notFound): runnerOrgsGone.insert(org)   // a user account, not an organization
             case .failure: continue
             }
         }
+        queueRepos = Array(jobRepos)
         reconcile(current: jobs, now: now)
         queue = QueueSnapshot(jobs: jobs, runners: runners, runnerOrgsDenied: denied, fetchedAt: now)
     }
@@ -219,7 +232,9 @@ public final class Engine {
         for case let (id, old, j)? in lookedUp {
             guard let start = Date.parseISO(j["started_at"] as? String), let end = Date.parseISO(j["completed_at"] as? String) else { continue }
             history.recordJob(id: id, repo: old.repo.slug, labels: old.labels, workflow: old.workflow,
-                              queuedAt: old.createdAt, startedAt: start, completedAt: end)
+                              queuedAt: old.createdAt, startedAt: start, completedAt: end,
+                              runnerName: (j["runner_name"] as? String) ?? old.runnerName, jobName: (j["name"] as? String) ?? old.name,
+                              runID: old.runID, headBranch: (j["head_branch"] as? String) ?? old.headBranch, conclusion: j["conclusion"] as? String)
         }
         let goneRuns = Set(knownJobs.values.filter { gone.contains($0.id) }.map(\.runID)).subtracting(current.map(\.runID))
         let ranUp = Parallel.map(Array(goneRuns.prefix(6))) { rid -> (Int, ActionJob, [String: Any])? in
@@ -233,6 +248,104 @@ public final class Engine {
                               success: (r["conclusion"] as? String) == "success")
         }
         knownJobs = Dictionary(uniqueKeysWithValues: current.map { ($0.id, $0) })
+    }
+
+    // MARK: runner history
+
+    /// One row per architecture of the organization, read from the runner list this poll already fetched (no extra request).
+    private func recordCounts(org: String, runners: [ActionRunner], now: Date) {
+        let present = runners.filter { $0.online || $0.busy }
+        for arch in knownArchs[org, default: []].union(present.map(\.arch)) {
+            let mine = present.filter { $0.arch == arch }
+            let key = "\(org)|\(arch)"
+            let busy = mine.filter(\.busy).count
+            guard Gantt.shouldRecord(previous: lastCounts[key], online: mine.count, busy: busy, now: now) else { continue }
+            history.recordRunnerCount(org: org, arch: arch, online: mine.count, busy: busy, at: now)
+            lastCounts[key] = (now, mine.count, busy)
+        }
+    }
+
+    /// Fill the spans the app was closed for: finished runs of the watched repos, their jobs fetched once and cached for good.
+    /// A poll spends at most `Backfill.budget` requests and none once the hour is nearly used, so the poll rate never drops for this.
+    private func backfill(now: Date) {
+        guard failure == nil, client.rateFraction.map({ $0 > 0.3 }) ?? true else { return }
+        var budget = Backfill.budget(usedThisHour: usedThisHour)
+        guard budget > 0 else { return }
+        let from = now.addingTimeInterval(-24 * 3600)
+        var windows: [String: [DateInterval]] = [:]
+        for org in Set(queue.runners.map(\.org)) {
+            let spans = Gantt.gaps(samples: history.runnerCounts(org: org, since: from.addingTimeInterval(-Gantt.gapThreshold)).map(\.ts), from: from, to: now)
+            if !spans.isEmpty { windows[org.lowercased()] = spans }
+        }
+        guard !windows.isEmpty else { pendingRuns = []; return }
+
+        // 1. look for runs that finished inside a span nobody was watching (at most half the budget)
+        let due = queueRepos.filter { windows[$0.owner.lowercased()] != nil && listedAt[$0.slug].map { now.timeIntervalSince($0) >= Backfill.listAgain } ?? true }
+        let listing = Backfill.take(due, budget: max(1, budget / 2)).now
+        budget -= listing.count
+        let lists = Parallel.map(listing) { repo -> (RepoRef, Result<RESTResultBox, GitHubFailure>) in
+            let since = (windows[repo.owner.lowercased()] ?? []).map(\.start).min()?.addingTimeInterval(-3 * 3600) ?? from
+            return (repo, attempt { RESTResultBox(json: try self.client.rest(Backfill.listPath(repo: repo.slug, since: since)).json) })
+        }
+        for (repo, answer) in lists {
+            guard case .success(let box) = answer else {
+                if case .failure(.rateLimited) = answer { failure = .rateLimited(resetAt: client.restRate?.resetAt) }
+                continue
+            }
+            listedAt[repo.slug] = now
+            let runs = ((box.json as? [String: Any])?["workflow_runs"] as? [[String: Any]] ?? []).compactMap { r -> BackfillRun? in
+                guard let id = r["id"] as? Int, let end = Date.parseISO(r["updated_at"] as? String),
+                      let start = Date.parseISO(r["run_started_at"] as? String) ?? Date.parseISO(r["created_at"] as? String),
+                      Backfill.overlaps(start: start, end: end, windows: windows[repo.owner.lowercased()] ?? []) else { return nil }
+                return BackfillRun(repo: repo, id: id, workflow: (r["name"] as? String) ?? "", branch: (r["head_branch"] as? String) ?? "", createdAt: start)
+            }
+            let fresh = Set(runs.map(\.id)).subtracting(history.backfilledRuns(among: runs.map(\.id)))
+            pendingRuns += runs.filter { fresh.contains($0.id) && !pendingRuns.contains($0) }
+        }
+
+        // 2. fetch the jobs of the pending runs with what is left of the budget
+        let (batch, later) = Backfill.take(pendingRuns, budget: budget)
+        pendingRuns = later
+        let fetched = Parallel.map(batch) { run -> (BackfillRun, Result<RESTResultBox, GitHubFailure>) in
+            (run, attempt { RESTResultBox(json: try self.client.rest("repos/\(run.repo.slug)/actions/runs/\(run.id)/jobs?per_page=100").json) })
+        }
+        for (run, answer) in fetched {
+            switch answer {
+            case .success(let box):
+                let jobs = ActionsParser.jobs(box.json, repo: run.repo, run: ["id": run.id, "name": run.workflow, "head_branch": run.branch], includeCompleted: true)
+                for j in jobs where j.isSelfHosted && j.status == "completed" {
+                    guard let start = j.startedAt, let end = j.completedAt, let runner = j.runnerName, !runner.hasPrefix("GitHub Actions") else { continue }
+                    history.recordJob(id: j.id, repo: run.repo.slug, labels: j.labels, workflow: run.workflow, queuedAt: j.createdAt, startedAt: start, completedAt: end,
+                                      runnerName: runner, jobName: j.name, runID: run.id, headBranch: run.branch, conclusion: j.conclusion, seenAt: end)
+                }
+                history.markBackfilled(runID: run.id, repo: run.repo.slug, createdAt: run.createdAt)
+            case .failure(.notFound), .failure(.forbidden):
+                history.markBackfilled(runID: run.id, repo: run.repo.slug, createdAt: run.createdAt)
+            case .failure(.rateLimited):
+                failure = .rateLimited(resetAt: client.restRate?.resetAt)
+                pendingRuns.append(run)
+            case .failure: pendingRuns.append(run)
+            }
+        }
+    }
+
+    private struct RESTResultBox { let json: Any }
+
+    /// Jobs and runner counts of the last day per organization, as the panel's usage line and the Gantt chart draw them.
+    private func refreshRunnerHistories(now: Date) {
+        let from = now.addingTimeInterval(-24 * 3600)
+        var out: [String: RunnerHistory] = [:]
+        for org in Set(queue.runners.map(\.org)).sorted() {
+            let hidden = Set(knownArchs[org, default: []].filter { prefs.isRunnerArchHidden(org: org, arch: $0) })
+            var jobs = Dictionary(uniqueKeysWithValues: history.ganttJobs(org: org, since: from).map { ($0.id, $0) })
+            for j in queue.jobs where j.isSelfHosted && j.repo.owner.lowercased() == org.lowercased() && !(j.runnerName ?? "").hasPrefix("GitHub Actions") {
+                jobs[j.id] = GanttJob(id: j.id, repo: j.repo.slug, labels: j.labels, workflow: j.workflow, jobName: j.name, branch: j.headBranch, runner: j.runnerName ?? "",
+                                      conclusion: nil, queuedAt: j.createdAt, startedAt: j.isQueued ? nil : (j.startedAt ?? j.createdAt), completedAt: nil)
+            }
+            let counts = history.runnerCounts(org: org, since: from.addingTimeInterval(-Gantt.gapThreshold))
+            out[org] = RunnerHistory(org: org, jobs: jobs.values.sorted { ($0.queuedAt, $0.id) < ($1.queuedAt, $1.id) }, counts: counts, hiddenArchs: hidden, now: now)
+        }
+        runnerHistories = out
     }
 
     // MARK: output
@@ -258,7 +371,9 @@ public final class Engine {
             prefs: prefs, seenFailures: seenFailures,
             medianJob: { history.medianJob(labels: $0, now: now) }, medianRun: { history.medianRun(repo: $0, workflow: $1) },
             trains: trainConfigs)
-        return BoardBuilder.build(input)
+        var board = BoardBuilder.build(input)
+        board.runnerHistory = runnerHistories
+        return board
     }
 
     public var sessionSummary: (total: Int, running: Int, versions: [String]) {

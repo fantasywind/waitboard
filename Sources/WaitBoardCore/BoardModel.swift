@@ -173,6 +173,8 @@ public struct BoardState: Equatable {
     public var banners: [Banner] = []
     public var results: [CIResult] = []
     public var runnerFull = false
+    /// Per organization: the last day of jobs and runner counts behind the usage line and the Gantt chart
+    public var runnerHistory: [String: RunnerHistory] = [:]
     public var menu: MenuStatus = .idle
     public var failureKeys: [String] = []
 
