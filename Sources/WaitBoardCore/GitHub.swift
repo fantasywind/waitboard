@@ -1,0 +1,222 @@
+// Minimal GitHub client: token from `gh auth token` (memory only), GraphQL, REST with ETag,
+// rate-limit tracking and an hourly usage meter.
+import Foundation
+
+public enum GitHubFailure: Error, Equatable {
+    case notLoggedIn
+    case rateLimited(resetAt: Date?)
+    case offline
+    case forbidden            // e.g. no admin permission for org runners
+    case notFound
+    case http(Int)
+    case malformed
+}
+
+public struct HTTPReply {
+    public let status: Int
+    public let headers: [String: String]
+    public let body: Data
+    public init(status: Int, headers: [String: String], body: Data) { self.status = status; self.headers = headers; self.body = body }
+}
+
+public protocol HTTPTransport {
+    func send(_ request: URLRequest) throws -> HTTPReply
+}
+
+public struct URLSessionTransport: HTTPTransport {
+    public init() {}
+    public func send(_ request: URLRequest) throws -> HTTPReply {
+        let sem = DispatchSemaphore(value: 0)
+        var result: Result<HTTPReply, Error> = .failure(GitHubFailure.offline)
+        var req = request
+        req.timeoutInterval = 20
+        URLSession.shared.dataTask(with: req) { data, resp, err in
+            if let http = resp as? HTTPURLResponse {
+                var h: [String: String] = [:]
+                for (k, v) in http.allHeaderFields { h[String(describing: k).lowercased()] = String(describing: v) }
+                result = .success(HTTPReply(status: http.statusCode, headers: h, body: data ?? Data()))
+            } else if let err { result = .failure(err) }
+            sem.signal()
+        }.resume()
+        sem.wait()
+        return try result.get()
+    }
+}
+
+public struct RateInfo: Equatable {
+    public var limit: Int
+    public var remaining: Int
+    public var resetAt: Date?
+    public var fraction: Double { limit > 0 ? Double(remaining) / Double(limit) : 1 }
+}
+
+/// Rolling one-hour count of what we spent: GraphQL points and REST requests that were not 304.
+public final class UsageMeter {
+    private var graphql: [(Date, Int)] = []
+    private var rest: [Date] = []
+    private let lock = NSLock()
+    public init() {}
+
+    public func recordGraphQL(points: Int, at: Date = Date()) { lock.lock(); graphql.append((at, points)); lock.unlock() }
+    public func recordREST(at: Date = Date()) { lock.lock(); rest.append(at); lock.unlock() }
+
+    public func hourly(now: Date = Date()) -> (graphqlPoints: Int, restCalls: Int) {
+        lock.lock(); defer { lock.unlock() }
+        let cutoff = now.addingTimeInterval(-3600)
+        graphql.removeAll { $0.0 < cutoff }
+        rest.removeAll { $0 < cutoff }
+        return (graphql.reduce(0) { $0 + $1.1 }, rest.count)
+    }
+}
+
+public final class GitHubClient {
+    private let transport: HTTPTransport
+    private let tokenSource: () -> String?
+    private var token: String?
+    private var etags: [String: (etag: String, json: Any)] = [:]
+    private let lock = NSLock()
+    public let usage = UsageMeter()
+    public private(set) var graphqlRate: RateInfo?
+    public private(set) var restRate: RateInfo?
+
+    public init(transport: HTTPTransport = URLSessionTransport(), tokenSource: @escaping () -> String? = GitHubClient.ghToken) {
+        self.transport = transport
+        self.tokenSource = tokenSource
+    }
+
+    /// Lowest remaining fraction across both quotas.
+    public var rateFraction: Double? {
+        let f = [graphqlRate, restRate].compactMap { $0?.fraction }
+        return f.min()
+    }
+
+    // MARK: token
+
+    public static func ghToken() -> String? {
+        if let t = ProcessInfo.processInfo.environment["GH_TOKEN"], !t.isEmpty { return t }
+        let r = Shell.run("gh auth token")
+        return r.status == 0 && !r.output.isEmpty ? r.output : nil
+    }
+
+    private func currentToken(refresh: Bool = false) throws -> String {
+        lock.lock(); defer { lock.unlock() }
+        if refresh || token == nil { token = tokenSource() }
+        guard let t = token else { throw GitHubFailure.notLoggedIn }
+        return t
+    }
+
+    // MARK: requests
+
+    private func perform(_ build: (String) -> URLRequest) throws -> HTTPReply {
+        var retried = false
+        while true {
+            let tok = try currentToken(refresh: retried)
+            let reply: HTTPReply
+            do { reply = try transport.send(build(tok)) } catch let e as GitHubFailure { throw e } catch { throw GitHubFailure.offline }
+            track(reply)
+            if reply.status == 401 {
+                if retried { throw GitHubFailure.notLoggedIn }
+                retried = true
+                continue
+            }
+            return reply
+        }
+    }
+
+    private func track(_ r: HTTPReply) {
+        guard let limit = r.headers["x-ratelimit-limit"].flatMap(Int.init),
+              let rem = r.headers["x-ratelimit-remaining"].flatMap(Int.init) else { return }
+        let reset = r.headers["x-ratelimit-reset"].flatMap(Double.init).map { Date(timeIntervalSince1970: $0) }
+        let info = RateInfo(limit: limit, remaining: rem, resetAt: reset)
+        lock.lock(); defer { lock.unlock() }
+        if r.headers["x-ratelimit-resource"] == "graphql" { graphqlRate = info } else { restRate = info }
+    }
+
+    private func check(_ r: HTTPReply) throws {
+        switch r.status {
+        case 200..<300, 304: return
+        case 403, 429:
+            if r.headers["x-ratelimit-remaining"] == "0" || r.status == 429 {
+                throw GitHubFailure.rateLimited(resetAt: r.headers["x-ratelimit-reset"].flatMap(Double.init).map { Date(timeIntervalSince1970: $0) })
+            }
+            throw GitHubFailure.forbidden
+        case 404: throw GitHubFailure.notFound
+        default: throw GitHubFailure.http(r.status)
+        }
+    }
+
+    public func graphql(_ query: String) throws -> [String: Any] {
+        let reply = try perform { tok in
+            var req = URLRequest(url: URL(string: "https://api.github.com/graphql")!)
+            req.httpMethod = "POST"
+            req.setValue("bearer \(tok)", forHTTPHeaderField: "Authorization")
+            req.setValue("WaitBoard", forHTTPHeaderField: "User-Agent")
+            req.httpBody = try? JSONSerialization.data(withJSONObject: ["query": query])
+            return req
+        }
+        try check(reply)
+        guard let obj = (try? JSONSerialization.jsonObject(with: reply.body)) as? [String: Any] else { throw GitHubFailure.malformed }
+        if let data = obj["data"] as? [String: Any] {
+            if let rl = data["rateLimit"] as? [String: Any], let cost = rl["cost"] as? Int { usage.recordGraphQL(points: cost) }
+            else { usage.recordGraphQL(points: 1) }
+            return data
+        }
+        if let errs = obj["errors"] as? [[String: Any]], errs.contains(where: { ($0["type"] as? String) == "RATE_LIMITED" }) {
+            throw GitHubFailure.rateLimited(resetAt: graphqlRate?.resetAt)
+        }
+        throw GitHubFailure.malformed
+    }
+
+    public struct RESTResult { public let json: Any; public let notModified: Bool }
+
+    /// GET with ETag: an unchanged resource answers 304, which costs no quota, and the cached body is returned.
+    public func rest(_ path: String) throws -> RESTResult {
+        let cached: (etag: String, json: Any)? = { lock.lock(); defer { lock.unlock() }; return etags[path] }()
+        let reply = try perform { tok in
+            var req = URLRequest(url: URL(string: "https://api.github.com/" + path)!)
+            req.setValue("bearer \(tok)", forHTTPHeaderField: "Authorization")
+            req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+            req.setValue("WaitBoard", forHTTPHeaderField: "User-Agent")
+            if let c = cached { req.setValue(c.etag, forHTTPHeaderField: "If-None-Match") }
+            return req
+        }
+        try check(reply)
+        if reply.status == 304, let c = cached { return RESTResult(json: c.json, notModified: true) }
+        usage.recordREST()
+        guard let json = try? JSONSerialization.jsonObject(with: reply.body) else { throw GitHubFailure.malformed }
+        if let etag = reply.headers["etag"] {
+            lock.lock(); etags[path] = (etag, json); lock.unlock()
+        }
+        return RESTResult(json: json, notModified: false)
+    }
+}
+
+public enum Shell {
+    /// Run a command in the user's login shell so PATH matches their terminal (GUI apps get a minimal PATH).
+    @discardableResult
+    public static func run(_ command: String, timeout: TimeInterval = 8) -> (status: Int32, output: String) {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh")
+        p.arguments = ["-lc", command]
+        let out = Pipe()
+        p.standardOutput = out
+        p.standardError = Pipe()
+        p.standardInput = FileHandle.nullDevice
+        do { try p.run() } catch { return (-1, error.localizedDescription) }
+        let killer = DispatchWorkItem { if p.isRunning { p.terminate() } }
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: killer)
+        let data = out.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        killer.cancel()
+        return (p.terminationStatus, String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+}
+
+/// Polling cadence: follows whether anything is running, and backs off when quota gets scarce.
+public enum PollPolicy {
+    public static func interval(active: Bool, rateFraction: Double?, usedThisHour: Int, activeSeconds: Int = 15, idleSeconds: Int = 60) -> TimeInterval {
+        if let f = rateFraction, f <= 0.10 { return 300 }
+        if usedThisHour > 650 { return 300 }
+        return TimeInterval(active ? activeSeconds : idleSeconds)
+    }
+}

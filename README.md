@@ -1,0 +1,111 @@
+# WaitBoard
+
+**A macOS menu bar app that shows what you are waiting on: your Claude Code sessions, their CI checks, self-hosted runner queues and merge trains.**
+
+[繁體中文](README.zh-TW.md)
+
+When several Claude Code sessions each open pull requests, the waiting piles up: which PR is still queued for a runner, which CI run failed while you were elsewhere, which session should be told. WaitBoard puts that on one panel, in the same words GitHub Actions uses, and notifies you when something finishes or breaks.
+
+<p align="center"><img src="docs/images/panel.png" width="400" alt="Menu bar panel"> <img src="docs/images/detail.png" width="520" alt="Pop-up with the checks, queue position and estimate"></p>
+
+- **Menu bar dots**: a fixed 12-slot grid, one dot per running or queued CI run, a red dot for a failure you have not seen yet.
+- **CI checks**: for every PR your sessions work on, per-check status, queue position and an estimate of when it starts and ends, from your own history.
+- **Merge train**: boarded and removed PRs of a [merge train](#merge-train-plugin), with the reason a PR was removed.
+- **Runners**: capacity per organization and architecture, who is running, who is queued and for how long.
+- **Related sessions**: every row names the Claude Code sessions behind it.
+- **Notifications**: CI failed, CI finished, runner queue too long; quiet hours and pause.
+
+macOS 13 or later. MIT licensed. English and Traditional Chinese, following the system language.
+
+## Install
+
+Pick one of the three.
+
+### Homebrew (recommended; signed and notarized)
+
+```bash
+brew tap fantasywind/waitboard https://github.com/fantasywind/waitboard
+brew trust fantasywind/waitboard     # recent Homebrew versions require trusting third-party taps
+brew install --cask waitboard
+```
+
+Update with `brew upgrade`.
+
+### Download
+
+Get `WaitBoard-<version>.zip` from [Releases](https://github.com/fantasywind/waitboard/releases) and move WaitBoard.app to Applications.
+
+### From source
+
+```bash
+git clone https://github.com/fantasywind/waitboard && cd waitboard
+scripts/build-app.sh           # dist/WaitBoard.app (ad-hoc signed; needs Xcode Command Line Tools)
+open dist/WaitBoard.app
+```
+
+### Requirements
+
+- macOS 13 or later.
+- [`gh`](https://cli.github.com) installed and logged in (`gh auth login`). WaitBoard asks it for a token and keeps the token in memory only.
+- Claude Code, for the session side. Without sessions, add repos by hand in Settings and WaitBoard still shows their CI and runners.
+
+Open WaitBoard, allow notifications when macOS asks, and turn on **Settings → General → Open at login**.
+
+## How it finds your repos
+
+WaitBoard reads the session files Claude Code keeps in `~/.claude/jobs` and, for each session's working directory, the `origin` remote in `.git/config`. Every GitHub repo found that way is watched automatically; you can remove it, or add repos by hand. Then it asks GitHub for the checks of the PRs and branches those sessions work on, and for the Actions queue and runners of the watched repos.
+
+Polling is adaptive: every 15 seconds while CI runs, every minute when idle, and it stays under a self-imposed hourly API budget. Runner data needs admin access to the organization; without it the Runners section shows the queued jobs in watched repos only.
+
+## Merge train plugin
+
+A merge train stacks many PRs into one train PR, runs CI once, and squash-merges the members one by one when it is green. It suits repos where PRs spend most of their time queueing for runners. WaitBoard shows trains in its own section; the train itself is a Claude Code plugin in this repo, [`plugins/merge-train`](plugins/merge-train/README.md).
+
+In Claude Code:
+
+```
+/plugin marketplace add fantasywind/waitboard
+/plugin install merge-train@waitboard
+```
+
+Then, in the repo you want to adopt it in, run `/adopt-merge-train`. It checks the prerequisites, copies the integrator script and the member protocol into the repo, writes `.github/merge-train.json`, adjusts your CI conditions, and opens a PR. It asks before it creates labels or pushes anything. Run it again later to upgrade.
+
+Only the person adopting needs the plugin. Teammates and their agents just work in the repo: the integrator script and the protocol skill live inside it. A repo with `.github/merge-train.json` shows up in WaitBoard's train list on its own.
+
+## Configuration
+
+**Settings** (from the panel's footer) has three pages:
+
+| Page | What it holds |
+|---|---|
+| General | Open at login; which notifications you get (CI failed, CI finished, runner queue too long) and for which CI (all, or only those you marked **Notify me when done**); quiet hours |
+| GitHub | The account in use; watched repos; which runner organizations and architectures to query or show |
+| Advanced | Refresh rates; merge train repos; how long history is kept, and clearing it |
+
+Preferences are stored in the app's defaults (`io.github.fantasywind.waitboard`). The wording rules are in [`docs/ui-copy.md`](docs/ui-copy.md).
+
+## Privacy
+
+Everything stays on your Mac. WaitBoard reads local Claude Code session files and git remotes to find repos, and calls the GitHub API (`api.github.com`) with your `gh` token to read checks, queues and runners. It never writes to GitHub, never uploads anything, and has no telemetry or update check. The history it keeps to estimate queue and run times is a SQLite file at `~/Library/Application Support/WaitBoard/history.sqlite`, which you can clear in Settings.
+
+## Development
+
+```bash
+swift test                          # logic tests (language pinned; both languages covered)
+node --test plugins/merge-train/    # merge train kit tests
+scripts/build-app.sh                # dist/WaitBoard.app (ad-hoc signed; --universal for arm64 + x86_64)
+dist/WaitBoard.app/Contents/MacOS/WaitBoard --snapshot /tmp/shots --demo -AppleLanguages '(en)'   # render the panels to PNG
+```
+
+- **Layout**:
+  - `Sources/WaitBoardCore/`: pure logic (parsing, repo mapping, GitHub access, board building, notification planning)
+  - `Sources/WaitBoard/`: AppKit panel, SwiftUI views, settings
+  - `Resources/<lang>.lproj/`: strings; English source text is the key, `zh-Hant` translates it
+  - `plugins/merge-train/` and `.claude-plugin/marketplace.json`: the Claude Code plugin and its marketplace
+  - `VERSION`: the single source of the app version
+  - `Casks/`: the Homebrew cask
+- **Releases**: pushing a tag `vX.Y.Z` that matches `VERSION` builds a universal app, signs it with Developer ID, notarizes and staples it, publishes the zip and checksums, and bumps the cask. The required secrets are listed at the top of [`.github/workflows/release.yml`](.github/workflows/release.yml).
+
+## License
+
+MIT, see [LICENSE](LICENSE).

@@ -1,0 +1,29 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: swift tests
+        run: swift test
+      - name: merge-train kit tests
+        run: node --test plugins/merge-train/
+      - name: check the version file
+        run: grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' VERSION
+      - name: build the app
+        run: scripts/build-app.sh
+      - name: render snapshots
+        run: |
+          app=dist/WaitBoard.app/Contents/MacOS/WaitBoard
+          $app --snapshot shots/en --demo -AppleLanguages '(en)'
+          $app --snapshot shots/zh-Hant --demo -AppleLanguages '(zh-Hant)'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snapshots
+          path: shots

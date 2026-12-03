@@ -1,0 +1,301 @@
+// Status item, panel lifecycle, polling loop and notification hand-off.
+import AppKit
+import Combine
+import SwiftUI
+import WaitBoardCore
+
+final class PanelWindow: NSPanel {
+    init(width: CGFloat, interactive: Bool) {
+        super.init(contentRect: NSRect(x: 0, y: 0, width: width, height: 100), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        level = .popUpMenu
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
+        isMovable = false
+        ignoresMouseEvents = !interactive
+        collectionBehavior = [.canJoinAllSpaces, .transient, .ignoresCycle]
+        let fx = NSVisualEffectView()
+        fx.material = .menu
+        fx.state = .active
+        fx.blendingMode = .behindWindow
+        fx.wantsLayer = true
+        fx.layer?.cornerRadius = 10
+        fx.layer?.masksToBounds = true
+        contentView = fx
+    }
+    override var canBecomeKey: Bool { true }
+}
+
+final class Controller: NSObject {
+    let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    let panel = PanelWindow(width: Metrics.panelWidth, interactive: true)
+    let detail = PanelWindow(width: Metrics.detailWidth, interactive: true)
+    let model = PanelModel(board: BoardState(updatedAt: .distantPast))
+    let history = History()
+    let engine: Engine
+    let notifyEngine: NotifyEngine
+    let notifier = Notifier()
+    let work = DispatchQueue(label: "waitboard.engine")
+    var prefs: Prefs
+    var watcher: DirectoryWatcher?
+    var pollItem: DispatchWorkItem?
+    var lastPoll = Date.distantPast
+    var monitors: [Any] = []
+    var clock: Timer?
+    var bag = Set<AnyCancellable>()
+    var menuStatus: MenuStatus?
+    var appearanceObservation: NSKeyValueObservation?
+    /// Selftest only: a board that polling does not replace
+    var pinnedBoard: BoardState?
+    lazy var hover = HoverIntent<DetailTarget>(
+        schedule: { delay, work in
+            let item = DispatchWorkItem(block: work)
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
+            return { item.cancel() }
+        },
+        onShow: { [weak self] target in self?.show(target) })
+    var detailHost: NSHostingView<DetailView>?
+    var settingsModel: SettingsModel
+
+    override init() {
+        prefs = PrefsStore.load()
+        engine = Engine(history: history, prefs: prefs)
+        notifyEngine = NotifyEngine(store: history)
+        settingsModel = SettingsModel(prefs: prefs)
+        super.init()
+    }
+
+    // MARK: lifecycle
+
+    func start() {
+        notifier.start()
+        notifier.onOpenPanel = { [weak self] row in
+            guard let self else { return }
+            if !self.panel.isVisible { self.toggle() }
+            if let row, let target = DetailTarget.resolve(rowKey: row, in: self.model.board) { self.hover.adopt(target); self.show(target) }
+        }
+        model.onRefresh = { [weak self] in self?.pollNow(force: true) }
+        model.onSettings = { [weak self] in self?.close(); SettingsWindow.shared.show() }
+        model.onQuit = { NSApp.terminate(nil) }
+        model.onMute = { [weak self] in self?.toggleMute() }
+        model.onToggleNotify = { [weak self] id in self?.toggleMark(id) }
+        model.onHoverRow = { [weak self] t, inside in self?.hover.row(t, inside: inside) }
+        model.onHoverPopup = { [weak self] inside in self?.hover.popup(inside: inside) }
+        model.onOpenURL = { openURLString($0) }
+        model.objectWillChange.sink { [weak self] _ in DispatchQueue.main.async { self?.fit(); self?.refreshDetail() } }.store(in: &bag)
+
+        settingsModel.onChange = { [weak self] p in self?.update(replacing: p) }
+        settingsModel.sessionInfo = { [weak self] in self?.work.sync { self?.engine.sessionSummary } ?? (0, 0, []) }
+        settingsModel.usage = { [weak self] in
+            guard let u = self?.engine.client.usage.hourly() else { return (0, 0) }
+            return (u.graphqlPoints, u.restCalls)
+        }
+        settingsModel.repos = { [weak self] in
+            guard let self else { return [] }
+            return self.work.sync { self.engine.watchedRepos(sessions: self.engine.tracked, contexts: self.engine.contexts(for: self.engine.tracked)).map(\.slug) }
+        }
+        settingsModel.runnerCatalog = { [weak self] in
+            guard let self else { return [] }
+            return self.work.sync { self.engine.runnerCatalog() }
+        }
+        settingsModel.detectedTrains = { [weak self] in
+            guard let self else { return [] }
+            return self.work.sync { self.engine.detectedTrainRepos }
+        }
+        settingsModel.queryNotifyPermission = { [weak self] done in self?.notifier.permission(done) ?? done(.unsupported) }
+        settingsModel.openNotificationSettings = { [weak self] in self?.notifier.openSystemSettings() }
+        settingsModel.clearHistoryData = { [weak self] in
+            guard let self else { return }
+            self.work.async { self.history.clearAll() }
+        }
+        settingsModel.fetchRepoCandidates = { [weak self] in
+            guard let client = self?.engine.client else { return .success([]) }
+            return RepoDiscovery.fetchCandidates(client: client)
+        }
+        settingsModel.probeRepo = { [weak self] slug in
+            guard let client = self?.engine.client else { return .notFound }
+            return RepoDiscovery.probe(slug: slug, client: client)
+        }
+        SettingsWindow.shared.model = settingsModel
+
+        statusItem.button?.target = self
+        statusItem.button?.action = #selector(toggle)
+        if let button = statusItem.button {
+            StatusItemLabel.apply(.idle, to: button)
+            // the failure image is not a template, so redraw it when the bar's light/dark appearance changes
+            appearanceObservation = button.observe(\.effectiveAppearance) { [weak self] button, _ in
+                DispatchQueue.main.async { StatusItemLabel.apply(self?.menuStatus ?? .idle, to: button) }
+            }
+        }
+
+        work.async { [weak self] in self?.engine.reloadSessions(); self?.publish() }
+        watcher = DirectoryWatcher(path: homeDirectory + "/.claude/jobs", queue: work) { [weak self] in
+            self?.engine.reloadSessions()
+            self?.publish()
+        }
+        let tick = Timer(timeInterval: 30, repeats: true) { [weak self] _ in
+            self?.work.async { self?.engine.reloadSessions(); self?.publish() }
+        }
+        RunLoop.main.add(tick, forMode: .common)
+        schedulePoll(after: 0)
+    }
+
+    // MARK: data
+
+    /// Runs on the engine queue.
+    func publish() {
+        let now = Date()
+        let board = engine.board(now: now)
+        let notices = notifyEngine.evaluate(board: board, now: now, prefs: engine.prefs)
+        DispatchQueue.main.async { self.apply(board, notices) }
+    }
+
+    func apply(_ board: BoardState, _ notices: [Notice]) {
+        let board = pinnedBoard ?? board
+        model.board = board
+        model.mutedUntil = prefs.mutedUntil
+        if menuStatus != board.menu {
+            menuStatus = board.menu
+            if let button = statusItem.button { StatusItemLabel.apply(board.menu, to: button) }
+        }
+        notifier.deliver(notices)
+    }
+
+    func schedulePoll(after delay: TimeInterval) {
+        pollItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            let started = Date()
+            DispatchQueue.main.async { self.model.isPolling = true }
+            self.engine.poll()
+            self.lastPoll = Date()
+            self.publish()
+            // Keep the spinner up long enough to be seen when a poll is quick.
+            let shown = max(0, 0.6 - Date().timeIntervalSince(started))
+            DispatchQueue.main.asyncAfter(deadline: .now() + shown) { self.model.isPolling = false }
+            self.schedulePoll(after: self.engine.nextInterval())
+        }
+        pollItem = item
+        work.asyncAfter(deadline: .now() + delay, execute: item)
+    }
+
+    func pollNow(force: Bool = false) {
+        if force || Date().timeIntervalSince(lastPoll) > 5 { schedulePoll(after: 0) }
+    }
+
+    // MARK: preferences
+
+    func update(_ change: (inout Prefs) -> Void) {
+        var p = prefs
+        change(&p)
+        update(replacing: p)
+    }
+
+    func update(replacing p: Prefs) {
+        prefs = p
+        PrefsStore.save(p)
+        if settingsModel.prefs != p { settingsModel.prefs = p }
+        work.async { [weak self] in self?.engine.prefs = p; self?.publish() }
+    }
+
+    func toggleMute() {
+        update { $0.mutedUntil = $0.isMuted(Date()) ? nil : Date().addingTimeInterval(3600) }
+    }
+
+    func toggleMark(_ id: String) {
+        update { p in
+            if let i = p.markedTargets.firstIndex(of: id) { p.markedTargets.remove(at: i) } else { p.markedTargets.append(id) }
+        }
+    }
+
+    // MARK: panel
+
+    @objc func toggle() {
+        if panel.isVisible { close(); return }
+        guard let button = statusItem.button, let win = button.window else { return }
+        let seen = Set(model.board.failureKeys)
+        work.async { [weak self] in self?.engine.seenFailures.formUnion(seen); self?.publish() }
+        pollNow()
+        model.now = Date()
+        model.mutedUntil = prefs.mutedUntil
+        model.freezeOrder()
+        let host = NSHostingView(rootView: PanelView(model: model))
+        panel.contentView?.subviews.forEach { $0.removeFromSuperview() }
+        host.frame = NSRect(origin: .zero, size: host.fittingSize)
+        panel.contentView?.addSubview(host)
+        let size = host.fittingSize
+        let anchor = win.frame
+        let screen = win.screen?.visibleFrame ?? NSScreen.main!.visibleFrame
+        let x = min(max(anchor.maxX - size.width, screen.minX + 6), screen.maxX - size.width - 6)
+        panel.setFrame(NSRect(x: x, y: anchor.minY - size.height - 4, width: size.width, height: size.height), display: true)
+        panel.orderFrontRegardless()
+        monitors.append(NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in self?.close() } as Any)
+        monitors.append(NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] e in
+            if e.keyCode == 53 { self?.close(); return nil }
+            return e
+        } as Any)
+        clock = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.model.now = Date() }
+    }
+
+    func close() {
+        panel.orderOut(nil)
+        hover.reset()
+        closeDetail()
+        clock?.invalidate()
+        clock = nil
+        monitors.forEach { NSEvent.removeMonitor($0) }
+        monitors.removeAll()
+    }
+
+    /// Re-measure after the content changed (a row expanded, rows added) keeping the top edge in place.
+    func fit() {
+        guard panel.isVisible, let host = panel.contentView?.subviews.first else { return }
+        let size = host.fittingSize
+        guard abs(size.height - panel.frame.height) > 0.5 else { return }
+        let top = panel.frame.maxY
+        host.frame = NSRect(origin: .zero, size: size)
+        panel.setFrame(NSRect(x: panel.frame.minX, y: top - size.height, width: size.width, height: size.height), display: true)
+    }
+
+    // MARK: detail pop-up
+
+    /// Open the pop-up of `target` beside the panel, lined up with its row; nil closes it. Called by `hover`, never by a click.
+    func show(_ target: DetailTarget?) {
+        guard let target, target.exists(in: model.board), panel.isVisible else { closeDetail(); return }
+        guard target != model.selected else { return }
+        model.selected = target
+        let host = NSHostingView(rootView: DetailView(model: model))
+        detail.contentView?.subviews.forEach { $0.removeFromSuperview() }
+        let size = host.fittingSize
+        guard size.height > 40 else { closeDetail(); return }
+        host.frame = NSRect(origin: .zero, size: size)
+        detail.contentView?.addSubview(host)
+        detailHost = host
+        let screen = panel.screen?.visibleFrame ?? NSScreen.main!.visibleFrame
+        var x = panel.frame.minX - size.width - 6
+        if x < screen.minX + 6 { x = panel.frame.maxX + 6 }
+        let rowTop = panel.frame.maxY - (model.rowFrames[target]?.minY ?? 0)
+        let top = max(min(rowTop, panel.frame.maxY), screen.minY + size.height + 6)
+        detail.setFrame(NSRect(x: x, y: top - size.height, width: size.width, height: size.height), display: true)
+        detail.orderFrontRegardless()
+    }
+
+    func closeDetail() {
+        detail.orderOut(nil)
+        detailHost = nil
+        if model.selected != nil { model.selected = nil }
+        hover.adopt(nil)
+    }
+
+    /// The board changed under an open pop-up: close it when its row is gone, otherwise follow its height.
+    func refreshDetail() {
+        guard let target = model.selected else { return }
+        guard target.exists(in: model.board) else { closeDetail(); return }
+        guard let host = detailHost else { return }
+        let size = host.fittingSize
+        guard abs(size.height - detail.frame.height) > 0.5 else { return }
+        let top = detail.frame.maxY
+        host.frame = NSRect(origin: .zero, size: size)
+        detail.setFrame(NSRect(x: detail.frame.minX, y: top - size.height, width: size.width, height: size.height), display: true)
+    }
+}

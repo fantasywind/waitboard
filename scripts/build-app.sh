@@ -1,0 +1,60 @@
+#!/bin/bash
+# Build WaitBoard.app.
+#   scripts/build-app.sh [--universal] [--out DIR]
+# Environment:
+#   SIGN_IDENTITY   codesign identity (default "-" = ad-hoc, fine for building from source)
+#   BUILD_NUMBER    CFBundleVersion (default: number of commits)
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+OUT="$ROOT/dist"
+UNIVERSAL=0
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --universal) UNIVERSAL=1 ;;
+    --out) OUT="$2"; shift ;;
+    *) echo "unknown option $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+VERSION="$(tr -d '[:space:]' <"$ROOT/VERSION")"
+BUILD="${BUILD_NUMBER:-$(git -C "$ROOT" rev-list --count HEAD 2>/dev/null || echo 1)}"
+SIGN_IDENTITY="${SIGN_IDENTITY:--}"
+
+cd "$ROOT"
+if (( UNIVERSAL )); then
+  swift build -c release --arch arm64 --arch x86_64
+  BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/WaitBoard"
+else
+  swift build -c release
+  BIN="$(swift build -c release --show-bin-path)/WaitBoard"
+fi
+APP="$OUT/WaitBoard.app"
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp "$BIN" "$APP/Contents/MacOS/WaitBoard"
+cp -R "$ROOT/Resources/"*.lproj "$APP/Contents/Resources/"
+cat >"$APP/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key><string>io.github.fantasywind.waitboard</string>
+  <key>CFBundleName</key><string>WaitBoard</string>
+  <key>CFBundleDisplayName</key><string>WaitBoard</string>
+  <key>CFBundleExecutable</key><string>WaitBoard</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundleVersion</key><string>$BUILD</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>zh-Hant</string></array>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>LSUIElement</key><true/>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSHumanReadableCopyright</key><string>MIT License</string>
+</dict></plist>
+PLIST
+# hardened runtime and timestamps only matter for Developer ID (notarization)
+opts=(--force --sign "$SIGN_IDENTITY")
+[[ "$SIGN_IDENTITY" != "-" ]] && opts+=(--options runtime --timestamp)
+codesign "${opts[@]}" "$APP"
+codesign --verify --deep --strict "$APP"
+echo "$APP ($VERSION build $BUILD, signed with $SIGN_IDENTITY)"

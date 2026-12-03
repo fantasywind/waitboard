@@ -1,0 +1,76 @@
+name: release
+# Push a tag vX.Y.Z (matching the VERSION file) to build, sign, notarize and publish.
+# Secrets:
+#   DEVELOPER_ID_P12            base64 of the "Developer ID Application" certificate + key (.p12)
+#   DEVELOPER_ID_P12_PASSWORD   its export password
+#   NOTARY_KEY_P8               base64 of an App Store Connect API key (.p8)
+#   NOTARY_KEY_ID, NOTARY_ISSUER_ID
+# WaitBoard has no in-app updater (HeavyLock's SPARKLE_PRIVATE_KEY / SPARKLE_PUBLIC_KEY are not needed); update with `brew upgrade`.
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: check version
+        run: |
+          v="$(tr -d '[:space:]' <VERSION)"
+          [[ "v$v" == "$GITHUB_REF_NAME" ]] || { echo "tag $GITHUB_REF_NAME does not match VERSION $v"; exit 1; }
+          echo "VERSION=$v" >>"$GITHUB_ENV"
+      - name: tests
+        run: |
+          swift test
+          node --test plugins/merge-train/
+      - name: import signing certificate
+        env:
+          P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+        run: |
+          kc="$RUNNER_TEMP/signing.keychain-db"; kcpw="$(uuidgen)"
+          security create-keychain -p "$kcpw" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$kcpw" "$kc"
+          echo "$P12" | base64 --decode >"$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$kc" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -k "$kcpw" "$kc" >/dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/cert.p12"
+          id="$(security find-identity -v -p codesigning "$kc" | awk -F'"' '/Developer ID Application/ {print $2; exit}')"
+          [[ -n "$id" ]] || { echo "no Developer ID Application identity in the certificate"; exit 1; }
+          echo "SIGN_IDENTITY=$id" >>"$GITHUB_ENV"
+      - name: build
+        run: scripts/build-app.sh --universal
+      - name: notarize
+        env:
+          KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+          KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          ISSUER: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          echo "$KEY_P8" | base64 --decode >"$RUNNER_TEMP/key.p8"
+          ditto -c -k --keepParent dist/WaitBoard.app dist/notarize.zip
+          xcrun notarytool submit dist/notarize.zip --key "$RUNNER_TEMP/key.p8" --key-id "$KEY_ID" --issuer "$ISSUER" --wait
+          xcrun stapler staple dist/WaitBoard.app
+          rm -f dist/notarize.zip "$RUNNER_TEMP/key.p8"
+          spctl --assess --type execute --verbose dist/WaitBoard.app
+      - name: package
+        run: scripts/package-release.sh "$VERSION"
+      - name: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --title "WaitBoard $VERSION" --generate-notes \
+            "dist/WaitBoard-$VERSION.zip" dist/SHA256SUMS
+      - name: update the Homebrew cask
+        run: |
+          sha="$(shasum -a 256 "dist/WaitBoard-$VERSION.zip" | awk '{print $1}')"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main && git checkout main
+          sed -i '' -E "s/^  version \".*\"/  version \"$VERSION\"/; s/^  sha256 \".*\"/  sha256 \"$sha\"/" Casks/waitboard.rb
+          git commit -am "chore(cask): waitboard $VERSION" && git push origin main

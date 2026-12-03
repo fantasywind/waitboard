@@ -1,0 +1,113 @@
+# UI copy table / 介面用字表
+
+WaitBoard follows GitHub Actions: what is running, what is queued, what failed. Few words, little colour. One concept, one word, everywhere (panel, pop-ups, settings, notifications). Every string is an English key in the code (`L("…")`), translated in `Resources/zh-Hant.lproj/Localizable.strings`; the vocabulary constants live in `Sources/WaitBoardCore/Copy.swift`. English is the source and the fallback; Traditional Chinese follows the system language.
+
+WaitBoard 沿用 GitHub Actions 的語彙：什麼在跑、什麼在排隊、什麼失敗。用字少、顏色少，同一個概念在面板、浮窗、設定與通知裡只用同一個詞。程式裡每個字串都以英文為 key（`L("…")`），繁體中文在 `Resources/zh-Hant.lproj/Localizable.strings`。
+
+## Vocabulary / 詞彙
+
+| English | 繁體中文 |
+| --- | --- |
+| CI checks | CI 檢查 |
+| Merge train | 合併列車 |
+| Runners | Runner |
+| Queued / Running / Passed / Failed / Cancelled | 排隊 / 執行中 / 通過 / 失敗 / 已取消 |
+| Removed / Boarded (merge train) | 已移出 / 已上車 |
+| Busy / Idle / Offline (runner) | 忙碌 / 閒置 / 離線 |
+| Related sessions | 相關 session |
+| Open PR / Open run / Notify me when done | 開啟 PR / 開啟 run / 完成時通知我 |
+
+## Rules / 規則
+
+- Section titles are nouns (`CI checks`, `Merge train`, `Runners`). No counts next to them.
+- A row has three things: title (`repo · branch` or `repo · #PR`) with the time on the right, one status line `status · detail` joined with ` · `, and a bar. Anything longer goes in the pop-up.
+- Separator is ` · `. Ellipsis is the single character `…`. Chinese text puts a half-width space between CJK and Latin text or digits (`3 個`, `#130`) and uses full-width parentheses（）.
+- Times on the right of a row share one format (`Fmt.duration`: `8 sec`, `35 min`, `5 hr`, `3 d` / `8 秒`, `35 分`, `5 小時`, `3 天`). Settings spell units out (`min` / `分鐘`).
+- Every row ends with `›` and has a pop-up. Resting the pointer on a row opens the pop-up; clicking the row opens its GitHub page (CI: the run, falling back to the PR or commit; merge train: the PR; runner: the organization's runner settings).
+- Related sessions appear only in pop-ups (`Related sessions: A, B, 1 more` / `相關 session：A、B、另 1 個`), never on a row.
+
+## CI status words / CI 狀態
+
+| Where | Format | English | 繁體中文 |
+| --- | --- | --- | --- |
+| Row, running | `Running · done/total` | Running · 1/4 | 執行中 · 1/4 |
+| Row, queued | `Queued · #N in queue` (position only when known) | Queued · #3 in queue | 排隊 · 第 3 位 |
+| Row, failed | `Failed · first failed check` (`and others (N)` when several) | Failed · gate/e2e and others (2) | 失敗 · gate/e2e 等 2 項 |
+| Row, stale data | status + `data as of HH:mm` | Running · 1/4 · data as of 22:31 | 執行中 · 1/4 · 22:31 的資料 |
+| Pop-up | full status with estimates | Queued · 1/5 passed · #5 in queue · starts in about 40 min | 排隊 · 1/5 通過 · 第 5 位 · 約 40 分後開始 |
+| Queued check time | `queued 51 min` | queued 51 min | 排隊 51 分 |
+
+## Merge train / 合併列車
+
+Row: `repo · #PR`, time since the latest train comment on the right, status `state · detail`.
+
+| State | English | 繁體中文 |
+| --- | --- | --- |
+| Moved out | Removed · Conflicts with #130 #131 | 已移出 · 與 #130 #131 衝突 |
+| Boarded | Boarded · Train #120 · CI Running 3/5 passed | 已上車 · 列車 #120 · CI 執行中 3/5 通過 |
+
+The section header shows the repo (`acme/widget`) on the right. Train comments are summarised from either wording (the English the kit emits, or the older Chinese one), shown in the system language.
+
+## Runners / Runner
+
+- One row per organization: `server.rack` icon, organization name, `›`. No text summary.
+- Under it one capacity bar per architecture with a fixed-width label (`x64`, `ARM64`, `Other` / `其他`): one cell per runner, busy = secondary, idle = pale. A single architecture still shows its bar.
+- `Queued N` / `排隊 N` (orange) right after the organization name, only when its oldest queued job has waited longer than 10 minutes (`RunnerSummary.queueAttention`). Shorter queues show nothing.
+- Pop-up: table of every runner (name, architecture, Busy / Idle / Offline), then running jobs and the queue (`Queued (by creation time)`), with the summary `x64 2/2 busy · ARM64 0/1 · 7 queued · oldest 2 hr` (`x64 2/2 忙碌 · ARM64 0/1 · 排隊 7 個 · 最久 2 小時`) as subtitle.
+
+## Menu bar item / 選單列圖示
+
+Dots only, no text, drawn by `StatusItemLabel` from the structured `MenuStatus` (`running`, `queued`, `unseenFailure`, `offline`, `cells`). A fixed grid of 3 rows x 4 columns = 12 slots, always drawn in full, so the item never changes size: 26x18pt (4pt dots, 2pt gaps, 2pt side padding, grid 22x16pt centred vertically). Slots fill left to right, row by row from the top. Template image (follows the bar's light/dark). The tooltip and accessibility label hold the words (`Running 3, Queued 2`, `GitHub unreachable` / `執行中 3、排隊 2`, `GitHub 無法連線`).
+
+| State | Shows |
+| --- | --- |
+| Running CI | solid dot, one slot each |
+| Queued | same dot at 40% opacity, after the running ones |
+| Empty slot | same dot at 15% opacity; nothing running or queued is eight empty slots |
+| More than 12 | all 12 slots filled in proportion to running : queued (running first, each kept at least one slot while present); no extra symbol, exact numbers in the tooltip and panel |
+| Unseen CI failure | the first slot is a red (`systemRed`) solid dot and takes one slot, the rest follow after it; the item is then a non-template image (ink resolved from the bar's appearance, redrawn when it changes) |
+| GitHub unreachable | the whole image at 35% opacity, shapes unchanged |
+
+One dot = one CI run. Running counts CI rows that are running plus each running merge train once (its members share one run); queued counts CI rows still queued. The red dot disappears when the panel is opened and the item goes back to the template image.
+
+## Colour / 顏色
+
+Greyscale by default: primary text, secondary text, tertiary (time, `›`, section trailing text). Colour only where the user should look:
+
+| Colour | Only for |
+| --- | --- |
+| Red | A failed CI: row icon, the failed segment of the progress bar, the failed check in the pop-up list, the dot on the menu bar item |
+| Orange | A PR moved out of the merge train (row icon); `Queued N` on a runner organization past the threshold |
+
+- CI progress (row bar and the pop-up check list) is the one place with more colour, so progress reads at a glance: passed = green, running = blue (bar segments fade slowly), failed = red, queued and cancelled = pale / secondary. Counts read `N/M passed` (passed checks, not finished ones).
+- Banners (gh not logged in, rate limit, unreadable sessions) use a neutral background.
+- Stale rows (GitHub unreachable) are dimmed and lose red.
+
+## Pop-ups / 浮窗
+
+- Opened by resting the pointer on a row for 0.3 s; moving to another row switches at once; leaving the row and the pop-up closes it after a 0.3 s grace so the pointer can reach its buttons. No click to open or close.
+- The pop-up lines up with its row, on the left of the panel (right when there is no room).
+- CI: title with `@ sha`, PR title, full status, check list, estimate, related sessions, `Open PR`, `Open run`, `Notify me when done`.
+- Merge train: PR title, status, latest train comment verbatim, related sessions, `Open PR`.
+- A PR link is offered only for runs that belong to a PR, not for direct pushes.
+
+## Notifications / 通知
+
+| Event | English title | 繁體中文標題 |
+| --- | --- | --- |
+| CI failed | CI failed · repo #PR | CI 失敗 · repo #PR |
+| CI passed | CI passed · repo #PR | CI 通過 · repo #PR |
+| Several finished together | acme/widget: CI finished for N PRs | acme/widget：N 個 PR 的 CI 已完成 |
+| Runner queue | Runner queue too long · org · arch | Runner 排隊過久 · org · arch |
+| After a pause | While paused: N passed, N failed | 暫停期間：N 個通過、N 個失敗 |
+
+## Settings / 設定
+
+Tabs follow the macOS toolbar convention: General / 一般 (start-up, notifications, quiet hours), GitHub (account, watched repos, runners), Advanced / 進階 (refresh rate, merge train repos, data).
+
+| Control | English | 繁體中文 |
+| --- | --- | --- |
+| Notification toggles | CI failed / CI finished / Runner queue too long | CI 失敗 / CI 完成 / Runner 排隊過久 |
+| CI finished scope | All CI / Only the ones I marked "Notify me when done" | 全部 CI / 只有我勾選「完成時通知我」的 |
+| Runner queue threshold | More than N min (notifications only; the panel's orange mark uses its own fixed 10 minutes) | 超過 N 分鐘 |
+| Quiet hours | During quiet hours only "CI failed" gets through | 勿擾時段內只保留「CI 失敗」 |

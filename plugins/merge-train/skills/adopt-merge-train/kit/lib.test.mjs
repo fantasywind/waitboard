@@ -1,0 +1,299 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { describe, it } from 'node:test';
+import {
+  changedMembers,
+  memberStillValid,
+  splitForks,
+  computeCovered,
+  firstHalf,
+  formatNotifyLine,
+  isOwnAdvance,
+  isSafeRefName,
+  isTrainPr,
+  metaMismatch,
+  sanitizeText,
+  validateCovered,
+  loadConfig,
+  mergedPrefixOf,
+  parseArgs,
+  parseConfig,
+  parseMeta,
+  parseSession,
+  renderBody,
+  selectCandidates,
+  splitRiders,
+  summarizeChecks,
+  trainBranchName,
+  trainTitle,
+} from './lib.mjs';
+
+const pr = (number, labels = []) => ({ number, labels: labels.map(name => ({ name })) });
+
+describe('parseConfig', () => {
+  it('fills defaults for an empty object', () => {
+    const c = parseConfig({});
+    assert.equal(c.base, 'main');
+    assert.equal(c.memberLabel, 'merge-train');
+    assert.equal(c.maxMembers, 8);
+    assert.deepEqual(c.deploy, { branch: 'staging', workflow: null, healthcheckUrl: null, timeoutMinutes: 45 });
+  });
+  it('deploy null disables deploy', () => assert.equal(parseConfig({ deploy: null }).deploy, null));
+  it('merges partial deploy over defaults', () => {
+    const c = parseConfig({ deploy: { branch: 'prod', healthcheckUrl: 'https://x/health' } });
+    assert.deepEqual(c.deploy, { branch: 'prod', workflow: null, healthcheckUrl: 'https://x/health', timeoutMinutes: 45 });
+  });
+  it('accepts overrides', () => {
+    const c = parseConfig({ base: 'develop', maxMembers: 3, trainBranchPrefix: 't/' });
+    assert.equal(c.base, 'develop');
+    assert.equal(c.maxMembers, 3);
+    assert.equal(c.trainBranchPrefix, 't/');
+  });
+  it('rejects bad input', () => {
+    assert.throws(() => parseConfig([]), /JSON object/);
+    assert.throws(() => parseConfig({ maxMembers: 0 }), /maxMembers/);
+    assert.throws(() => parseConfig({ maxMembers: 1.5 }), /maxMembers/);
+    assert.throws(() => parseConfig({ base: '' }), /base/);
+    assert.throws(() => parseConfig({ memberLabel: 'a', failedLabel: 'a' }), /must differ/);
+    assert.throws(() => parseConfig({ deploy: 'x' }), /deploy/);
+    assert.throws(() => parseConfig({ deploy: { timeoutMinutes: -1 } }), /timeoutMinutes/);
+    assert.throws(() => parseConfig({ deploy: { branch: 'main' } }), /deploy\.branch/);
+  });
+  it('does not mutate shared defaults', () => {
+    parseConfig({}).deploy.branch = 'changed';
+    assert.equal(parseConfig({}).deploy.branch, 'staging');
+  });
+});
+
+describe('loadConfig', () => {
+  it('errors when the file is missing', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'mt-'));
+    assert.throws(() => loadConfig(dir), /Config file not found/);
+  });
+  it('errors on invalid JSON and loads valid file', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'mt-'));
+    mkdirSync(path.join(dir, '.github'));
+    writeFileSync(path.join(dir, '.github/merge-train.json'), '{nope');
+    assert.throws(() => loadConfig(dir), /not valid JSON/);
+    writeFileSync(path.join(dir, '.github/merge-train.json'), '{"base":"trunk","deploy":null}');
+    assert.equal(loadConfig(dir).base, 'trunk');
+  });
+});
+
+describe('meta', () => {
+  const config = { base: 'main', deploy: { branch: 'staging' } };
+  const meta = { base: 'abc', members: [{ number: 1, sha: '1234567890abcdef' }], covered: { 5: 1 } };
+  it('round-trips through renderBody and parseMeta', () => {
+    assert.deepEqual(parseMeta(renderBody(meta, ['Next train: #9'], config)), meta);
+  });
+  it('keeps the meta block parseable after the English body text', () => {
+    const body = renderBody(meta, ['Next train: #9'], config);
+    assert.match(body, /^Merge train: /);
+    assert.match(body, /- #1 `123456789`/);
+    assert.deepEqual(parseMeta(body), meta);
+  });
+  it('mentions deploy branch only when configured', () => {
+    assert.match(renderBody(meta, [], config), /staging/);
+    assert.doesNotMatch(renderBody(meta, [], { base: 'main', deploy: null }), /pushed once/);
+  });
+  it('returns null for missing or broken meta', () => {
+    assert.equal(parseMeta('no meta'), null);
+    assert.equal(parseMeta('<!-- merge-train-meta\n{bad\n-->'), null);
+    assert.equal(parseMeta('<!-- merge-train-meta\n{"a":1}\n-->'), null);
+    assert.equal(parseMeta('<!-- merge-train-meta\n{"members":[]}'), null);
+  });
+});
+
+describe('parseSession / notify', () => {
+  it('parses the Session line', () => {
+    assert.equal(parseSession('x\nSession: Release Helper  \ny'), 'Release Helper');
+    assert.equal(parseSession('no session here'), null);
+    assert.equal(parseSession('  Session: indented'), null);
+  });
+  it('formats the notify line', () => {
+    assert.equal(formatNotifyLine(7, 'S1', 'a\n b'), 'MERGE_TRAIN_NOTIFY\t#7\tS1\ta b\n');
+    assert.equal(formatNotifyLine(7, null, 'r'), 'MERGE_TRAIN_NOTIFY\t#7\t(unspecified)\tr\n');
+    assert.equal(formatNotifyLine(7, 'S\n\u0007X', 'r').split('\t')[2], 'S X');
+    assert.equal(formatNotifyLine(7, 'a'.repeat(200), 'r').split('\t')[2].length, 80);
+    assert.equal(formatNotifyLine(7, 's', 'x'.repeat(500)).split('\t')[3].length, 301);
+  });
+});
+
+describe('summarizeChecks', () => {
+  it('summarizes buckets', () => {
+    assert.equal(summarizeChecks([]), 'pending');
+    assert.equal(summarizeChecks([{ bucket: 'pass' }, { bucket: 'skipping' }]), 'success');
+    assert.equal(summarizeChecks([{ bucket: 'pass' }, { bucket: 'pending' }]), 'pending');
+    assert.equal(summarizeChecks([{ bucket: 'pending' }, { bucket: 'fail' }]), 'failure');
+    assert.equal(summarizeChecks([{ bucket: 'cancel' }]), 'failure');
+  });
+});
+
+describe('members ordering and cap', () => {
+  it('sorts by number, drops failed, restricts to only', () => {
+    const pool = [pr(30), pr(10, ['train-failed']), pr(20), pr(5)];
+    assert.deepEqual(selectCandidates(pool, 'train-failed', null).map(p => p.number), [5, 20, 30]);
+    assert.deepEqual(selectCandidates(pool, 'train-failed', [30, 5]).map(p => p.number), [5, 30]);
+  });
+  it('splits riders and deferred and excludes covered', () => {
+    const fresh = [1, 2, 3, 4, 5].map(n => pr(n));
+    const { riders, deferred } = splitRiders(fresh, new Map([[2, 3]]), 3);
+    assert.deepEqual(riders.map(p => p.number), [1, 3, 4]);
+    assert.deepEqual(deferred.map(p => p.number), [5]);
+  });
+  it('firstHalf rounds up', () => {
+    assert.deepEqual(firstHalf([1, 2, 3, 4, 5]), [1, 2, 3]);
+    assert.deepEqual(firstHalf([1, 2]), [1]);
+  });
+});
+
+describe('computeCovered', () => {
+  const ancestors = new Set(['a>b', 'a>c', 'b>c']);
+  const isAncestor = (x, y) => ancestors.has(`${x}>${y}`);
+  const heads = new Map([[1, 'a'], [2, 'b'], [3, 'c'], [4, 'd']]);
+  it('marks subsets once, with the first matching superset', () => {
+    const covered = computeCovered([1, 2, 3, 4].map(n => ({ number: n })), heads, isAncestor);
+    assert.deepEqual([...covered], [[1, 2], [2, 3]]);
+  });
+  it('ignores identical heads', () => {
+    const same = new Map([[1, 'x'], [2, 'x']]);
+    assert.equal(computeCovered([{ number: 1 }, { number: 2 }], same, () => true).size, 0);
+  });
+});
+
+describe('landing helpers', () => {
+  it('mergedPrefixOf stops at the first unmerged member', () => {
+    const states = [
+      { number: 1, state: 'MERGED', mergeCommit: 'm1' },
+      { number: 2, state: 'MERGED', mergeCommit: 'm2' },
+      { number: 3, state: 'OPEN', mergeCommit: null },
+      { number: 4, state: 'MERGED', mergeCommit: 'm4' },
+    ];
+    assert.deepEqual(mergedPrefixOf(states).map(s => s.number), [1, 2]);
+    assert.equal(mergedPrefixOf(states.slice(2, 3)).length, 0);
+    assert.equal(mergedPrefixOf([{ number: 1, state: 'MERGED', mergeCommit: null }]).length, 0);
+    assert.equal(mergedPrefixOf(states.slice(0, 2)).length, 2);
+  });
+  it('isOwnAdvance requires exactly the merged prefix in order', () => {
+    const resumed = [{ mergeCommit: 'm1' }, { mergeCommit: 'm2' }];
+    assert.equal(isOwnAdvance(['m1', 'm2'], resumed), true);
+    assert.equal(isOwnAdvance(['m2', 'm1'], resumed), false);
+    assert.equal(isOwnAdvance(['m1', 'm2', 'x'], resumed), false);
+    assert.equal(isOwnAdvance(['x'], []), false);
+  });
+  it('changedMembers flags moved heads, missing PRs, and honors skip', () => {
+    const meta = [{ number: 1, sha: 'a' }, { number: 2, sha: 'b' }, { number: 3, sha: 'c' }];
+    const current = [{ number: 1, headRefOid: 'a' }, { number: 2, headRefOid: 'z' }];
+    assert.deepEqual(changedMembers(meta, current).map(m => m.number), [2, 3]);
+    assert.deepEqual(changedMembers(meta, current, new Set([3])).map(m => m.number), [2]);
+  });
+  it('changedMembers flags a member whose base is no longer the configured base', () => {
+    const meta = [{ number: 1, sha: 'a' }, { number: 2, sha: 'b' }];
+    const current = [{ number: 1, headRefOid: 'a', baseRefName: 'main' }, { number: 2, headRefOid: 'b', baseRefName: 'develop' }];
+    assert.deepEqual(changedMembers(meta, current, new Set(), 'main').map(m => m.number), [2]);
+    assert.deepEqual(changedMembers(meta, current).map(m => m.number), []);
+  });
+  it('splitForks excludes fork PRs and PRs with a missing origin field', () => {
+    const { allowed, forks } = splitForks([
+      { number: 1, isCrossRepository: false },
+      { number: 2, isCrossRepository: true },
+      { number: 3 },
+    ]);
+    assert.deepEqual(allowed.map(p => p.number), [1]);
+    assert.deepEqual(forks.map(p => p.number), [2, 3]);
+  });
+  it('memberStillValid requires same head, same base and same-repo origin', () => {
+    const ok = { headRefOid: 'a', baseRefName: 'main', isCrossRepository: false };
+    assert.equal(memberStillValid(ok, { sha: 'a' }, 'main'), true);
+    assert.equal(memberStillValid({ ...ok, headRefOid: 'z' }, { sha: 'a' }, 'main'), false);
+    assert.equal(memberStillValid({ ...ok, baseRefName: 'dev' }, { sha: 'a' }, 'main'), false);
+    assert.equal(memberStillValid({ ...ok, isCrossRepository: undefined }, { sha: 'a' }, 'main'), false);
+    assert.equal(memberStillValid(null, { sha: 'a' }, 'main'), false);
+  });
+});
+
+describe('naming', () => {
+  it('builds branch and title', () => {
+    assert.equal(trainBranchName('train/', new Date('2026-12-03T10:15:00.123Z')), 'train/20261203-101500');
+    assert.equal(trainTitle('train:', [{ number: 3 }, { number: 9 }]), 'train: #3 #9');
+  });
+  it('trusts only own-identity, same-repo, prefixed train PRs', () => {
+    const c = { trainTitlePrefix: 'train:', trainBranchPrefix: 'train/' };
+    const ok = { title: 'train: #1', headRefName: 'train/x', isCrossRepository: false, author: { login: 'bot' } };
+    assert.equal(isTrainPr(ok, c, 'bot'), true);
+    assert.equal(isTrainPr({ ...ok, author: { login: 'mallory' } }, c, 'bot'), false);
+    assert.equal(isTrainPr({ ...ok, author: null }, c, 'bot'), false);
+    assert.equal(isTrainPr({ ...ok, isCrossRepository: true }, c, 'bot'), false);
+    assert.equal(isTrainPr({ ...ok, isCrossRepository: undefined }, c, 'bot'), false);
+    assert.equal(isTrainPr({ ...ok, headRefName: 'feat/x' }, c, 'bot'), false);
+    assert.equal(isTrainPr({ ...ok, title: 'feat' }, c, 'bot'), false);
+    assert.equal(isTrainPr(ok, c, ''), false);
+  });
+});
+
+describe('external input hardening', () => {
+  it('validateCovered accepts numeric maps among members', () => {
+    assert.deepEqual(validateCovered({ 5: 1, 6: 2 }, [1, 2]), { 5: 1, 6: 2 });
+    assert.deepEqual(validateCovered(undefined, [1]), {});
+  });
+  it('validateCovered rejects injection and non-members', () => {
+    assert.throws(() => validateCovered({ '--repo=evil/x': 1 }, [1]), /invalid/);
+    assert.throws(() => validateCovered({ 5: '1; rm' }, [1]), /invalid/);
+    assert.throws(() => validateCovered({ 5: -1 }, [1]), /invalid/);
+    assert.throws(() => validateCovered({ 5: 9 }, [1]), /not a member/);
+    assert.throws(() => validateCovered({ 1: 2 }, [1, 2]), /must not also be/);
+    assert.throws(() => validateCovered([1], [1]), /object/);
+  });
+  it('metaMismatch requires local state and equal content', () => {
+    const local = { base: 'b', members: [{ number: 1, sha: 'a' }], covered: { 5: 1, 6: 1 } };
+    assert.match(metaMismatch(null, local), /local state/);
+    assert.match(metaMismatch(local, null), /Cannot read/);
+    assert.equal(metaMismatch(local, { ...local, covered: { 6: 1, 5: 1 } }), null);
+    assert.equal(metaMismatch({ ...local, covered: undefined }, { ...local, covered: {} }), null);
+    assert.match(metaMismatch(local, { ...local, members: [{ number: 1, sha: 'evil' }] }), /does not match/);
+    assert.match(metaMismatch(local, { ...local, base: 'x' }), /does not match/);
+    assert.match(metaMismatch(local, { ...local, members: [...local.members, { number: 2, sha: 'c' }] }), /does not match/);
+    assert.match(metaMismatch(local, { ...local, covered: { 5: 1 } }), /does not match/);
+  });
+  it('isSafeRefName rejects option-like and traversal names', () => {
+    for (const ok of ['main', 'train/x', 'feat/a-b_c.d']) assert.equal(isSafeRefName(ok), true);
+    for (const bad of ['-x', '--upload-pack=x', 'a..b', 'a b', 'a;b', '/abs', 'a//b', 'x.lock', '', 'a$(x)', 5]) assert.equal(isSafeRefName(bad), false);
+  });
+  it('sanitizeText strips control characters and caps length', () => {
+    assert.equal(sanitizeText('a\u001b[31m\tb\nc', 50), 'a [31m b c');
+    assert.equal(sanitizeText('x'.repeat(10), 4), 'xxxx');
+  });
+  it('notify line sanitizes a hostile session name', () => {
+    const line = formatNotifyLine(1, 'evil\tname\u001b[2J', 'r');
+    assert.equal(line.split('\t').length, 4);
+    assert.doesNotMatch(line, /\u001b/);
+  });
+  it('config rejects unsafe refs, workflow names and urls', () => {
+    assert.throws(() => parseConfig({ base: '--force' }), /base/);
+    assert.throws(() => parseConfig({ trainBranchPrefix: 'a b/' }), /trainBranchPrefix/);
+    assert.throws(() => parseConfig({ deploy: { branch: '-x' } }), /deploy\.branch/);
+    assert.throws(() => parseConfig({ deploy: { workflow: '../x' } }), /workflow/);
+    assert.throws(() => parseConfig({ deploy: { healthcheckUrl: 'file:///etc/passwd' } }), /http/);
+    assert.equal(parseConfig({ deploy: { workflow: 'deploy.yml', healthcheckUrl: 'https://a/h' } }).deploy.workflow, 'deploy.yml');
+  });
+  it('parseArgs drops non-positive or fractional PR numbers', () => {
+    assert.deepEqual(parseArgs(['run', '--dry-run', '--simulate', '1,-2,x,3.5,4']).simulate, [1, 4]);
+  });
+});
+
+describe('parseArgs', () => {
+  it('parses run flags', () => {
+    const a = parseArgs(['run', '--dry-run', '--simulate', '12,34', '--no-deploy', '--bisect']);
+    assert.deepEqual([a.command, a.dryRun, a.deploy, a.bisect, a.simulate], ['run', true, false, true, [12, 34]]);
+  });
+  it('parses drop', () => {
+    const a = parseArgs(['drop', '42', '--reason', 'broken']);
+    assert.deepEqual([a.dropNumber, a.reason], [42, 'broken']);
+  });
+  it('defaults', () => {
+    const a = parseArgs(['status']);
+    assert.deepEqual([a.dryRun, a.deploy, a.bisect, a.simulate], [false, true, false, []]);
+  });
+});

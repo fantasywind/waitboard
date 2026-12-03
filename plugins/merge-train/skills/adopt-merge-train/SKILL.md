@@ -1,0 +1,65 @@
+---
+name: adopt-merge-train
+description: Adopt or upgrade a merge train in the current GitHub repo - check prerequisites, copy the integrator script and the member protocol skill, generate .github/merge-train.json, change CI skip conditions, create labels, open a PR. Use when the user asks to adopt, set up, install, or upgrade a merge train (merge queue alternative, stacking PRs so CI runs once), or when CI queues are long and many PRs wait.
+---
+
+# Adopt or upgrade the merge train
+
+Run this in the **target repo**. The kit (scripts, protocol skill, docs) ships inside this skill at `${CLAUDE_SKILL_DIR}/kit` (called `<kit>` below); never ask the user for a path to it.
+The kit version is the `version` in `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json` (called `<version>` below).
+Communicate in the user's language. Follow the target repo's own commit conventions.
+
+Files copied into the target repo (so teammates need no plugin; only the person adopting or upgrading needs it):
+
+| Kit file | Target path | Version stamp line (first line after any frontmatter) |
+| --- | --- | --- |
+| `<kit>/train.mjs` | `tools/merge-train/train.mjs` | `// merge-train kit v<version>` (after the shebang line) |
+| `<kit>/lib.mjs` | `tools/merge-train/lib.mjs` | `// merge-train kit v<version>` |
+| `<kit>/member-skill.md` | `.claude/skills/merge-train/SKILL.md` | `<!-- merge-train kit v<version> -->` (right after the closing `---` of the frontmatter) |
+| `<kit>/integrator-brief.md` | `.claude/skills/merge-train/integrator-brief.md` | `<!-- merge-train kit v<version> -->` (first line) |
+
+Do not copy `lib.test.mjs`. Add the stamp only on the copy, never in the kit.
+
+## Mode detection
+
+If `tools/merge-train/train.mjs` or `.github/merge-train.json` already exists in the target repo, ask whether to **upgrade** (see "Upgrade mode" below). Otherwise follow "Adopt mode".
+
+## Adopt mode
+
+1. **Check prerequisites** (read-only, no need to ask)
+   - `.github/workflows/` has GitHub Actions CI that triggers on PRs.
+   - `gh auth status` is logged in, `gh repo view` works; `node --version` >= 18; `git` present.
+   - Is the bottleneck real? Estimate queue and run time with `gh run list --workflow <ci> --limit 30 --json createdAt,startedAt,updatedAt` (queue = startedAt - createdAt). It is worth it when runners are few or queue time clearly exceeds run time. If not, show the numbers and recommend not adopting (see "When it is not a fit" in `<kit>/ADOPTING.md`).
+   - Default branch name (`gh repo view --json defaultBranchRef`) and whether there is a deploy branch or deploy workflow.
+2. **Ask the user to confirm the settings** (must ask): base, label names, `maxMembers`, whether to deploy (branch, workflow file name, healthcheckUrl). Offer recommended values; write only after they agree.
+3. **Create a feature branch** (local, no need to ask), for example `chore/merge-train`.
+4. **Copy the files** per the table above, with the version stamp. If a target path already exists, ask before overwriting.
+5. **Generate `.github/merge-train.json`**: writing only non-default fields is fine, but the full form is easier to read. If it already exists, ask first.
+6. **Change CI** following `<kit>/ci-snippet.md`: add `types`, `if:` and concurrency to every PR-triggered workflow. List every workflow and job you will change and let the user review; do not miss jobs that occupy runners. Validate YAML with `actionlint` (if available) or `yq`.
+7. **Offline verification**: `node --check tools/merge-train/train.mjs`; `node tools/merge-train/train.mjs status` (read-only GitHub API calls).
+   **Never** run `run` (it writes to GitHub).
+8. **Create labels** (must ask; this writes to the GitHub repo): state the label names and colors, and after approval run `gh label create <memberLabel> ...` and `gh label create <failedLabel> ...`; skip those that exist.
+9. **Commit and open a PR** (must ask before pushing or opening a PR unless the user already authorized it in this session). Split commits by scope following the repo's conventions (CI workflow changes, scripts and config, skill docs). The PR description states why (queue numbers), which workflows changed, and the follow-up steps after merging.
+10. **Hand off the follow-up steps to the user** (explain only, do not do them): after the PR merges, assign an integrator session, run `integrator-brief.md` on a schedule (for example `/loop 15m`), and trial with two small PRs first.
+
+## Upgrade mode
+
+1. Read the `<version>` stamp from each installed file (see the table). Missing stamp means "unknown (pre-stamp install)".
+2. For each file, compare the installed copy with the kit file after removing the stamp line from the installed copy. Show the user a summary: per file, same / different, and the diff for the different ones. Read `.github/merge-train.json` and report any field missing from it that the new kit supports (compare with the defaults in the plugin README); do not change the config without asking.
+3. If everything is identical except stamps, say so and stop (offer to refresh the stamps only).
+4. Ask for approval before writing (must ask; list which files will be overwritten). Local edits the user made to installed files show up in the diff; point them out and let the user decide per file.
+5. On approval: create a branch, overwrite the approved files with the new kit content plus the new stamp, run the offline verification (adopt step 7), re-check `ci-snippet.md` against the repo's workflows for new requirements (report only), then follow adopt steps 9-10 for commit and PR.
+
+## Must ask the user first
+
+- The settings in adopt step 2.
+- Overwriting any file that exists in the target repo (including every file in upgrade mode).
+- Creating labels (adopt step 8).
+- Pushing or opening a PR (unless already authorized this session).
+- Merging a PR, assigning an integrator, adding labels to any PR, or running `train.mjs run` (it merges and deploys).
+
+## Never
+
+- Never modify anything inside the kit or the plugin directory.
+- Never merge the adoption PR for the user or start the integrator.
+- Never disable or rewrite branch protection.

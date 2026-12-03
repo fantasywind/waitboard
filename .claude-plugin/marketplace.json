@@ -1,0 +1,14 @@
+{
+  "name": "waitboard",
+  "description": "Claude Code plugins from the waitboard repo.",
+  "owner": {
+    "name": "fantasywind"
+  },
+  "plugins": [
+    {
+      "name": "merge-train",
+      "source": "./plugins/merge-train",
+      "description": "Adopt or upgrade a merge train in a GitHub repo: stack many PRs into one train PR, run CI once, then squash-merge them one by one."
+    }
+  ]
+}
