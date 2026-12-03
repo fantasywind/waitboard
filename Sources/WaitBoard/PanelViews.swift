@@ -83,33 +83,30 @@ struct RefreshControl: View {
     let isPolling: Bool
     let action: () -> Void
     @State private var hovering = false
-    @State private var angle: Double = 0
 
     var body: some View {
-        Image(systemName: "arrow.clockwise")
-            .font(.system(size: 11, weight: .medium))
-            .foregroundColor(hovering && !isPolling ? .primary : .secondary)
-            .rotationEffect(.degrees(angle))
-            .frame(width: 18, height: 18)
-            .contentShape(Rectangle())
-            .onHover { hovering = $0 }
-            .onTapGesture { if !isPolling { action() } }
-            .onAppear { spin(isPolling) }
-            .onChange(of: isPolling) { spin($0) }
-            .help(isPolling ? L("Refreshing…") : L("Refresh now"))
-            .accessibilityElement()
-            .accessibilityLabel(isPolling ? L("Refreshing") : L("Refresh now"))
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { if !isPolling { action() } }
+        // The angle is derived from the clock, so the glyph stops the moment polling ends.
+        // A repeatForever animation would keep running after its state flips back.
+        TimelineView(.animation(minimumInterval: nil, paused: !isPolling)) { context in
+            Image(systemName: "arrow.clockwise")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundColor(hovering && !isPolling ? .primary : .secondary)
+                .rotationEffect(.degrees(isPolling ? Self.angle(at: context.date) : 0))
+        }
+        .frame(width: 18, height: 18)
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .onTapGesture { if !isPolling { action() } }
+        .help(isPolling ? L("Refreshing…") : L("Refresh now"))
+        .accessibilityElement()
+        .accessibilityLabel(isPolling ? L("Refreshing") : L("Refresh now"))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { if !isPolling { action() } }
     }
 
-    private func spin(_ on: Bool) -> Void {
-        if on {
-            angle = 0
-            withAnimation(.linear(duration: 0.9).repeatForever(autoreverses: false)) { angle = 360 }
-        } else {
-            withAnimation(.easeOut(duration: 0.2)) { angle = 0 }
-        }
+    private static func angle(at date: Date) -> Double {
+        let period = 0.9
+        return date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period * 360
     }
 }
 

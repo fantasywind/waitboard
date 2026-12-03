@@ -40,6 +40,7 @@ final class Controller: NSObject {
     var watcher: DirectoryWatcher?
     var pollItem: DispatchWorkItem?
     var lastPoll = Date.distantPast
+    let gate = RefreshGate()
     var monitors: [Any] = []
     var clock: Timer?
     var bag = Set<AnyCancellable>()
@@ -166,13 +167,16 @@ final class Controller: NSObject {
         let item = DispatchWorkItem { [weak self] in
             guard let self else { return }
             let started = Date()
-            DispatchQueue.main.async { self.model.isPolling = true }
+            // Only a requested refresh or the first poll after the panel opened is shown; background polls stay silent.
+            let visible = self.gate.take()
+            if visible { DispatchQueue.main.async { self.model.isPolling = true } }
             self.engine.poll()
             self.lastPoll = Date()
             self.publish()
-            // Keep the spinner up long enough to be seen when a poll is quick.
-            let shown = max(0, 0.6 - Date().timeIntervalSince(started))
-            DispatchQueue.main.asyncAfter(deadline: .now() + shown) { self.model.isPolling = false }
+            if visible {
+                let shown = RefreshGate.remainingVisible(elapsed: Date().timeIntervalSince(started))
+                DispatchQueue.main.asyncAfter(deadline: .now() + shown) { self.model.isPolling = false }
+            }
             self.schedulePoll(after: self.engine.nextInterval())
         }
         pollItem = item
@@ -180,7 +184,9 @@ final class Controller: NSObject {
     }
 
     func pollNow(force: Bool = false) {
-        if force || Date().timeIntervalSince(lastPoll) > 5 { schedulePoll(after: 0) }
+        guard force || Date().timeIntervalSince(lastPoll) > 5 else { return }
+        gate.arm()
+        schedulePoll(after: 0)
     }
 
     // MARK: preferences
