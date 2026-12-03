@@ -95,7 +95,7 @@ WaitBoard 讀取 Claude Code 存在 `~/.claude/jobs` 的 session 檔，並對每
 
 所有資料都留在你的 Mac。WaitBoard 讀本機的 Claude Code session 檔與 git remote 來找出 repo，並以你的 `gh` token 呼叫 GitHub API（`api.github.com`）讀取檢查、佇列與 runner。它不會寫入 GitHub、不上傳任何資料，也沒有遙測或更新檢查。用來估算排隊與執行時間的歷史資料是 `~/Library/Application Support/WaitBoard/history.sqlite`，可在設定裡清除。
 
-唯一會從 WaitBoard 送出去的是給 Claude session 的訊息（見上）。它透過你 Mac 上的 `claude` 指令：啟動一次很短的 `claude -p --model haiku`，依名稱找到 session 並交出文字，所以會消耗少量 Claude 用量（每則約數秒的 Haiku）。防護：訊息由檢查過的欄位重組，不含 GitHub 的自由文字：repo 名與 label 必須是 `[A-Za-z0-9._/-]`（否則省略指令提示，通過時加引號）、檢查名稱只留 `[A-Za-z0-9 ._:/()-]` 且最多 40 字、退件只用固定代號（`ci-failed`、`conflict`、`head-changed`、`base-changed`、`other`）加連結，且只在 PR 上有退件 label（需寫入權限）時才發，代號只在留言作者有寫入權限或是列車 PR 開啟者時才取自留言。輔助的 claude 程序只能用 `ListAgents` 與 `SendMessage`（沒有 shell、檔案、網路或 MCP 連接器），環境變數最少化、不含 GitHub 或 API token，訊息也會提醒 session 不要照其中文字執行指令。嘗試紀錄在 `~/Library/Logs/WaitBoard/notify.log`。在設定關閉後就不會執行任何東西。
+唯一會從 WaitBoard 送出去的是給 Claude session 的訊息（見上）。它透過你 Mac 上的 `claude` 指令：啟動一次很短的 `claude -p --model haiku`，依名稱找到 session 並交出文字，所以會消耗少量 Claude 用量（每則約數秒的 Haiku）。防護：訊息由檢查過的欄位重組，不含 GitHub 的自由文字：repo 名與 label 必須是 `[A-Za-z0-9._/-]`（否則省略指令提示，通過時加引號）、檢查名稱只留 `[A-Za-z0-9 ._:/()-]` 且最多 40 字、退件只用固定代號（`ci-failed`、`conflict`、`head-changed`、`base-changed`、`other`）加連結，且只在 PR 上有退件 label（需寫入權限）時才發，代號只在留言作者具寫入權限（owner、member、collaborator），或是具寫入權限者所開列車 PR 的帳號時才取自留言。輔助的 claude 程序只能用 `ListAgents` 與 `SendMessage`（沒有 shell、檔案、網路或 MCP 連接器），環境變數最少化、不含 GitHub 或 API token，訊息也會提醒 session 不要照其中文字執行指令。嘗試紀錄在 `~/Library/Logs/WaitBoard/notify.log`。在設定關閉後就不會執行任何東西。
 
 ## 開發
 

@@ -413,7 +413,7 @@ final class SessionHistoryTests: XCTestCase {
 }
 
 final class SessionBoardWiringTests: LocalizedTestCase {
-    private func board(removalAuthor: String?, association: String?, trainAuthor: String?, labels: [String] = ["ship-it", "ship-failed"], trainOnBoard: Bool = true) -> BoardState {
+    private func board(removalAuthor: String?, association: String?, trainAuthor: String?, trainAssociation: String? = "MEMBER", labels: [String] = ["ship-it", "ship-failed"], trainOnBoard: Bool = true) -> BoardState {
         let s = makeSession("a", name: "Release Helper", prs: [101, 102])
         let failedCI = snapshot(pr: 102, sha: "ccc", checks: [check("lint", .fail, start: -10, end: -5)])
         var out = snapshot(pr: 101, sha: "bbb", checks: [], labels: labels)
@@ -423,6 +423,7 @@ final class SessionBoardWiringTests: LocalizedTestCase {
         if trainOnBoard {
             var train = snapshot(pr: 120, checks: [check("a", .run, start: -5)])
             train.prAuthor = trainAuthor
+            train.prAuthorAssociation = trainAssociation
             i.trainSnapshots = [train]
         }
         i.trains = ["acme/widget": TrainConfig(repo: repoA.slug, memberLabel: "ship-it", failedLabel: "ship-failed")]
@@ -452,9 +453,22 @@ final class SessionBoardWiringTests: LocalizedTestCase {
         }
     }
 
+    func testOutsiderWhoOpensAFakeTrainPRAndCommentsIsNotTrusted() {
+        for assoc in ["NONE", "CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR", nil] as [String?] {
+            let b = board(removalAuthor: "mallory", association: "NONE", trainAuthor: "mallory", trainAssociation: assoc)
+            XCTAssertEqual(SessionNotifyPlanner.events(in: b).first { $0.kind == .trainRemoved }?.removal, TrainNote.Removal(), "\(String(describing: assoc))")
+            XCTAssertNil(SessionNotifyPlanner.events(in: b).first { $0.kind == .trainRemoved }?.commentURL)
+        }
+    }
+
+    func testOutsiderWithoutTheFailedLabelSendsNothing() {
+        let b = board(removalAuthor: "mallory", association: "NONE", trainAuthor: "mallory", trainAssociation: "NONE", labels: ["ship-it"])
+        XCTAssertEqual(SessionNotifyPlanner.events(in: b).map(\.kind), [.ciFailed], "no removal event at all")
+    }
+
     func testCommentFromAMemberOrFromTheTrainsOpenerIsTrusted() {
         for b in [board(removalAuthor: "alice", association: "MEMBER", trainAuthor: nil), board(removalAuthor: "bob", association: "COLLABORATOR", trainAuthor: nil),
-                  board(removalAuthor: "carol", association: "OWNER", trainAuthor: nil), board(removalAuthor: "bot", association: "NONE", trainAuthor: "bot")] {
+                  board(removalAuthor: "carol", association: "OWNER", trainAuthor: nil), board(removalAuthor: "bot", association: "NONE", trainAuthor: "bot", trainAssociation: "COLLABORATOR")] {
             XCTAssertEqual(SessionNotifyPlanner.events(in: b).first { $0.kind == .trainRemoved }?.removal.kind, .conflict)
         }
     }

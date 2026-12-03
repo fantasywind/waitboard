@@ -266,13 +266,17 @@ public enum BoardBuilder {
         s.comments.last { $0.body.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("🚂") }?.body
     }
 
-    /// The latest train comment, when it can be taken as the integrator's: written by someone with write access to the repo
-    /// (owner, member, collaborator) or by whoever opened a train PR of this repo (the integrator's own account).
+    /// Roles that can write to the repo
+    static let writeRoles: Set<String> = ["OWNER", "MEMBER", "COLLABORATOR"]
+
+    /// The latest train comment, when it can be taken as the integrator's: its author has a write role in the repo, or it was written by
+    /// the account that opened a train PR of this repo who has a write role too. Train PRs are found from comment text anyone can write,
+    /// so a train PR opened by an outsider vouches for nothing.
     static func integratorComment(_ s: CheckSnapshot, trainSnapshots: [CheckSnapshot]) -> TrainComment? {
         guard let c = s.comments.last(where: { $0.body.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("🚂") }) else { return nil }
-        if let a = c.association, ["OWNER", "MEMBER", "COLLABORATOR"].contains(a) { return c }
-        let trainAuthors = Set(trainSnapshots.filter { $0.target.repo == s.target.repo }.compactMap(\.prAuthor))
-        if let login = c.author, trainAuthors.contains(login) { return c }
+        if let a = c.association, writeRoles.contains(a) { return c }
+        let trusted = Set(trainSnapshots.filter { $0.target.repo == s.target.repo && $0.prAuthorAssociation.map(writeRoles.contains) == true }.compactMap(\.prAuthor))
+        if let login = c.author, trusted.contains(login) { return c }
         return nil
     }
 

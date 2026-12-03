@@ -61,6 +61,8 @@ public struct CheckSnapshot: Equatable {
     public var fetchedAt: Date
     /// Login of whoever opened the PR
     public var prAuthor: String? = nil
+    /// The author's relationship to the repo (GitHub's authorAssociation of the PR)
+    public var prAuthorAssociation: String? = nil
 
     public var failed: [CheckItem] { checks.filter { $0.status == .fail } }
     public var unfinished: [CheckItem] { checks.filter { !$0.status.isComplete } }
@@ -92,7 +94,7 @@ public enum CheckQuery {
             case .pr(let r, let n):
                 parts.append("""
                 t\(i): repository(owner: \(lit(r.owner)), name: \(lit(r.name))) { pullRequest(number: \(n)) {
-                  title url state isDraft headRefName author { login } labels(first: 10) { nodes { name } }
+                  title url state isDraft headRefName author { login } authorAssociation labels(first: 10) { nodes { name } }
                   comments(last: 5) { nodes { body createdAt url author { login } authorAssociation } }
                   commits(last: 1) { nodes { commit { \(commit) } } } } }
                 """)
@@ -123,6 +125,7 @@ public enum CheckQuery {
                                     open: (pr["state"] as? String) == "OPEN", draft: (pr["isDraft"] as? Bool) ?? false,
                                     head: pr["headRefName"] as? String, labels: labels, comments: comments)
                 snap.prAuthor = (pr["author"] as? [String: Any])?["login"] as? String
+                snap.prAuthorAssociation = pr["authorAssociation"] as? String
                 out[t] = snap
             case .branch:
                 let node = (repo["ref"] as? [String: Any])?["target"] as? [String: Any]
