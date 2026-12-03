@@ -73,13 +73,19 @@ WaitBoard 讀取 Claude Code 存在 `~/.claude/jobs` 的 session 檔，並對每
 
 只有負責採用的人需要安裝 plugin。團隊成員與他們的 agent 進到 repo 就能參與：整合器腳本與協定 skill 都在 repo 裡。有 `.github/merge-train.json` 的 repo 會自動出現在 WaitBoard 的列車清單。
 
+## 通知你的 Claude session
+
+本機 Claude Code session 推的 PR 一有結果，WaitBoard 可以把訊息送進那個 session 叫醒它處理：CI 失敗（失敗的檢查、PR 連結、`gh run view --log-failed` 提示）、CI 通過（可以合併或上車）、被合併列車退件（原因與重掛 label 的指令）。同一支 PR 三分鐘內的結果合併成一則，每個結果只送一次，WaitBoard 啟動前就已存在的結果不補發。session 正在忙時訊息會排隊。
+
+預設開啟，可在「設定 › 一般 › 通知 Claude session」關閉，或只通知失敗與退件。只送本機的 session，也只送它自己推的 PR。
+
 ## 設定
 
 **設定**（面板底部）有三頁：
 
 | 頁面 | 內容 |
 |---|---|
-| 一般 | 登入時開啟；要收哪些通知（CI 失敗、CI 完成、Runner 排隊過久）、針對哪些 CI（全部，或只有你勾選「完成時通知我」的）；勿擾時段 |
+| 一般 | 登入時開啟；要收哪些通知（CI 失敗、CI 完成、Runner 排隊過久）、針對哪些 CI（全部，或只有你勾選「完成時通知我」的）；通知 Claude session；勿擾時段 |
 | GitHub | 使用中的帳號；監看的 repo；要查詢或顯示哪些 runner 組織與架構 |
 | 進階 | 更新頻率；合併列車 repo；歷史資料保留多久與清除 |
 
@@ -88,6 +94,8 @@ WaitBoard 讀取 Claude Code 存在 `~/.claude/jobs` 的 session 檔，並對每
 ## 隱私
 
 所有資料都留在你的 Mac。WaitBoard 讀本機的 Claude Code session 檔與 git remote 來找出 repo，並以你的 `gh` token 呼叫 GitHub API（`api.github.com`）讀取檢查、佇列與 runner。它不會寫入 GitHub、不上傳任何資料，也沒有遙測或更新檢查。用來估算排隊與執行時間的歷史資料是 `~/Library/Application Support/WaitBoard/history.sqlite`，可在設定裡清除。
+
+唯一會從 WaitBoard 送出去的是給 Claude session 的訊息（見上）。它透過你 Mac 上的 `claude` 指令：啟動一次很短的 `claude -p --model haiku`，依名稱找到 session 並交出文字，所以會消耗少量 Claude 用量（每則約數秒的 Haiku）。子程序只拿到讓 claude 找到你登入所需的環境變數，以及 GitHub token（若有）。訊息只含 repo、PR 號、檢查名稱、簡短原因與連結；來自 GitHub 的文字會壓成一行、截斷在 300 字，訊息也會提醒 session 不要照其中文字執行指令。嘗試紀錄在 `~/Library/Logs/WaitBoard/notify.log`。在設定關閉後就不會執行任何東西。
 
 ## 開發
 

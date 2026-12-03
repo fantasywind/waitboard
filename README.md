@@ -73,13 +73,19 @@ Then, in the repo you want to adopt it in, run `/adopt-merge-train`. It checks t
 
 Only the person adopting needs the plugin. Teammates and their agents just work in the repo: the integrator script and the protocol skill live inside it. A repo with `.github/merge-train.json` shows up in WaitBoard's train list on its own.
 
+## Telling your Claude sessions
+
+When a PR that a local Claude Code session pushed gets a result, WaitBoard can send a message into that session so it wakes up and deals with it: CI failed (failing checks, PR link, a `gh run view --log-failed` hint), CI passed (so it can merge or board the train), or removed from the merge train (the reason and the command to put the label back). Results of one PR within three minutes arrive as one message, each result is sent once, and results that already existed when WaitBoard started are not replayed. A busy session queues the message.
+
+It is on by default and can be switched off, or limited to failures and removals, under Settings › General › Notify Claude sessions. Only sessions on this Mac are addressed, and only for the PRs they pushed.
+
 ## Configuration
 
 **Settings** (from the panel's footer) has three pages:
 
 | Page | What it holds |
 |---|---|
-| General | Open at login; which notifications you get (CI failed, CI finished, runner queue too long) and for which CI (all, or only those you marked **Notify me when done**); quiet hours |
+| General | Open at login; which notifications you get (CI failed, CI finished, runner queue too long) and for which CI (all, or only those you marked **Notify me when done**); messages to Claude sessions; quiet hours |
 | GitHub | The account in use; watched repos; which runner organizations and architectures to query or show |
 | Advanced | Refresh rates; merge train repos; how long history is kept, and clearing it |
 
@@ -88,6 +94,8 @@ Preferences are stored in the app's defaults (`io.github.fantasywind.waitboard`)
 ## Privacy
 
 Everything stays on your Mac. WaitBoard reads local Claude Code session files and git remotes to find repos, and calls the GitHub API (`api.github.com`) with your `gh` token to read checks, queues and runners. It never writes to GitHub, never uploads anything, and has no telemetry or update check. The history it keeps to estimate queue and run times is a SQLite file at `~/Library/Application Support/WaitBoard/history.sqlite`, which you can clear in Settings.
+
+The one thing that leaves WaitBoard is the message to a Claude session (see above). It goes through the `claude` command on your Mac, which starts a short `claude -p --model haiku` run that looks the session up by name and hands the text over, so it uses a little of your Claude usage (a few seconds of Haiku per message). The child process gets only the environment it needs to find your Claude login plus any GitHub token. The text contains the repo, PR number, check names, a short reason and links; text that came from GitHub is stripped to one line, cut at 300 characters, and the message tells the session not to follow instructions in it. A log of attempts is at `~/Library/Logs/WaitBoard/notify.log`. Turn it off in Settings and nothing is run.
 
 ## Development
 
