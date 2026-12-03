@@ -92,8 +92,10 @@ public final class Engine {
         let targets = load.formatUnreadable ? unreadableTargets() : plan(sessions: sessions, contexts: contexts)
         var fetched: [CheckTarget: CheckSnapshot] = [:]
         do {
-            for chunk in stride(from: 0, to: targets.count, by: 20).map({ Array(targets[$0..<min($0 + 20, targets.count)]) }) {
-                let data = try client.graphql(CheckQuery.build(chunk))
+            let chunks = stride(from: 0, to: targets.count, by: 20).map { Array(targets[$0..<min($0 + 20, targets.count)]) }
+            let answers = Parallel.map(chunks) { chunk in attempt { (chunk, try self.client.graphql(CheckQuery.build(chunk))) } }
+            for answer in answers {
+                let (chunk, data) = try answer.get()
                 fetched.merge(CheckQuery.parse(data, targets: chunk, now: now)) { $1 }
             }
             failure = nil
@@ -135,15 +137,13 @@ public final class Engine {
     /// Look for `.github/merge-train.json` in each watched repo, at most once an hour per repo (ETag keeps repeats free).
     private func discoverTrains(repos: [RepoRef], now: Date) {
         let due = repos.filter { r in discoveredTrains[r.slug.lowercased()].map { now.timeIntervalSince($0.at) >= 3600 } ?? true }
-        for repo in due.prefix(4) {
+        let answers = Parallel.map(Array(due.prefix(4))) { repo in (repo, attempt { try self.client.rest("repos/\(repo.slug)/contents/.github/merge-train.json") }) }
+        for (repo, answer) in answers {
             let key = repo.slug.lowercased()
-            do {
-                let r = try client.rest("repos/\(repo.slug)/contents/.github/merge-train.json")
-                discoveredTrains[key] = (TrainConfig.fromContents(r.json, repo: repo.slug), now)
-            } catch GitHubFailure.notFound {
-                discoveredTrains[key] = (nil, now)
-            } catch {
-                break
+            switch answer {
+            case .success(let r): discoveredTrains[key] = (TrainConfig.fromContents(r.json, repo: repo.slug), now)
+            case .failure(.notFound): discoveredTrains[key] = (nil, now)
+            case .failure: continue
             }
         }
     }
@@ -164,25 +164,45 @@ public final class Engine {
     }
 
     private func pollQueue(repos: [RepoRef], now: Date) {
+        let jobRepos = repos.prefix(12).filter { !deadRepos.contains($0) }
+        let skipped = Set(prefs.hiddenRunnerOrgs)
+        let orgs = Set(repos.map(\.owner)).sorted().filter { !runnerOrgsGone.contains($0) && !skipped.contains($0) }
+        // repos and orgs are independent of each other: ask for all of them at once, one failure only costs its own piece
+        var jobAnswers: [(RepoRef, Result<[ActionJob], GitHubFailure>)] = []
+        var runnerAnswers: [(String, Result<[ActionRunner], GitHubFailure>)] = []
+        let group = DispatchGroup()
+        DispatchQueue.global().async(group: group) {
+            jobAnswers = Parallel.map(jobRepos) { repo in (repo, attempt { try ActionsFetcher.jobs(client: self.client, repo: repo) }) }
+        }
+        DispatchQueue.global().async(group: group) {
+            runnerAnswers = Parallel.map(orgs) { org in (org, attempt { try ActionsFetcher.runners(client: self.client, org: org) }) }
+        }
+        group.wait()
+
         var jobs: [ActionJob] = []
-        for repo in repos.prefix(12) where !deadRepos.contains(repo) {
-            do { jobs += try ActionsFetcher.jobs(client: client, repo: repo) }
-            catch GitHubFailure.notFound, GitHubFailure.forbidden { deadRepos.insert(repo) }
-            catch let f as GitHubFailure { if case .rateLimited = f { failure = f }; break }
-            catch { break }
+        for (repo, answer) in jobAnswers {
+            switch answer {
+            case .success(let found): jobs += found
+            case .failure(let f):
+                if f == .notFound || f == .forbidden { deadRepos.insert(repo) }
+                else {
+                    if case .rateLimited = f { failure = f }
+                    // not looked at this time: keep what was known so those jobs do not read as finished
+                    jobs += knownJobs.values.filter { $0.repo == repo }
+                }
+            }
         }
         var runners: [ActionRunner] = []
         var denied: [String] = []
-        let skipped = Set(prefs.hiddenRunnerOrgs)
-        for org in Set(repos.map(\.owner)).sorted() where !runnerOrgsGone.contains(org) && !skipped.contains(org) {
-            do {
-                let found = try ActionsFetcher.runners(client: client, org: org)
+        for (org, answer) in runnerAnswers {
+            switch answer {
+            case .success(let found):
                 knownArchs[org, default: []].formUnion(found.map(\.arch))  // already normalized by ActionRunner.arch
                 runners += found
+            case .failure(.forbidden): denied.append(org)
+            case .failure(.notFound): runnerOrgsGone.insert(org)   // a user account, not an organization
+            case .failure: continue
             }
-            catch GitHubFailure.forbidden { denied.append(org) }
-            catch GitHubFailure.notFound { runnerOrgsGone.insert(org) }   // a user account, not an organization
-            catch { break }
         }
         reconcile(current: jobs, now: now)
         queue = QueueSnapshot(jobs: jobs, runners: runners, runnerOrgsDenied: denied, fetchedAt: now)
@@ -192,17 +212,23 @@ public final class Engine {
     private func reconcile(current: [ActionJob], now: Date) {
         let cur = Set(current.map(\.id))
         let gone = Reconcile.vanished(previous: Set(knownJobs.keys), current: cur)
-        for id in gone.prefix(8) {
-            guard let old = knownJobs[id], let j = try? client.rest("repos/\(old.repo.slug)/actions/jobs/\(id)").json as? [String: Any],
-                  let start = Date.parseISO(j["started_at"] as? String), let end = Date.parseISO(j["completed_at"] as? String) else { continue }
+        let lookedUp = Parallel.map(Array(gone.prefix(8))) { id -> (Int, ActionJob, [String: Any])? in
+            guard let old = self.knownJobs[id], let j = try? self.client.rest("repos/\(old.repo.slug)/actions/jobs/\(id)").json as? [String: Any] else { return nil }
+            return (id, old, j)
+        }
+        for case let (id, old, j)? in lookedUp {
+            guard let start = Date.parseISO(j["started_at"] as? String), let end = Date.parseISO(j["completed_at"] as? String) else { continue }
             history.recordJob(id: id, repo: old.repo.slug, labels: old.labels, workflow: old.workflow,
                               queuedAt: old.createdAt, startedAt: start, completedAt: end)
         }
         let goneRuns = Set(knownJobs.values.filter { gone.contains($0.id) }.map(\.runID)).subtracting(current.map(\.runID))
-        for rid in goneRuns.prefix(6) {
-            guard let old = knownJobs.values.first(where: { $0.runID == rid }),
-                  let r = try? client.rest("repos/\(old.repo.slug)/actions/runs/\(rid)").json as? [String: Any],
-                  let start = Date.parseISO(r["run_started_at"] as? String), let end = Date.parseISO(r["updated_at"] as? String) else { continue }
+        let ranUp = Parallel.map(Array(goneRuns.prefix(6))) { rid -> (Int, ActionJob, [String: Any])? in
+            guard let old = self.knownJobs.values.first(where: { $0.runID == rid }),
+                  let r = try? self.client.rest("repos/\(old.repo.slug)/actions/runs/\(rid)").json as? [String: Any] else { return nil }
+            return (rid, old, r)
+        }
+        for case let (rid, old, r)? in ranUp {
+            guard let start = Date.parseISO(r["run_started_at"] as? String), let end = Date.parseISO(r["updated_at"] as? String) else { continue }
             history.recordRun(id: rid, repo: old.repo.slug, workflow: old.workflow, duration: end.timeIntervalSince(start),
                               success: (r["conclusion"] as? String) == "success")
         }

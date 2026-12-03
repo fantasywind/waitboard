@@ -57,3 +57,46 @@ public func median(_ xs: [Double]) -> Double? {
 }
 
 public func shortSHA(_ sha: String) -> String { String(sha.prefix(7)) }
+
+/// Runs independent blocking jobs side by side and returns their results in input order.
+public enum Parallel {
+    /// At most `limit` jobs run at once. Each job's result is stored in its own slot, so nothing is shared while they run.
+    public static func map<T, R>(_ items: [T], limit: Int = 6, _ work: @escaping (T) -> R) -> [R] {
+        guard items.count > 1 else { return items.map(work) }
+        let results = ResultSlots<R>(count: items.count)
+        let next = Counter()
+        let group = DispatchGroup()
+        for _ in 0..<min(max(limit, 1), items.count) {
+            DispatchQueue.global(qos: .userInitiated).async(group: group) {
+                while true {
+                    let i = next.take()
+                    if i >= items.count { return }
+                    results.set(i, work(items[i]))
+                }
+            }
+        }
+        group.wait()
+        return results.all
+    }
+
+    private final class Counter {
+        private var value = 0
+        private let lock = NSLock()
+        func take() -> Int { lock.lock(); defer { lock.unlock() }; value += 1; return value - 1 }
+    }
+
+    private final class ResultSlots<R> {
+        private var slots: [R?]
+        private let lock = NSLock()
+        init(count: Int) { slots = Array(repeating: nil, count: count) }
+        func set(_ i: Int, _ r: R) { lock.lock(); slots[i] = r; lock.unlock() }
+        var all: [R] { lock.lock(); defer { lock.unlock() }; return slots.compactMap { $0 } }
+    }
+}
+
+/// A throwing job captured as a value, so one failure does not stop its siblings.
+func attempt<R>(_ body: () throws -> R) -> Result<R, GitHubFailure> {
+    do { return .success(try body()) }
+    catch let f as GitHubFailure { return .failure(f) }
+    catch { return .failure(.offline) }
+}

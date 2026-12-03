@@ -29,7 +29,7 @@ public struct URLSessionTransport: HTTPTransport {
         let sem = DispatchSemaphore(value: 0)
         var result: Result<HTTPReply, Error> = .failure(GitHubFailure.offline)
         var req = request
-        req.timeoutInterval = 20
+        req.timeoutInterval = 10
         URLSession.shared.dataTask(with: req) { data, resp, err in
             if let http = resp as? HTTPURLResponse {
                 var h: [String: String] = [:]
@@ -76,8 +76,12 @@ public final class GitHubClient {
     private var etags: [String: (etag: String, json: Any)] = [:]
     private let lock = NSLock()
     public let usage = UsageMeter()
-    public private(set) var graphqlRate: RateInfo?
-    public private(set) var restRate: RateInfo?
+    private var graphqlRateInfo: RateInfo?
+    private var restRateInfo: RateInfo?
+    /// Requests allowed in flight at once, however many threads ask.
+    private let inFlight = DispatchSemaphore(value: 6)
+    public var graphqlRate: RateInfo? { lock.lock(); defer { lock.unlock() }; return graphqlRateInfo }
+    public var restRate: RateInfo? { lock.lock(); defer { lock.unlock() }; return restRateInfo }
 
     public init(transport: HTTPTransport = URLSessionTransport(), tokenSource: @escaping () -> String? = GitHubClient.ghToken) {
         self.transport = transport
@@ -112,6 +116,8 @@ public final class GitHubClient {
         while true {
             let tok = try currentToken(refresh: retried)
             let reply: HTTPReply
+            inFlight.wait()
+            defer { inFlight.signal() }
             do { reply = try transport.send(build(tok)) } catch let e as GitHubFailure { throw e } catch { throw GitHubFailure.offline }
             track(reply)
             if reply.status == 401 {
@@ -129,7 +135,7 @@ public final class GitHubClient {
         let reset = r.headers["x-ratelimit-reset"].flatMap(Double.init).map { Date(timeIntervalSince1970: $0) }
         let info = RateInfo(limit: limit, remaining: rem, resetAt: reset)
         lock.lock(); defer { lock.unlock() }
-        if r.headers["x-ratelimit-resource"] == "graphql" { graphqlRate = info } else { restRate = info }
+        if r.headers["x-ratelimit-resource"] == "graphql" { graphqlRateInfo = info } else { restRateInfo = info }
     }
 
     private func check(_ r: HTTPReply) throws {
