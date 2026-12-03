@@ -30,6 +30,7 @@ public final class Engine {
     private var queueRepos: [RepoRef] = []
     private var pendingRuns: [BackfillRun] = []
     private var listedAt: [String: Date] = [:]
+    private var backfilledAt: Date?
     private var runnerHistories: [String: RunnerHistory] = [:]
 
     struct BackfillRun: Equatable { let repo: RepoRef; let id: Int; let workflow: String; let branch: String; let createdAt: Date }
@@ -268,9 +269,10 @@ public final class Engine {
     /// Fill the spans the app was closed for: finished runs of the watched repos, their jobs fetched once and cached for good.
     /// A poll spends at most `Backfill.budget` requests and none once the hour is nearly used, so the poll rate never drops for this.
     private func backfill(now: Date) {
-        guard failure == nil, client.rateFraction.map({ $0 > 0.3 }) ?? true else { return }
+        guard failure == nil, client.rateFraction.map({ $0 > 0.3 }) ?? true, backfilledAt.map({ now.timeIntervalSince($0) >= Backfill.pace }) ?? true else { return }
         var budget = Backfill.budget(usedThisHour: usedThisHour)
         guard budget > 0 else { return }
+        backfilledAt = now
         let from = now.addingTimeInterval(-24 * 3600)
         var windows: [String: [DateInterval]] = [:]
         for org in Set(queue.runners.map(\.org)) {

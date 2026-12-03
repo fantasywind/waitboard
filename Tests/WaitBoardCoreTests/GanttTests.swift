@@ -206,12 +206,14 @@ final class BackfillBudgetTests: XCTestCase {
     }
 
     func testShrinksAsTheHourFillsAndStopsAtTheCeiling() {
-        XCTAssertEqual(Backfill.budget(usedThisHour: 400), 20)
-        XCTAssertEqual(Backfill.budget(usedThisHour: 460), 10)
-        XCTAssertEqual(Backfill.budget(usedThisHour: 496), 1)
-        XCTAssertEqual(Backfill.budget(usedThisHour: 499), 0)
-        XCTAssertEqual(Backfill.budget(usedThisHour: 500), 0)
+        XCTAssertEqual(Backfill.hourlyCeiling, 400)
+        XCTAssertEqual(Backfill.budget(usedThisHour: 300), 20)
+        XCTAssertEqual(Backfill.budget(usedThisHour: 360), 10)
+        XCTAssertEqual(Backfill.budget(usedThisHour: 396), 1)
+        XCTAssertEqual(Backfill.budget(usedThisHour: 399), 0)
+        XCTAssertEqual(Backfill.budget(usedThisHour: 400), 0)
         XCTAssertEqual(Backfill.budget(usedThisHour: 900), 0)
+        XCTAssertLessThan(Backfill.hourlyCeiling, 650, "stays under the usage at which polling slows down")
     }
 
     func testTakeSplitsPendingWork() {

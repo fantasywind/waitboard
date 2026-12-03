@@ -301,7 +301,9 @@ public enum Gantt {
 /// Which finished runs still need their jobs fetched, and how many requests one poll may spend on that.
 public enum Backfill {
     public static let roundCap = 20
-    public static let hourlyCeiling = 500
+    public static let hourlyCeiling = 400
+    /// Backfill runs at most this often, however fast the app is polling.
+    public static let pace: TimeInterval = 60
     public static let listAgain: TimeInterval = 1800
 
     /// Requests this poll may spend: at most `roundCap`, a quarter of what is left under the hourly ceiling, nothing at or past it.
