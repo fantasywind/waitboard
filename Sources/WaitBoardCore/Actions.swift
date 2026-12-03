@@ -16,6 +16,10 @@ public struct ActionJob: Equatable {
     public let runURL: String
     public let headSHA: String
     public let headBranch: String
+    // Only known for a job looked up after it finished (backfill and reconcile).
+    public var completedAt: Date? = nil
+    public var runnerID: Int? = nil
+    public var conclusion: String? = nil
 
     public var isSelfHosted: Bool { labels.contains { $0.lowercased() == "self-hosted" } }
     public var isQueued: Bool { status != "in_progress" }
@@ -45,18 +49,20 @@ public struct QueueSnapshot: Equatable {
 }
 
 public enum ActionsParser {
-    public static func jobs(_ json: Any, repo: RepoRef, run: [String: Any]) -> [ActionJob] {
+    /// Jobs of a run; finished ones are skipped unless `includeCompleted` (the backfill wants exactly those).
+    public static func jobs(_ json: Any, repo: RepoRef, run: [String: Any], includeCompleted: Bool = false) -> [ActionJob] {
         guard let list = (json as? [String: Any])?["jobs"] as? [[String: Any]] else { return [] }
         let runID = run["id"] as? Int ?? 0
         return list.compactMap { j in
-            guard let id = j["id"] as? Int, let status = j["status"] as? String, status != "completed",
+            guard let id = j["id"] as? Int, let status = j["status"] as? String, includeCompleted || status != "completed",
                   let created = Date.parseISO(j["created_at"] as? String) else { return nil }
             return ActionJob(
                 id: id, runID: runID, repo: repo, name: (j["name"] as? String) ?? "", labels: (j["labels"] as? [String]) ?? [],
                 status: status, createdAt: created, startedAt: Date.parseISO(j["started_at"] as? String),
                 runnerName: j["runner_name"] as? String, workflow: (run["name"] as? String) ?? "",
                 runNumber: run["run_number"] as? Int ?? 0, runURL: (run["html_url"] as? String) ?? "",
-                headSHA: (run["head_sha"] as? String) ?? "", headBranch: (run["head_branch"] as? String) ?? "")
+                headSHA: (run["head_sha"] as? String) ?? "", headBranch: (run["head_branch"] as? String) ?? (j["head_branch"] as? String) ?? "",
+                completedAt: Date.parseISO(j["completed_at"] as? String), runnerID: j["runner_id"] as? Int, conclusion: j["conclusion"] as? String)
         }
     }
 

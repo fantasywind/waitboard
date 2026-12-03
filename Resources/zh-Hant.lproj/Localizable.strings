@@ -211,3 +211,12 @@
 "yesterday" = "昨天";
 "you can push" = "你有寫入權限";
 "…%d more" = "…另 %d 個";
+"No data" = "無資料";
+"Runner count: %@" = "Runner 台數：%@";
+"runner.count" = "%1$@ %2$@ 台";
+"legend.hours" = "%@ 時";
+"tip.times" = "%1$@ 開始 · %2$@ · 等待 %3$@";
+"tip.runner" = "%1$@ · 當時 %2$d 台";
+"Hours shown" = "顯示時數";
+"Runner activity" = "Runner 活動";
+"now" = "現在";

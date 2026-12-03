@@ -22,7 +22,33 @@ public final class History {
         CREATE TABLE IF NOT EXISTS run_samples(
           run_id INTEGER PRIMARY KEY, repo TEXT, workflow TEXT, duration REAL, success INTEGER, seen_at REAL);
         CREATE TABLE IF NOT EXISTS notified(key TEXT PRIMARY KEY, at REAL);
+        CREATE TABLE IF NOT EXISTS runner_counts(ts REAL, org TEXT, arch TEXT, online INTEGER, busy INTEGER);
+        CREATE INDEX IF NOT EXISTS runner_counts_org_ts ON runner_counts(org, ts);
+        CREATE TABLE IF NOT EXISTS backfill_runs(run_id INTEGER PRIMARY KEY, repo TEXT, created_at REAL);
         """)
+        migrate()
+    }
+
+    /// Columns added to `job_samples` after the first release, each added once to databases that predate it.
+    static let addedJobColumns: [(name: String, type: String)] = [
+        ("runner_name", "TEXT"), ("job_name", "TEXT"), ("run_id", "INTEGER"), ("head_branch", "TEXT"), ("conclusion", "TEXT"),
+    ]
+
+    private func migrate() {
+        var have = Set<String>()
+        run("PRAGMA table_info(job_samples)", []) { have.insert(Self.text($0, 1) ?? "") }
+        for c in Self.addedJobColumns where !have.contains(c.name) { exec("ALTER TABLE job_samples ADD COLUMN \(c.name) \(c.type)") }
+    }
+
+    /// Column names of a table, for tests of the migration.
+    func columns(of table: String) -> [String] {
+        var out: [String] = []
+        run("PRAGMA table_info(\(table))", []) { out.append(Self.text($0, 1) ?? "") }
+        return out
+    }
+
+    private static func text(_ st: OpaquePointer, _ i: Int32) -> String? {
+        sqlite3_column_type(st, i) == SQLITE_NULL ? nil : sqlite3_column_text(st, i).map { String(cString: $0) }
     }
 
     deinit { sqlite3_close(db) }
@@ -42,7 +68,7 @@ public final class History {
             case let v as Int: sqlite3_bind_int64(st, idx, Int64(v))
             case let v as Double: sqlite3_bind_double(st, idx, v)
             case let v as String: sqlite3_bind_text(st, idx, v, -1, transient)
-            default: sqlite3_bind_null(st, idx)
+            default: sqlite3_bind_null(st, idx)  // nil and NSNull
             }
         }
         while sqlite3_step(st) == SQLITE_ROW { rows?(st) }
@@ -50,10 +76,66 @@ public final class History {
 
     // MARK: jobs and runs
 
-    public func recordJob(id: Int, repo: String, labels: [String], workflow: String, queuedAt: Date, startedAt: Date, completedAt: Date) {
-        run("INSERT OR REPLACE INTO job_samples VALUES(?,?,?,?,?,?,?,?)",
+    public func recordJob(id: Int, repo: String, labels: [String], workflow: String, queuedAt: Date, startedAt: Date, completedAt: Date,
+                          runnerName: String? = nil, jobName: String? = nil, runID: Int? = nil, headBranch: String? = nil,
+                          conclusion: String? = nil, seenAt: Date = Date()) {
+        run("""
+            INSERT OR REPLACE INTO job_samples(job_id, repo, labels, workflow, queued_at, started_at, completed_at, seen_at,
+                                               runner_name, job_name, run_id, head_branch, conclusion)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+            """,
             [id, repo, Self.labelKey(labels), workflow, queuedAt.timeIntervalSince1970, startedAt.timeIntervalSince1970,
-             completedAt.timeIntervalSince1970, Date().timeIntervalSince1970])
+             completedAt.timeIntervalSince1970, seenAt.timeIntervalSince1970,
+             runnerName ?? NSNull(), jobName ?? NSNull(), runID ?? NSNull(), headBranch ?? NSNull(), conclusion ?? NSNull()])
+    }
+
+    // MARK: runner history (the Gantt chart)
+
+    /// Finished self-hosted jobs of an organization that ended after `since`.
+    public func ganttJobs(org: String, since: Date) -> [GanttJob] {
+        var out: [GanttJob] = []
+        let escaped = org.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "%", with: "\\%").replacingOccurrences(of: "_", with: "\\_")
+        run("""
+            SELECT job_id, repo, labels, workflow, job_name, head_branch, runner_name, conclusion, queued_at, started_at, completed_at
+            FROM job_samples WHERE completed_at >= ? AND repo LIKE ? ESCAPE '\\' AND labels LIKE '%self-hosted%' ORDER BY started_at
+            """, [since.timeIntervalSince1970, escaped + "/%"]) { st in
+            let runner = Self.text(st, 6) ?? ""
+            guard !runner.hasPrefix("GitHub Actions") else { return }
+            out.append(GanttJob(
+                id: Int(sqlite3_column_int64(st, 0)), repo: Self.text(st, 1) ?? "", labels: (Self.text(st, 2) ?? "").split(separator: ",").map(String.init),
+                workflow: Self.text(st, 3) ?? "", jobName: Self.text(st, 4) ?? "", branch: Self.text(st, 5) ?? "", runner: runner,
+                conclusion: Self.text(st, 7), queuedAt: Date(timeIntervalSince1970: sqlite3_column_double(st, 8)),
+                startedAt: Date(timeIntervalSince1970: sqlite3_column_double(st, 9)), completedAt: Date(timeIntervalSince1970: sqlite3_column_double(st, 10))))
+        }
+        return out
+    }
+
+    /// One reading of how many runners of an architecture were online and busy.
+    public func recordRunnerCount(org: String, arch: String, online: Int, busy: Int, at: Date = Date()) {
+        run("INSERT INTO runner_counts VALUES(?,?,?,?,?)", [at.timeIntervalSince1970, org, arch, online, busy])
+    }
+
+    public func runnerCounts(org: String, since: Date) -> [RunnerCountSample] {
+        var out: [RunnerCountSample] = []
+        run("SELECT ts, arch, online, busy FROM runner_counts WHERE org = ? COLLATE NOCASE AND ts >= ? ORDER BY ts", [org, since.timeIntervalSince1970]) { st in
+            out.append(RunnerCountSample(ts: Date(timeIntervalSince1970: sqlite3_column_double(st, 0)), arch: Self.text(st, 1) ?? "",
+                                         online: Int(sqlite3_column_int64(st, 2)), busy: Int(sqlite3_column_int64(st, 3))))
+        }
+        return out
+    }
+
+    // MARK: backfill bookkeeping
+
+    /// Of these workflow runs, the ones whose jobs were already fetched (a finished run never changes, so it is fetched once).
+    public func backfilledRuns(among ids: [Int]) -> Set<Int> {
+        guard !ids.isEmpty else { return [] }
+        var found = Set<Int>()
+        run("SELECT run_id FROM backfill_runs WHERE run_id IN (\(ids.map(String.init).joined(separator: ",")))", []) { found.insert(Int(sqlite3_column_int64($0, 0))) }
+        return found
+    }
+
+    public func markBackfilled(runID: Int, repo: String, createdAt: Date) {
+        run("INSERT OR REPLACE INTO backfill_runs VALUES(?,?,?)", [runID, repo, createdAt.timeIntervalSince1970])
     }
 
     public func recordRun(id: Int, repo: String, workflow: String, duration: TimeInterval, success: Bool) {
@@ -94,6 +176,8 @@ public final class History {
     public func clearAll() {
         run("DELETE FROM job_samples", [])
         run("DELETE FROM run_samples", [])
+        run("DELETE FROM runner_counts", [])
+        run("DELETE FROM backfill_runs", [])
     }
 
     public func purge(olderThanDays days: Int, now: Date = Date()) {
@@ -101,5 +185,7 @@ public final class History {
         run("DELETE FROM job_samples WHERE seen_at < ?", [cutoff])
         run("DELETE FROM run_samples WHERE seen_at < ?", [cutoff])
         run("DELETE FROM notified WHERE at < ?", [cutoff])
+        run("DELETE FROM runner_counts WHERE ts < ?", [cutoff])
+        run("DELETE FROM backfill_runs WHERE created_at < ?", [cutoff])
     }
 }

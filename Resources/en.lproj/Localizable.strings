@@ -211,3 +211,12 @@
 "yesterday" = "yesterday";
 "you can push" = "you can push";
 "…%d more" = "…%d more";
+"No data" = "No data";
+"Runner count: %@" = "Runner count: %@";
+"runner.count" = "%1$@ %2$@";
+"legend.hours" = "%@ h";
+"tip.times" = "%1$@ started · %2$@ · waited %3$@";
+"tip.runner" = "%1$@ · %2$d runners then";
+"Hours shown" = "Hours shown";
+"Runner activity" = "Runner activity";
+"now" = "now";
