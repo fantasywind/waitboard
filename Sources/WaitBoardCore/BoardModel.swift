@@ -56,6 +56,10 @@ public struct TrainRow: Identifiable, Equatable {
     public var note: String = ""
     public var sessionNames: [String] = []
     public var sessionIDs: [String] = []
+    /// The PR's head commit and the train labels of its repo, for the message sent to the owning session
+    public var sha: String = ""
+    public var memberLabel: String = ""
+    public var failedLabel: String = ""
     public var isOut: Bool { posText == Copy.trainRemoved }
     /// "Removed · Conflicts with #130 #131"
     public var statusText: String { Copy.status([posText, text == posText ? "" : text]) }
@@ -162,6 +166,7 @@ public struct CIResult: Equatable {
     public let label: String       // "widget #25"
     public let prURL: String?
     public let runURL: String?
+    public var sessionIDs: [String] = []
 }
 
 public struct BoardState: Equatable {

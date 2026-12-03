@@ -149,7 +149,8 @@ public enum BoardBuilder {
         let key = sessions.first?.name ?? s.target.repo.name
         return CIResult(key: s.target.key, sha: s.sha, outcome: outcome, failedNames: s.failed.map(\.name), checkCount: s.checks.count,
                         finishedAt: s.finishedAt, startedAt: s.startedAt, sessionKey: key, sessionNames: names, label: label,
-                        prURL: s.prURL ?? commitURL(s), runURL: s.failed.first?.runURL ?? s.checks.compactMap(\.runURL).first)
+                        prURL: s.prURL ?? commitURL(s), runURL: s.failed.first?.runURL ?? s.checks.compactMap(\.runURL).first,
+                        sessionIDs: sessions.map(\.id))
     }
 
     static func commitURL(_ s: CheckSnapshot) -> String? {
@@ -267,7 +268,8 @@ public enum BoardBuilder {
 
     static func makeTrainRow(_ s: CheckSnapshot, sessions: [Session], input: BoardInput) -> TrainRow {
         guard case .pr(let repo, let number) = s.target else { fatalError("train rows come from PR snapshots") }
-        let failedLabel = input.trainConfigs[repo.slug.lowercased()]?.failedLabel ?? TrainConfig(repo: repo.slug).failedLabel
+        let config = input.trainConfigs[repo.slug.lowercased()] ?? TrainConfig(repo: repo.slug)
+        let failedLabel = config.failedLabel
         let names = sessions.map(\.name)
         let common = (prTitle: s.prTitle ?? s.headline, note: latestTrainComment(s) ?? "", ids: sessions.map(\.id))
         let since = s.comments.last { $0.body.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("🚂") }?.at
@@ -278,7 +280,8 @@ public enum BoardBuilder {
         if out {
             let text = note.map(TrainNote.dropReason).flatMap { $0.isEmpty ? nil : $0 } ?? ""
             return TrainRow(id: s.target.key, title: title, posText: Copy.trainRemoved, text: text, tone: .warn, url: s.prURL, timeText: timeText, repo: repo.slug,
-                            prTitle: common.prTitle, note: common.note, sessionNames: names, sessionIDs: common.ids)
+                            prTitle: common.prTitle, note: common.note, sessionNames: names, sessionIDs: common.ids,
+                            sha: s.sha, memberLabel: config.memberLabel, failedLabel: failedLabel)
         }
         var parts = [note.map(TrainNote.boardedText) ?? ""]
         var tone: Tone = .run
@@ -291,7 +294,8 @@ public enum BoardBuilder {
             else { parts.append("CI \(Copy.running) " + LF("%d/%d passed", done, train.checks.count)) }
         }
         return TrainRow(id: s.target.key, title: title, posText: Copy.trainBoarded, text: Copy.status(parts), tone: tone, url: s.prURL, timeText: timeText, repo: repo.slug,
-                        prTitle: common.prTitle, note: common.note, sessionNames: names, sessionIDs: common.ids)
+                        prTitle: common.prTitle, note: common.note, sessionNames: names, sessionIDs: common.ids,
+                            sha: s.sha, memberLabel: config.memberLabel, failedLabel: failedLabel)
     }
 
     static func firstPRNumber(_ text: String) -> Int? {

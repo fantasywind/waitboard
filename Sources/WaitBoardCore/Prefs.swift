@@ -3,6 +3,9 @@ import Foundation
 
 public enum CIScope: String, Codable, CaseIterable { case all, marked }
 
+/// Which results are sent to the Claude session that owns the PR.
+public enum SessionNotifyScope: String, Codable, CaseIterable { case failuresOnly, all }
+
 public struct Prefs: Codable, Equatable {
     public var extraRepos: [String] = []
     public var removedRepos: [String] = []
@@ -14,6 +17,9 @@ public struct Prefs: Codable, Equatable {
     public var notifyCIFailed = true
     public var notifyCIDone = true
     public var notifyRunnerQueue = true
+    /// Send CI and merge train results into the Claude Code session that pushed the PR
+    public var notifySessions = true
+    public var sessionNotifyScope: SessionNotifyScope = .all
     public var quietStartMinute: Int? = nil   // minutes after midnight; only failures get through
     public var quietEndMinute: Int? = nil
     public var activePollSeconds = 15
