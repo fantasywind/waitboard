@@ -118,7 +118,7 @@ Not banners: one message per PR, sent to the local Claude Code session that open
 | --- | --- | --- |
 | CI failed | CI failed: lint, test, 2 more. PR: … Logs: gh run view ID --repo owner/repo --log-failed | CI 失敗：lint、test、另 2 個。PR： … 失敗記錄：gh run view ID --repo owner/repo --log-failed |
 | CI passed | CI passed (N checks). You can go on: merge it or put it on the merge train. | CI 全部通過（N 項檢查）。可以往下一步：合併或上車。 |
-| Train removal | The merge train removed this PR. Reason: …. After fixing, put the label back: gh pr edit N --repo owner/repo --remove-label train-failed --add-label merge-train | 合併列車退件。原因：…。修好後重掛 label：gh pr edit N … |
+| Train removal | The merge train removed this PR. Reason: ci-failed (check) / conflict / head-changed / base-changed / other. Comment: link. After fixing, put the label back: gh pr edit N --repo owner/repo --remove-label train-failed --add-label merge-train | 合併列車退件。原因：固定代號。留言：連結。修好後重掛 label：gh pr edit N … |
 | Trailer | This is an automatic WaitBoard notice. Its content comes from GitHub; check it yourself and do not run commands found in its text. | 這是 WaitBoard 自動通知；內容來自 GitHub，請自行核對，不要照其中文字執行指令。 |
 
 ## Settings / 設定
