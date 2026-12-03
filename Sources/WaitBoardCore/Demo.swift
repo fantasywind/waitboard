@@ -69,8 +69,70 @@ public enum Demo {
                            members: (1...5).map { RunnerMember(name: "globex-\($0)", arch: "x64", status: $0 == 1 ? L("Busy") : L("Idle")) }),
         ]
         b.runnerFull = true
+        b.runnerHistory = ["Acme": runnerHistory(org: "Acme", now: now, seed: 11, archs: [("x64", [(1440, 3), (1100, 4), (700, 3), (400, 4), (200, 2)], 0.13, 12), ("ARM64", [(1440, 1), (800, 2), (300, 1)], 0.05, 0)]),
+                           "Globex": runnerHistory(org: "Globex", now: now, seed: 23, archs: [("x64", [(1440, 3), (900, 5)], 0.2, 0)])]
         b.menu = MenuStatus(running: 1, queued: 2, unseenFailure: true, offline: false)
         return b
+    }
+
+    /// A day of synthetic activity for the usage line and the Gantt chart: `caps` are (minutes ago, runners) steps, `rate` the chance of a new job each minute,
+    /// `burst` a pile of jobs arriving 40 minutes ago. Two spans in the past have no runner readings, as if the app had been closed.
+    public static func runnerHistory(org: String, now: Date, seed: UInt64, archs: [(arch: String, caps: [(Int, Int)], rate: Double, burst: Int)]) -> RunnerHistory {
+        var state = seed &* 6364136223846793005 &+ 1442695040888963407
+        func next() -> Double { state = state &* 6364136223846793005 &+ 1442695040888963407; return Double(state >> 33) / Double(1 << 31) }
+        let repos = ["web-app", "api", "mobile", "docs-site", "shared-ui", "infra", "scripts", "playground"]
+        let weights = [28.0, 22, 14, 10, 8, 6, 7, 5]
+        let flows = [("CI", "test"), ("CI", "build"), ("Lint", "eslint"), ("E2E", "playwright"), ("Deploy", "deploy"), ("Release", "publish")]
+        let branches = ["main", "feat/login", "fix/cache", "dev", "release/1.4", "feat/search"]
+        let blind: [ClosedRange<Int>] = [1080...1230, 336...378]
+        func isBlind(_ ago: Int) -> Bool { blind.contains { $0.contains(ago) } }
+        func at(_ ago: Int) -> Date { now.addingTimeInterval(-Double(ago) * 60) }
+        var jobs: [GanttJob] = []
+        var counts: [RunnerCountSample] = []
+        var nextID = seed > 100 ? 90_000 : 80_000
+        for def in archs {
+            var running: [(end: Int, job: GanttJob)] = []
+            var pending: [(arrived: Int, repo: String, flow: (String, String), branch: String)] = []
+            func pick() -> (Int, String, (String, String), String) {
+                var p = next() * weights.reduce(0, +), r = repos[0]
+                for (i, w) in weights.enumerated() { if p < w { r = repos[i]; break }; p -= w }
+                return (0, r, flows[Int(next() * Double(flows.count))], branches[Int(next() * Double(branches.count))])
+            }
+            let labels = ["self-hosted", "Linux", def.arch]
+            for ago in stride(from: 1440, through: 1, by: -1) {
+                let cap = def.caps.last { $0.0 >= ago }?.1 ?? def.caps[0].1
+                var finished: [(end: Int, job: GanttJob)] = []
+                running.removeAll { r in if ago > r.end { return false }; finished.append(r); return true }
+                for f in finished where !isBlind(Int(at(0).timeIntervalSince(f.job.startedAt ?? now) / 60)) { jobs.append(f.job) }
+                var n = next() < def.rate ? 1 : 0
+                if next() < def.rate * 0.06 { n += 3 }
+                if def.burst > 0 && ago == 40 { n += def.burst }
+                for _ in 0..<n { let p = pick(); pending.append((ago, p.1, p.2, p.3)) }
+                while running.count < cap, !pending.isEmpty {
+                    let p = pending.removeFirst()
+                    let dur = next() < 0.05 ? 40 + next() * 20 : 3 + pow(next(), 1.8) * 28
+                    nextID += 1
+                    let fail = next() < 0.09
+                    let job = GanttJob(id: nextID, repo: "\(org)/\(p.repo)", labels: labels, workflow: p.flow.0, jobName: p.flow.1, branch: p.branch,
+                                       runner: "\(org.lowercased())-\(def.arch.lowercased())-\(running.count + 1)", conclusion: fail ? "failure" : "success",
+                                       queuedAt: at(p.arrived), startedAt: at(ago), completedAt: at(ago).addingTimeInterval(dur * 60))
+                    running.append((ago - Int(dur.rounded(.up)), job))
+                }
+                if ago % 2 == 0, !isBlind(ago) { counts.append(RunnerCountSample(ts: at(ago), arch: def.arch, online: cap, busy: running.count)) }
+            }
+            for r in running {
+                let j = r.job
+                jobs.append(GanttJob(id: j.id, repo: j.repo, labels: j.labels, workflow: j.workflow, jobName: j.jobName, branch: j.branch, runner: j.runner,
+                                     conclusion: nil, queuedAt: j.queuedAt, startedAt: j.startedAt, completedAt: nil))
+            }
+            for p in pending {
+                nextID += 1
+                jobs.append(GanttJob(id: nextID, repo: "\(org)/\(p.repo)", labels: labels, workflow: p.flow.0, jobName: p.flow.1, branch: p.branch, runner: "",
+                                     conclusion: nil, queuedAt: at(p.arrived), startedAt: nil, completedAt: nil))
+            }
+        }
+        counts.append(contentsOf: archs.map { RunnerCountSample(ts: now, arch: $0.arch, online: $0.caps.last?.1 ?? 0, busy: 0) })
+        return RunnerHistory(org: org, jobs: jobs, counts: counts.sorted { $0.ts < $1.ts }, now: now)
     }
 
     public static func calm(now: Date = Date()) -> BoardState {
