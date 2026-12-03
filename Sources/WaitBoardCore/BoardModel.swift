@@ -60,6 +60,11 @@ public struct TrainRow: Identifiable, Equatable {
     public var sha: String = ""
     public var memberLabel: String = ""
     public var failedLabel: String = ""
+    /// Why it was removed in fixed words, and the comment to read: only from a comment by the train's integrator (otherwise `.other`, no link)
+    public var removal = TrainNote.Removal()
+    public var removalURL: String? = nil
+    /// The repo's failed label is on the PR (only people with write access can put it there)
+    public var hasFailedLabel = false
     public var isOut: Bool { posText == Copy.trainRemoved }
     /// "Removed · Conflicts with #130 #131"
     public var statusText: String { Copy.status([posText, text == posText ? "" : text]) }

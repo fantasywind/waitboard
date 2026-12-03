@@ -36,7 +36,14 @@ public enum CheckTarget: Hashable {
     }
 }
 
-public struct TrainComment: Equatable { public let body: String; public let at: Date? }
+public struct TrainComment: Equatable {
+    public let body: String
+    public let at: Date?
+    public var url: String? = nil
+    public var author: String? = nil
+    /// GitHub's authorAssociation: OWNER, MEMBER, COLLABORATOR, CONTRIBUTOR, NONE, ...
+    public var association: String? = nil
+}
 
 public struct CheckSnapshot: Equatable {
     public let target: CheckTarget
@@ -52,6 +59,8 @@ public struct CheckSnapshot: Equatable {
     public var committedAt: Date?
     public var checks: [CheckItem]
     public var fetchedAt: Date
+    /// Login of whoever opened the PR
+    public var prAuthor: String? = nil
 
     public var failed: [CheckItem] { checks.filter { $0.status == .fail } }
     public var unfinished: [CheckItem] { checks.filter { !$0.status.isComplete } }
@@ -83,8 +92,8 @@ public enum CheckQuery {
             case .pr(let r, let n):
                 parts.append("""
                 t\(i): repository(owner: \(lit(r.owner)), name: \(lit(r.name))) { pullRequest(number: \(n)) {
-                  title url state isDraft headRefName labels(first: 10) { nodes { name } }
-                  comments(last: 5) { nodes { body createdAt } }
+                  title url state isDraft headRefName author { login } labels(first: 10) { nodes { name } }
+                  comments(last: 5) { nodes { body createdAt url author { login } authorAssociation } }
                   commits(last: 1) { nodes { commit { \(commit) } } } } }
                 """)
             case .branch(let r, let b):
@@ -107,11 +116,14 @@ public enum CheckQuery {
                 let labels = (((pr["labels"] as? [String: Any])?["nodes"] as? [[String: Any]]) ?? []).compactMap { $0["name"] as? String }
                 let comments = (((pr["comments"] as? [String: Any])?["nodes"] as? [[String: Any]]) ?? []).compactMap { c -> TrainComment? in
                     guard let b = c["body"] as? String else { return nil }
-                    return TrainComment(body: b, at: Date.parseISO(c["createdAt"] as? String))
+                    return TrainComment(body: b, at: Date.parseISO(c["createdAt"] as? String), url: c["url"] as? String,
+                                        author: (c["author"] as? [String: Any])?["login"] as? String, association: c["authorAssociation"] as? String)
                 }
-                out[t] = snapshot(t, node: node, now: now, title: pr["title"] as? String, url: pr["url"] as? String,
-                                  open: (pr["state"] as? String) == "OPEN", draft: (pr["isDraft"] as? Bool) ?? false,
-                                  head: pr["headRefName"] as? String, labels: labels, comments: comments)
+                var snap = snapshot(t, node: node, now: now, title: pr["title"] as? String, url: pr["url"] as? String,
+                                    open: (pr["state"] as? String) == "OPEN", draft: (pr["isDraft"] as? Bool) ?? false,
+                                    head: pr["headRefName"] as? String, labels: labels, comments: comments)
+                snap.prAuthor = (pr["author"] as? [String: Any])?["login"] as? String
+                out[t] = snap
             case .branch:
                 let node = (repo["ref"] as? [String: Any])?["target"] as? [String: Any]
                 guard node != nil else { continue }

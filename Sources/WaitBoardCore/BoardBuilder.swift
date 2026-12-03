@@ -266,6 +266,16 @@ public enum BoardBuilder {
         s.comments.last { $0.body.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("🚂") }?.body
     }
 
+    /// The latest train comment, when it can be taken as the integrator's: written by someone with write access to the repo
+    /// (owner, member, collaborator) or by whoever opened a train PR of this repo (the integrator's own account).
+    static func integratorComment(_ s: CheckSnapshot, trainSnapshots: [CheckSnapshot]) -> TrainComment? {
+        guard let c = s.comments.last(where: { $0.body.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("🚂") }) else { return nil }
+        if let a = c.association, ["OWNER", "MEMBER", "COLLABORATOR"].contains(a) { return c }
+        let trainAuthors = Set(trainSnapshots.filter { $0.target.repo == s.target.repo }.compactMap(\.prAuthor))
+        if let login = c.author, trainAuthors.contains(login) { return c }
+        return nil
+    }
+
     static func makeTrainRow(_ s: CheckSnapshot, sessions: [Session], input: BoardInput) -> TrainRow {
         guard case .pr(let repo, let number) = s.target else { fatalError("train rows come from PR snapshots") }
         let config = input.trainConfigs[repo.slug.lowercased()] ?? TrainConfig(repo: repo.slug)
@@ -279,9 +289,14 @@ public enum BoardBuilder {
         let out = s.labels.contains(failedLabel) || (note.map(TrainNote.isRemoval) ?? false)
         if out {
             let text = note.map(TrainNote.dropReason).flatMap { $0.isEmpty ? nil : $0 } ?? ""
-            return TrainRow(id: s.target.key, title: title, posText: Copy.trainRemoved, text: text, tone: .warn, url: s.prURL, timeText: timeText, repo: repo.slug,
+            let trusted = integratorComment(s, trainSnapshots: input.trainSnapshots)
+            var row = TrainRow(id: s.target.key, title: title, posText: Copy.trainRemoved, text: text, tone: .warn, url: s.prURL, timeText: timeText, repo: repo.slug,
                             prTitle: common.prTitle, note: common.note, sessionNames: names, sessionIDs: common.ids,
                             sha: s.sha, memberLabel: config.memberLabel, failedLabel: failedLabel)
+            row.removal = trusted.map { TrainNote.classify($0.body) } ?? TrainNote.Removal()
+            row.removalURL = trusted?.url
+            row.hasFailedLabel = s.labels.contains(failedLabel)
+            return row
         }
         var parts = [note.map(TrainNote.boardedText) ?? ""]
         var tone: Tone = .run

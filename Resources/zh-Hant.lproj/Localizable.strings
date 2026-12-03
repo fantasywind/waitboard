@@ -240,3 +240,4 @@
 "Skipped: %@" = "略過：%@";
 "Failed: %@" = "失敗：%@";
 "A message goes to the local Claude Code session that opened the PR, through the claude command on this Mac. It uses a little Haiku usage." = "訊息只在本機，透過 claude 指令送進開這支 PR 的 Claude Code session，會消耗少量 Haiku 用量。";
+"Comment: %@" = "留言：%@";

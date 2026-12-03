@@ -240,3 +240,4 @@
 "Skipped: %@" = "Skipped: %@";
 "Failed: %@" = "Failed: %@";
 "A message goes to the local Claude Code session that opened the PR, through the claude command on this Mac. It uses a little Haiku usage." = "A message goes to the local Claude Code session that opened the PR, through the claude command on this Mac. It uses a little Haiku usage.";
+"Comment: %@" = "Comment: %@";

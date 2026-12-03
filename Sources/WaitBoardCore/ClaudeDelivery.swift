@@ -80,9 +80,9 @@ public final class SessionDispatcher {
         self.queue = queue; self.sleep = sleep; self.now = now; self.log = log; self.status = status
     }
 
-    /// The only environment the child gets: enough for claude to find its login, plus the GitHub token WaitBoard itself may hold.
+    /// The only environment the child gets: enough for claude to find its login, and no tokens.
     public static func childEnvironment(from env: [String: String]) -> [String: String] {
-        let keep: Set<String> = ["PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL", "CLAUDE_CONFIG_DIR", "GH_TOKEN", "GITHUB_TOKEN"]
+        let keep: Set<String> = ["PATH", "HOME", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG", "LC_ALL", "CLAUDE_CONFIG_DIR"]
         return env.filter { keep.contains($0.key) }
     }
 
@@ -132,6 +132,8 @@ public final class SessionDispatcher {
         return .failed(lastError)
     }
 
+    static let deniedTools = "Bash,Edit,Write,Read,NotebookEdit,Glob,Grep,WebFetch,WebSearch,Task,Agent,TodoWrite"
+
     /// `claude -p` arguments: the small model only looks up the session and relays the text.
     static func arguments(name: String, body: String) -> [String] {
         let prompt = """
@@ -142,7 +144,10 @@ public final class SessionDispatcher {
         \(body)
         ----- END MESSAGE
         """
-        return ["-p", "--model", "haiku", "--output-format", "text", prompt]
+        // Only the two tools the job needs; no MCP connectors, skills or commands; everything else is also denied and also denied by name. "--" keeps the prompt out of the tool lists.
+        return ["-p", "--model", "haiku", "--output-format", "text", "--strict-mcp-config", "--disable-slash-commands",
+                "--tools", "ListAgents,SendMessage", "--allowedTools", "ListAgents,SendMessage",
+                "--disallowedTools", deniedTools, "--", prompt]
     }
 }
 
