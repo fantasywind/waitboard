@@ -13,7 +13,7 @@ jobs:
       - name: swift tests
         run: swift test
       - name: merge-train kit tests
-        run: node --test plugins/merge-train/
+        run: node --test plugins/merge-train/skills/adopt-merge-train/kit/lib.test.mjs
       - name: check the version file
         run: grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' VERSION
       - name: build the app
