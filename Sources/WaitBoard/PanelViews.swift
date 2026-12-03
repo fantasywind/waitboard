@@ -297,6 +297,9 @@ struct RunnerSection: View {
                          badge: RunnerSummary.queueBadge(members), url: "https://github.com/organizations/\(org)/settings/actions/runners") {
                     VStack(spacing: 3) {
                         ForEach(members.filter { $0.total > 0 }) { g in CapacityBar(label: g.arch, busy: g.busy, total: g.total) }
+                        if let util = model.board.runnerHistory[org]?.util, util.contains(where: { $0 != nil }) {
+                            UtilStrip(values: util).padding(.leading, 46)
+                        }
                     }
                     .padding(.vertical, 2)
                 }

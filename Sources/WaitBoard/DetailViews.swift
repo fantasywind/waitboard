@@ -4,6 +4,8 @@ import WaitBoardCore
 
 struct DetailView: View {
     @ObservedObject var model: PanelModel
+    /// Snapshot only: a Gantt segment whose tooltip is shown without a pointer
+    var previewPick: GanttPick? = nil
 
     var body: some View {
         let board = model.board
@@ -12,7 +14,7 @@ struct DetailView: View {
             case .ci(let id)?: if let r = board.ci.first(where: { $0.id == id }) { CIDetail(model: model, row: r) }
             case .train(let id)?: if let t = board.train.first(where: { $0.id == id }) { TrainDetail(row: t) }
             case .runner(let org)?:
-                RunnerDetail(org: org, groups: RunnerSummary.sorted(board.runners.filter { ($0.org.isEmpty ? $0.name : $0.org) == org }))
+                RunnerDetail(model: model, org: org, previewPick: previewPick, groups: RunnerSummary.sorted(board.runners.filter { ($0.org.isEmpty ? $0.name : $0.org) == org }))
             case nil: EmptyView()
             }
         }
@@ -120,37 +122,104 @@ struct TrainDetail: View {
 }
 
 struct RunnerDetail: View {
+    @ObservedObject var model: PanelModel
     let org: String
+    /// Snapshot only: the job whose tooltip is shown without a pointer
+    let previewPick: GanttPick?
     let groups: [RunnerGroupRow]
+
+    private struct Entry: Identifiable { let id: Int; let title: String; let trailing: String; let attention: Bool }
+
     var body: some View {
         let members = (groups.first?.members ?? []).sorted { (RunnerSummary.archOrder($0.arch), $0.name) < (RunnerSummary.archOrder($1.arch), $1.name) }
-        let running = groups.flatMap(\.running)
-        let queue = groups.reduce(into: [RunnerLine]()) { acc, g in g.queue.forEach { l in if !acc.contains(where: { $0.left == l.left }) { acc.append(l) } } }
-        VStack(alignment: .leading, spacing: 12) {
-            DetailTitle(title: org, subtitle: RunnerSummary.orgText(groups))
+        let history = model.board.runnerHistory[org]
+        let chart = history.map { model.chart(for: $0) }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(org).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                Spacer(minLength: 8)
+                Picker(L("Hours shown"), selection: $model.ganttHours) {
+                    Text("12h").tag(12)
+                    Text("24h").tag(24)
+                }
+                .pickerStyle(.segmented).labelsHidden().frame(width: 96)
+            }
+            if let chart, !chart.groups.isEmpty {
+                GanttChartView(chart: chart, preview: previewPick).padding(.top, 12)
+                legend(chart).padding(.top, 10)
+                if !chart.rangeLine.isEmpty { Text(chart.rangeLine).font(.system(size: 10)).foregroundColor(Ink.tertiary).padding(.top, 8) }
+            } else {
+                Text(L("No data")).font(.system(size: 12)).foregroundColor(.secondary).padding(.top, 10)
+            }
+            current(history, groups: groups).padding(.top, 10)
             if !members.isEmpty {
-                Block(title: "Runner") {
+                Block(title: L("Runners")) {
                     ForEach(members) { m in
                         HStack(spacing: 8) {
                             Text(m.name).font(.system(size: 12)).lineLimit(1)
                             Spacer(minLength: 4)
                             Text(m.arch).font(.system(size: 12)).foregroundColor(.secondary).frame(width: 52, alignment: .leading)
-                            Text(m.status).font(.system(size: 12)).foregroundColor(.secondary).frame(width: 36, alignment: .trailing)
+                            Text(m.status).font(.system(size: 12)).foregroundColor(.secondary).lineLimit(1).fixedSize().frame(minWidth: 44, alignment: .trailing)
                         }
                     }
                 }
-            }
-            if !running.isEmpty { Block(title: L("Running now")) { ForEach(running) { KV(left: $0.left, right: $0.right) } } }
-            if !queue.isEmpty {
-                Block(title: L("Queued (by creation time)")) {
-                    ForEach(queue) { KV(left: $0.left, right: $0.right) }
-                    let more = groups.map(\.queueMore).max() ?? 0
-                    if more > 0 { Text(LF("…%d more", more)).font(.system(size: 12)).foregroundColor(.secondary) }
-                }
+                .padding(.top, 10)
             }
             Text(L("The queue order is inferred: GitHub does not publish an organization's queue order, so jobs are sorted by creation time here and only repos WaitBoard watches are counted."))
-                .font(.system(size: 11)).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.system(size: 11)).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 10)
         }
-        .padding(14)
+        .padding(.horizontal, 16).padding(.vertical, 14)
+    }
+
+    private func legend(_ chart: GanttChart) -> some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 20), GridItem(.flexible())], alignment: .leading, spacing: 5) {
+            ForEach(Array(chart.legend.enumerated()), id: \.offset) { _, item in
+                HStack(spacing: 6) {
+                    RoundedRectangle(cornerRadius: 2).fill(GanttPalette.color(item.slot)).frame(width: 8, height: 8)
+                    Text(item.name).font(.system(size: 11)).lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(LF("legend.hours", String(format: "%.1f", item.seconds / 3600))).font(.system(size: 11)).foregroundColor(.secondary)
+                }
+            }
+        }
+    }
+
+    /// Running jobs and the longest waiting ones, three each.
+    @ViewBuilder private func current(_ history: RunnerHistory?, groups: [RunnerGroupRow]) -> some View {
+        let now = model.now
+        let archs = history.map { Set(Gantt.visibleArchs($0)) } ?? []
+        let jobs = (history?.jobs ?? []).filter { archs.contains($0.arch) }
+        let running = jobs.filter(\.isRunning).sorted { ($0.startedAt ?? now) < ($1.startedAt ?? now) }
+        let waiting = jobs.filter(\.isWaiting).sorted { ($0.queuedAt, $0.id) < ($1.queuedAt, $1.id) }
+        let runningRows = running.prefix(3).map { Entry(id: $0.id, title: "\($0.repoName) / \($0.jobName)", trailing: Fmt.duration(now.timeIntervalSince($0.startedAt ?? now)), attention: false) }
+        let queueRows: [Entry] = history == nil
+            ? groups.flatMap(\.queue).prefix(3).enumerated().map { Entry(id: $0, title: $1.left, trailing: $1.right, attention: false) }
+            : waiting.prefix(3).map { Entry(id: $0.id, title: "\($0.repoName) / \($0.jobName)", trailing: Fmt.duration($0.wait(now: now)), attention: $0.wait(now: now) > RunnerSummary.queueAttention) }
+        let more = history == nil ? max(0, (groups.map(\.queueMore).max() ?? 0)) : max(0, waiting.count - 3)
+        if !runningRows.isEmpty || !queueRows.isEmpty {
+            HStack(alignment: .top, spacing: 20) {
+                list(L("Running now"), runningRows, more: 0)
+                list(Copy.queued, queueRows, more: more)
+            }
+            .padding(.top, 10)
+            .overlay(alignment: .top) { Rectangle().fill(Color(nsColor: .separatorColor)).frame(height: 0.5) }
+        }
+    }
+
+    private func list(_ title: String, _ rows: [Entry], more: Int) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(.system(size: 10)).foregroundColor(Ink.tertiary).padding(.bottom, 3)
+            ForEach(rows) { r in
+                HStack {
+                    Text(r.title).font(.system(size: 11)).lineLimit(1)
+                    Spacer(minLength: 4)
+                    Text(r.trailing).font(.system(size: 11)).foregroundColor(r.attention ? Ink.attention : .secondary).lineLimit(1)
+                }
+                .frame(height: 18)
+            }
+            if rows.isEmpty { Text("—").font(.system(size: 11)).foregroundColor(Ink.tertiary).frame(height: 18) }
+            if more > 0 { Text(LF("…%d more", more)).font(.system(size: 11)).foregroundColor(.secondary) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

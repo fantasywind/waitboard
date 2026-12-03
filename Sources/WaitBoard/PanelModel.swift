@@ -39,6 +39,9 @@ final class PanelModel: ObservableObject {
     @Published var mutedUntil: Date?
     /// A poll is running (any cause); the header shows it.
     @Published var isPolling = false
+    /// Hours the runner Gantt chart covers (12 or 24)
+    @Published var ganttHours = 12
+    private var charts: [String: (key: String, chart: GanttChart)] = [:]
     /// Rows keep the place they had when the panel opened; new rows go to the end.
     private var order: [String: Int] = [:]
     var opaque = false
@@ -58,6 +61,15 @@ final class PanelModel: ObservableObject {
     var rowFrames: [DetailTarget: CGRect] = [:]
 
     init(board: BoardState) { self.board = board }
+
+    /// The chart of an organization for the hours chosen, built once per poll and not on every redraw of the pop-up.
+    func chart(for history: RunnerHistory) -> GanttChart {
+        let key = "\(ganttHours)|\(history.now.timeIntervalSince1970)|\(history.jobs.count)"
+        if let c = charts[history.org], c.key == key { return c.chart }
+        let chart = Gantt.build(history, hours: ganttHours)
+        charts[history.org] = (key, chart)
+        return chart
+    }
 
     func freezeOrder() {
         order = [:]

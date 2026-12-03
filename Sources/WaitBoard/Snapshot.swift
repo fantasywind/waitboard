@@ -32,7 +32,17 @@ enum Snapshot {
         return m
     }
 
-    static func detail(_ board: BoardState, _ target: DetailTarget) -> some View { DetailView(model: model(board, selected: target)) }
+    static func detail(_ board: BoardState, _ target: DetailTarget, hours: Int = 12, pick: GanttPick? = nil) -> some View {
+        let m = model(board, selected: target)
+        m.ganttHours = hours
+        return DetailView(model: m, previewPick: pick)
+    }
+
+    /// The first failed job of the first architecture, so the tooltip in the snapshot has something to say.
+    static func tipPick(_ board: BoardState, org: String, hours: Int) -> GanttPick? {
+        guard let h = board.runnerHistory[org], let g = Gantt.build(h, hours: hours).groups.first else { return nil }
+        return g.segs.indices.last { g.segs[$0].job.isFailure }.map { GanttPick(group: 0, seg: $0) }
+    }
 
     static func panel(_ board: BoardState, selected: DetailTarget? = nil, muted: Date? = nil) -> some View {
         let m = model(board, selected: selected)
@@ -95,6 +105,8 @@ enum Snapshot {
                 png(detail(b, .ci(Demo.expandedID)), dark: dark, to: out("detail-ci", dark: dark))
                 for t in b.train { png(detail(b, .train(t.id)), dark: dark, to: out("detail-train-\(t.isOut ? "removed" : "boarded")", dark: dark)) }
                 png(detail(b, .runner("Acme")), dark: dark, to: out("detail-runner", dark: dark))
+                png(detail(b, .runner("Acme"), hours: 24), dark: dark, to: out("detail-runner-24h", dark: dark))
+                png(detail(b, .runner("Acme"), pick: tipPick(b, org: "Acme", hours: 12)), dark: dark, to: out("detail-runner-tip", dark: dark))
                 png(menuItems(demoMenuStates, dark: dark), dark: dark, to: out("menubar-items", dark: dark))
                 png(hovering(b, .ci(Demo.expandedID)), dark: dark, to: out("hover-ci", dark: dark))
                 if let t = b.train.first { png(hovering(b, .train(t.id)), dark: dark, to: out("hover-train", dark: dark)) }
