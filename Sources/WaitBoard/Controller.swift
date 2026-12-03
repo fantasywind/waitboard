@@ -267,6 +267,8 @@ final class Controller: NSObject {
 
     func close() {
         panel.orderOut(nil)
+        // Drop the hosted views: SwiftUI keeps running their animations (the running-segment fade) while the panel is hidden.
+        panel.contentView?.subviews.forEach { $0.removeFromSuperview() }
         hover.reset()
         closeDetail()
         clock?.invalidate()
@@ -310,6 +312,7 @@ final class Controller: NSObject {
 
     func closeDetail() {
         detail.orderOut(nil)
+        detail.contentView?.subviews.forEach { $0.removeFromSuperview() }
         detailHost = nil
         if model.selected != nil { model.selected = nil }
         hover.adopt(nil)
