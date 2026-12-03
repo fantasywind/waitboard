@@ -1,5 +1,5 @@
 // Local history in SQLite (~/Library/Application Support/WaitBoard): how long jobs and runs took,
-// used for estimates, plus the notification de-duplication keys.
+// used for estimates, plus the notification de-duplication keys and the record of messages sent to sessions.
 import Foundation
 import SQLite3
 
@@ -25,6 +25,7 @@ public final class History {
         CREATE TABLE IF NOT EXISTS runner_counts(ts REAL, org TEXT, arch TEXT, online INTEGER, busy INTEGER);
         CREATE INDEX IF NOT EXISTS runner_counts_org_ts ON runner_counts(org, ts);
         CREATE TABLE IF NOT EXISTS backfill_runs(run_id INTEGER PRIMARY KEY, repo TEXT, created_at REAL);
+        CREATE TABLE IF NOT EXISTS session_notices(key TEXT PRIMARY KEY, at REAL);
         """)
         migrate()
     }
@@ -34,10 +35,18 @@ public final class History {
         ("runner_name", "TEXT"), ("job_name", "TEXT"), ("run_id", "INTEGER"), ("head_branch", "TEXT"), ("conclusion", "TEXT"),
     ]
 
+    /// Columns added to `session_notices` after it was created.
+    static let addedNoticeColumns: [(name: String, type: String)] = [("outcome", "TEXT")]
+
     private func migrate() {
+        addMissingColumns(Self.addedJobColumns, to: "job_samples")
+        addMissingColumns(Self.addedNoticeColumns, to: "session_notices")
+    }
+
+    private func addMissingColumns(_ columns: [(name: String, type: String)], to table: String) {
         var have = Set<String>()
-        run("PRAGMA table_info(job_samples)", []) { have.insert(Self.text($0, 1) ?? "") }
-        for c in Self.addedJobColumns where !have.contains(c.name) { exec("ALTER TABLE job_samples ADD COLUMN \(c.name) \(c.type)") }
+        run("PRAGMA table_info(\(table))", []) { have.insert(Self.text($0, 1) ?? "") }
+        for c in columns where !have.contains(c.name) { exec("ALTER TABLE \(table) ADD COLUMN \(c.name) \(c.type)") }
     }
 
     /// Column names of a table, for tests of the migration.
@@ -172,6 +181,18 @@ public final class History {
         run("INSERT OR REPLACE INTO notified VALUES(?,?)", [key, at.timeIntervalSince1970])
     }
 
+    // MARK: messages sent to Claude sessions
+
+    public func hasNotice(_ key: String) -> Bool {
+        var found = false
+        run("SELECT 1 FROM session_notices WHERE key = ?", [key]) { _ in found = true }
+        return found
+    }
+
+    public func recordNotice(_ key: String, at: Date, outcome: String) {
+        run("INSERT OR REPLACE INTO session_notices(key, at, outcome) VALUES(?,?,?)", [key, at.timeIntervalSince1970, outcome])
+    }
+
     /// Forget job and run durations (everything except notification de-duplication). The `notified` keys stay: dropping them would re-announce every CI result still on the board.
     public func clearAll() {
         run("DELETE FROM job_samples", [])
@@ -185,6 +206,7 @@ public final class History {
         run("DELETE FROM job_samples WHERE seen_at < ?", [cutoff])
         run("DELETE FROM run_samples WHERE seen_at < ?", [cutoff])
         run("DELETE FROM notified WHERE at < ?", [cutoff])
+        run("DELETE FROM session_notices WHERE at < ?", [cutoff])
         run("DELETE FROM runner_counts WHERE ts < ?", [cutoff])
         run("DELETE FROM backfill_runs WHERE created_at < ?", [cutoff])
     }
