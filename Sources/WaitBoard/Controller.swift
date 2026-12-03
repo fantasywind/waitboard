@@ -45,6 +45,10 @@ final class Controller: NSObject {
     var clock: Timer?
     var bag = Set<AnyCancellable>()
     var menuStatus: MenuStatus?
+    /// What the status item shows right now; the appearance only matters for the non-template failure image
+    var drawnStatus: (status: MenuStatus, appearance: NSAppearance.Name?)?
+    /// Bumped for each visible refresh so a stale spinner timeout cannot hide a newer one
+    var spinnerEpoch = 0
     var appearanceObservation: NSKeyValueObservation?
     /// Selftest only: a board that polling does not replace
     var pinnedBoard: BoardState?
@@ -122,10 +126,11 @@ final class Controller: NSObject {
         statusItem.button?.target = self
         statusItem.button?.action = #selector(toggle)
         if let button = statusItem.button {
-            StatusItemLabel.apply(.idle, to: button)
-            // the failure image is not a template, so redraw it when the bar's light/dark appearance changes
-            appearanceObservation = button.observe(\.effectiveAppearance) { [weak self] button, _ in
-                DispatchQueue.main.async { StatusItemLabel.apply(self?.menuStatus ?? .idle, to: button) }
+            showStatus(.idle)
+            // the failure image is not a template, so redraw it when the bar's light/dark appearance changes.
+            // Setting the image itself also fires this, so showStatus ignores a repeat of what is already drawn.
+            appearanceObservation = button.observe(\.effectiveAppearance) { [weak self] _, _ in
+                DispatchQueue.main.async { self?.showStatus(self?.menuStatus ?? .idle) }
             }
         }
 
@@ -155,11 +160,18 @@ final class Controller: NSObject {
         let board = pinnedBoard ?? board
         model.board = board
         model.mutedUntil = prefs.mutedUntil
-        if menuStatus != board.menu {
-            menuStatus = board.menu
-            if let button = statusItem.button { StatusItemLabel.apply(board.menu, to: button) }
-        }
+        menuStatus = board.menu
+        showStatus(board.menu)
         notifier.deliver(notices)
+    }
+
+    /// Touches the menu bar button only when the picture would differ: every set of `image` makes AppKit redraw the item.
+    func showStatus(_ status: MenuStatus) {
+        guard let button = statusItem.button else { return }
+        let appearance = status.unseenFailure ? button.effectiveAppearance.name : nil
+        if let drawn = drawnStatus, drawn.status == status, drawn.appearance == appearance { return }
+        drawnStatus = (status, appearance)
+        StatusItemLabel.apply(status, to: button)
     }
 
     func schedulePoll(after delay: TimeInterval) {
@@ -169,13 +181,23 @@ final class Controller: NSObject {
             let started = Date()
             // Only a requested refresh or the first poll after the panel opened is shown; background polls stay silent.
             let visible = self.gate.take()
-            if visible { DispatchQueue.main.async { self.model.isPolling = true } }
+            if visible {
+                DispatchQueue.main.async {
+                    self.spinnerEpoch += 1
+                    let epoch = self.spinnerEpoch
+                    self.model.isPolling = true
+                    // a slow poll keeps going in the background, but the spinner does not turn forever
+                    DispatchQueue.main.asyncAfter(deadline: .now() + RefreshGate.maximumVisible) {
+                        if self.spinnerEpoch == epoch { self.model.isPolling = false }
+                    }
+                }
+            }
             self.engine.poll()
             self.lastPoll = Date()
             self.publish()
             if visible {
                 let shown = RefreshGate.remainingVisible(elapsed: Date().timeIntervalSince(started))
-                DispatchQueue.main.asyncAfter(deadline: .now() + shown) { self.model.isPolling = false }
+                DispatchQueue.main.asyncAfter(deadline: .now() + shown) { self.spinnerEpoch += 1; self.model.isPolling = false }
             }
             self.schedulePoll(after: self.engine.nextInterval())
         }

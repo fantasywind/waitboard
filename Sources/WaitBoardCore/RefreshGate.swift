@@ -8,6 +8,9 @@ public final class RefreshGate {
     /// Shortest time a visible refresh stays up, so a quick poll is still seen.
     public static let minimumVisible: TimeInterval = 0.6
 
+    /// Longest a visible refresh stays up; a slower poll finishes in the background.
+    public static let maximumVisible: TimeInterval = 8
+
     private var armed = false
     private let lock = NSLock()
 

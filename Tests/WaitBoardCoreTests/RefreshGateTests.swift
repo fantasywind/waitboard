@@ -27,4 +27,9 @@ final class RefreshGateTests: XCTestCase {
         XCTAssertEqual(RefreshGate.remainingVisible(elapsed: 0.2), 0.4, accuracy: 0.0001)
         XCTAssertEqual(RefreshGate.remainingVisible(elapsed: 3), 0)
     }
+
+    func testSpinnerHasAnUpperBound() {
+        XCTAssertEqual(RefreshGate.maximumVisible, 8)
+        XCTAssertGreaterThan(RefreshGate.maximumVisible, RefreshGate.minimumVisible)
+    }
 }
