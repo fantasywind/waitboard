@@ -51,9 +51,18 @@ The section header shows the repo (`acme/widget`) on the right. Train comments a
 ## Runners / Runner
 
 - One row per organization: `server.rack` icon, organization name, `›`. No text summary.
-- Under it one capacity bar per architecture with a fixed-width label (`x64`, `ARM64`, `Other` / `其他`): one cell per runner, busy = secondary, idle = pale. A single architecture still shows its bar.
+- Under it one capacity bar per architecture with a fixed-width label (`x64`, `ARM64`, `Other` / `其他`): one cell per runner online right now (the count grows and shrinks with the runners), busy = secondary, idle = pale. A single architecture still shows its bar.
+- Below the bars, a greyscale usage line without text: the last 24 hours in 15 minute steps, each as tall as the share of available runners that were busy. A step with no runner reading (the app was closed) is a faint full-height bar.
 - `Queued N` / `排隊 N` (orange) right after the organization name, only when its oldest queued job has waited longer than 10 minutes (`RunnerSummary.queueAttention`). Shorter queues show nothing.
-- Pop-up: table of every runner (name, architecture, Busy / Idle / Offline), then running jobs and the queue (`Queued (by creation time)`), with the summary `x64 2/2 busy · ARM64 0/1 · 7 queued · oldest 2 hr` (`x64 2/2 忙碌 · ARM64 0/1 · 排隊 7 個 · 最久 2 小時`) as subtitle.
+- Pop-up (460pt), top to bottom:
+  - Organization name and a `12h` / `24h` switch (12h by default; the pop-up grows or shrinks with the choice).
+  - Gantt chart per architecture (x64, ARM64, Other), one lane per concurrent job, a job taking the lowest free lane. Segments are coloured by repo: at most 6 low-saturation colours of different lightness for the repos that held runners longest in the window, every other repo grey (`Other` / `其他`). A pale staircase behind the lanes is the number of runners available at the time; its lower edge is the capacity. Jobs waiting beyond it are an orange area above the group with a fixed maximum height (it shows that jobs waited, not how many). A running job reaches "now" and has a blue edge; a failed job has a red edge. Spans without a runner reading (the app was closed and the backfill found nothing) are hatched and say `No data` / `無資料` when wide enough.
+  - Hovering a segment: repo and result, `workflow / job`, branch, start time, duration and wait, runner name and how many runners there were then.
+  - Legend: repo colour and hours of runner time, busiest first, `Other` last; under it `Runner count: x64 2–6 · ARM64 1–2` (`Runner 台數：x64 2–6 台 · ARM64 1–2 台`).
+  - Running now and Queued, three each (`…N more` when the queue is longer; a wait over 10 minutes is orange).
+  - Table of every runner (name, architecture, Busy / Idle / Offline) and the note that the queue order is inferred.
+- Only the organization's self-hosted runners are drawn; jobs on GitHub-hosted runners (`GitHub Actions N`) are not.
+- Data: every poll writes the runner counts it already fetched (`runner_counts`, kept for the history retention) and the jobs that finished (`job_samples`). Spans the app was closed are filled from the watched repos' finished runs, a few requests per poll and never while the hour's usage is near its ceiling.
 
 ## Menu bar item / 選單列圖示
 

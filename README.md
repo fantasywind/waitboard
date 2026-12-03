@@ -7,11 +7,12 @@
 When several Claude Code sessions each open pull requests, the waiting piles up: which PR is still queued for a runner, which CI run failed while you were elsewhere, which session should be told. WaitBoard puts that on one panel, in the same words GitHub Actions uses, and notifies you when something finishes or breaks.
 
 <p align="center"><img src="docs/images/panel.png" width="400" alt="Menu bar panel"> <img src="docs/images/detail.png" width="520" alt="Pop-up with the checks, queue position and estimate"></p>
+<p align="center"><img src="docs/images/runners.png" width="400" alt="Runner pop-up: Gantt chart of the last 12 hours by architecture and repo"></p>
 
 - **Menu bar dots**: a fixed 12-slot grid, one dot per running or queued CI run, a red dot for a failure you have not seen yet.
 - **CI checks**: for every PR your sessions work on, per-check status, queue position and an estimate of when it starts and ends, from your own history.
 - **Merge train**: boarded and removed PRs of a [merge train](#merge-train-plugin), with the reason a PR was removed.
-- **Runners**: capacity per organization and architecture, who is running, who is queued and for how long.
+- **Runners**: capacity per organization and architecture with a 24 hour usage line; resting on an organization opens a Gantt chart of the last 12 or 24 hours (jobs by repo on one lane per concurrent job, runner count over time, queue pressure, gaps when the app was closed), plus who is running and who is queued.
 - **Related sessions**: every row names the Claude Code sessions behind it.
 - **Notifications**: CI failed, CI finished, runner queue too long; quiet hours and pause.
 

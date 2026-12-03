@@ -7,11 +7,12 @@
 好幾個 Claude Code session 各自開 PR 時，等待會堆起來：哪支 PR 還在排 runner、哪個 CI 在你忙別的時候失敗了、該通知哪個 session。WaitBoard 把這些放進同一個面板，用 GitHub Actions 的語彙呈現，並在 CI 完成或出事時通知你。
 
 <p align="center"><img src="docs/images/panel.zh-Hant.png" width="400" alt="選單列面板"> <img src="docs/images/detail.zh-Hant.png" width="520" alt="檢查、排隊位置與預估的浮窗"></p>
+<p align="center"><img src="docs/images/runners.zh-Hant.png" width="400" alt="Runner 浮窗：過去 12 小時依架構與 repo 的甘特圖"></p>
 
 - **選單列圓點**：固定 12 格，每個執行中或排隊中的 CI 一個點，有尚未查看的失敗時第一格為紅點。
 - **CI 檢查**：你的 session 正在處理的每支 PR，顯示各項檢查狀態、排隊位置，以及依你自己的歷史推算的開始與完成時間。
 - **合併列車**：[合併列車](#合併列車-plugin)上車與被移出的 PR，附移出原因。
-- **Runner**：依組織與架構顯示容量、誰在跑、誰在排以及排了多久。
+- **Runner**：依組織與架構顯示容量與 24 小時使用率線；停在組織上會開啟過去 12 或 24 小時的甘特圖（依 repo 上色、每個同時執行的 job 一條泳道、Runner 台數變化、排隊壓力、App 沒開的空檔），並列出誰在跑、誰在排。
 - **相關 session**：每一列都標出背後是哪些 Claude Code session。
 - **通知**：CI 失敗、CI 完成、Runner 排隊過久；可設勿擾時段與暫停。
 
