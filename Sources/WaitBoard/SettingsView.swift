@@ -16,6 +16,7 @@ final class SettingsModel: ObservableObject {
     var runnerCatalog: () -> [(org: String, archs: [String])] = { [] }
     var detectedTrains: () -> [String] = { [] }
     var queryNotifyPermission: (@escaping (NotifyPermission) -> Void) -> Void = { $0(.unsupported) }
+    var sessionNotifyInfo: () -> (path: String?, last: String) = { (nil, "") }
     var openNotificationSettings: () -> Void = {}
     var clearHistoryData: () -> Void = {}
     var fetchRepoCandidates: () -> Result<[RepoCandidate], GitHubFailure> = { .success([]) }
@@ -85,7 +86,7 @@ enum SettingsTab: Int, CaseIterable {
     /// A grouped Form scrolls and has no height of its own: without a fixed one the window opens as a bare title bar.
     var height: CGFloat {
         switch self {
-        case .general: return 690
+        case .general: return 840
         case .github: return 660
         case .advanced: return 610
         }
