@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
 import {
   latestDropMarker,
@@ -473,5 +474,14 @@ describe('re-board verdict', () => {
   });
   it('the note cannot carry comment delimiters from file names', () => {
     assert.equal(reboardVerdict({ sha: SHA_A, files: ['a --> b'] }, SHA_B, []).note.includes('-->'), false);
+  });
+});
+
+describe('kit version', () => {
+  it('train.mjs and plugin.json carry the same version', () => {
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    const stamp = /^\/\/ merge-train kit v(\S+)$/m.exec(readFileSync(path.join(here, 'train.mjs'), 'utf8'))?.[1];
+    const plugin = JSON.parse(readFileSync(path.join(here, '../../../.claude-plugin/plugin.json'), 'utf8'));
+    assert.equal(stamp, plugin.version);
   });
 });
