@@ -11,10 +11,10 @@
 
 - **選單列圓點**：固定 12 格，每個執行中或排隊中的 CI 一個點，有尚未查看的失敗時第一格為紅點。
 - **CI 檢查**：你的 session 正在處理的每支 PR，顯示各項檢查狀態、排隊位置，以及依你自己的歷史推算的開始與完成時間。
-- **合併列車**：[合併列車](#合併列車-plugin)上車與被移出的 PR，附移出原因。
+- **合併列車**：每個[合併列車](#合併列車-plugin) repo 一列狀態，即使你沒有 PR 在車上也顯示：誰在開車、在哪個階段（等待組車、CI 6/9、合併中、發版中）、幾支 PR 在等、上次發版時間，整合器疑似停擺時會警示。下方是你自己的 PR 上車與被移出的狀況，附移出原因。
 - **Runner**：依組織與架構顯示容量與 24 小時使用率線；停在組織上會開啟過去 12 或 24 小時的甘特圖（依 repo 上色、每個同時執行的 job 一條泳道、Runner 台數變化、排隊壓力、App 沒開的空檔），並列出誰在跑、誰在排。
 - **相關 session**：每一列都標出背後是哪些 Claude Code session。
-- **通知**：CI 失敗、CI 完成、Runner 排隊過久；可設勿擾時段與暫停。
+- **通知**：CI 失敗、CI 完成、列車整合器停擺、Runner 排隊過久；可設勿擾時段與暫停。
 
 需要 macOS 13 以上。MIT 授權。介面有英文與繁體中文，跟隨系統語言。
 
@@ -72,6 +72,16 @@ WaitBoard 讀取 Claude Code 存在 `~/.claude/jobs` 的 session 檔，並對每
 
 然後在想採用的 repo 裡執行 `/adopt-merge-train`。它會檢查前提、把整合器腳本與成員協定複製進 repo、寫入 `.github/merge-train.json`、調整 CI 條件並開 PR；建立 label 或推送任何東西之前都會先問你。之後再執行一次即可升級。
 
+### 列車狀態
+
+每個有 `.github/merge-train.json`（或在設定裡手動加入）的 repo，在合併列車區塊頂部有一列：列車 PR 在路上或有 PR 在等時每分鐘查一次，否則每 5 分鐘。司機是目前列車 PR 的作者，也就是整合器的 GitHub 帳號。階段依整合器腳本的行為判斷：等待組車、列車 CI 執行中（`6/9`）、列車 CI 失敗、合併中（CI 綠了，成員逐支 squash merge）、發版中（成員都已合併，正在推 deploy 分支）、剛發版。上次發版是 deploy 分支最新 commit 的時間；沒有 deploy 分支的 repo 改顯示上次合併（最近關閉的列車 PR）。
+
+有 PR 在等、列車 CI 沒有在跑、而且超過 20 分鐘毫無動靜（列車 PR、最新的 🚂 留言、上次發版、最後一項檢查完成、在等的 PR 任一有動作都算）時，整合器視為**停擺**。列車 CI 還在跑時不算，不論跑多久；CI 綠了卻沒合併、CI 紅了沒人判斷、PR 沒人載上車都算。該列會變橘色（`整合器可能停了 · 最後活動 32 分鐘前 · 司機 train-bot`），每次停擺發一則通知，遵守勿擾時段與暫停。開關與分鐘數在「設定 › 一般 › 要通知什麼」。
+
+讀不到的列車 repo 只顯示灰字說明，不報錯。列車狀態每個 repo 每輪約花幾個 GitHub 請求（開啟中的 PR 列表、列車 PR 的檢查、最新留言、deploy 分支），全部帶 ETag，內容沒變就是不計額度的 304。
+
+Agent 不必打 API 就能查：`waitboard train [--repo owner/name] [--json]` 從 App 的 state 檔印出同樣的摘要。
+
 只有負責採用的人需要安裝 plugin。團隊成員與他們的 agent 進到 repo 就能參與：整合器腳本與協定 skill 都在 repo 裡。有 `.github/merge-train.json` 的 repo 會自動出現在 WaitBoard 的列車清單。
 
 ## 讓 Claude session 改向 WaitBoard 問 CI
@@ -91,6 +101,7 @@ waitboard wait 123456789                      # run id；repo 從 `git remote ge
 waitboard wait https://github.com/owner/name/actions/runs/123456789
 waitboard wait pr 42 --repo owner/name        # PR 目前 head 的所有 checks；有新的 push 會改跟新 head
 waitboard wait --sha HEAD [--workflow CI]     # 該 commit 觸發的 run：先等它出現，再等它跑完
+waitboard train [--repo owner/name]           # 各 repo 的合併列車狀態（司機、階段、在等數量、是否停擺）；讀 state 檔，不打 API
 ```
 
 - **輸出**：進行中最多每 2 分鐘一行進度；結束時一行結論、失敗的 job 名稱與網址。
@@ -110,7 +121,7 @@ waitboard wait --sha HEAD [--workflow CI]     # 該 commit 觸發的 run：先�
 
 | 頁面 | 內容 |
 |---|---|
-| 一般 | 登入時開啟；要收哪些通知（CI 失敗、CI 完成、Runner 排隊過久）、針對哪些 CI（全部，或只有你勾選「完成時通知我」的）；勿擾時段 |
+| 一般 | 登入時開啟；要收哪些通知（CI 失敗、CI 完成、列車整合器停擺、Runner 排隊過久）、針對哪些 CI（全部，或只有你勾選「完成時通知我」的）；勿擾時段 |
 | GitHub | 使用中的帳號；監看的 repo；要查詢或顯示哪些 runner 組織與架構 |
 | 進階 | 更新頻率；合併列車 repo；歷史資料保留多久與清除 |
 

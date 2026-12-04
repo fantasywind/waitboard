@@ -11,10 +11,10 @@ When several Claude Code sessions each open pull requests, the waiting piles up:
 
 - **Menu bar dots**: a fixed 12-slot grid, one dot per running or queued CI run, a red dot for a failure you have not seen yet.
 - **CI checks**: for every PR your sessions work on, per-check status, queue position and an estimate of when it starts and ends, from your own history.
-- **Merge train**: boarded and removed PRs of a [merge train](#merge-train-plugin), with the reason a PR was removed.
+- **Merge train**: one status row per [merge train](#merge-train-plugin) repo, even when none of your PRs is on it: who drives, which stage (waiting, CI 6/9, merging, deploying), how many PRs wait, when it last released, and a warning when the integrator seems to have stopped. Below it, your own boarded and removed PRs with the reason a PR was removed.
 - **Runners**: capacity per organization and architecture with a 24 hour usage line; resting on an organization opens a Gantt chart of the last 12 or 24 hours (jobs by repo on one lane per concurrent job, runner count over time, queue pressure, gaps when the app was closed), plus who is running and who is queued.
 - **Related sessions**: every row names the Claude Code sessions behind it.
-- **Notifications**: CI failed, CI finished, runner queue too long; quiet hours and pause.
+- **Notifications**: CI failed, CI finished, merge train integrator stalled, runner queue too long; quiet hours and pause.
 
 macOS 13 or later. MIT licensed. English and Traditional Chinese, following the system language.
 
@@ -72,6 +72,16 @@ In Claude Code:
 
 Then, in the repo you want to adopt it in, run `/adopt-merge-train`. It checks the prerequisites, copies the integrator script and the member protocol into the repo, writes `.github/merge-train.json`, adjusts your CI conditions, and opens a PR. It asks before it creates labels or pushes anything. Run it again later to upgrade.
 
+### Train status
+
+Every repo with `.github/merge-train.json` (or added by hand in Settings) gets a row at the top of the merge train section, looked at every minute while a train PR is open or PRs wait and every 5 minutes otherwise. The driver is the author of the open train PR, which is the integrator's GitHub account. The stages follow the integrator script: waiting to assemble, train CI running (`6/9`), train CI failed, merging (CI green, members squash-merged one by one), deploying (every member merged, the deploy branch is being pushed), just released. The last release is the newest commit of the deploy branch; a repo without a deploy branch shows the last merge (the latest closed train PR) instead.
+
+The integrator counts as **stalled** when PRs wait, the train CI is not running, and nothing has moved for more than 20 minutes (the train PR, the newest train comment, the last release, the last check finishing, a waiting PR). A train whose CI is still running is never stalled, however long it takes; a green train that does not merge, a red one nobody judges and PRs nobody boards are. The row turns orange (`Integrator may have stopped · Last activity 32 min ago · Driver train-bot`) and you get one notification per stall, which follows quiet hours and pause. Turn it off or change the minutes in Settings › General › What to notify about.
+
+A train repo WaitBoard cannot read shows a grey line, not an error. The status costs a few GitHub requests per repo and round (the open PR list, the train PR's checks, the newest comments, the deploy branch), all with ETags, so an unchanged answer is a free 304.
+
+Agents can ask without the API: `waitboard train [--repo owner/name] [--json]` prints the same summary from the app's state file.
+
 Only the person adopting needs the plugin. Teammates and their agents just work in the repo: the integrator script and the protocol skill live inside it. A repo with `.github/merge-train.json` shows up in WaitBoard's train list on its own.
 
 ## Let Claude sessions ask WaitBoard about CI
@@ -91,6 +101,7 @@ waitboard wait 123456789                      # a run id; the repo comes from `g
 waitboard wait https://github.com/owner/name/actions/runs/123456789
 waitboard wait pr 42 --repo owner/name        # all checks of the PR's current head; follows a new push
 waitboard wait --sha HEAD [--workflow CI]     # the runs a push triggered: waits for them to appear, then to finish
+waitboard train [--repo owner/name]           # merge train status per repo (driver, stage, waiting, stalled); reads the state file, no API call
 ```
 
 - **Output**: one progress line at most every 2 minutes, then one line with the result, the failed job names and the URL.
@@ -110,7 +121,7 @@ waitboard wait --sha HEAD [--workflow CI]     # the runs a push triggered: waits
 
 | Page | What it holds |
 |---|---|
-| General | Open at login; which notifications you get (CI failed, CI finished, runner queue too long) and for which CI (all, or only those you marked **Notify me when done**); quiet hours |
+| General | Open at login; which notifications you get (CI failed, CI finished, merge train integrator stalled, runner queue too long) and for which CI (all, or only those you marked **Notify me when done**); quiet hours |
 | GitHub | The account in use; watched repos; which runner organizations and architectures to query or show |
 | Advanced | Refresh rates; merge train repos; how long history is kept, and clearing it |
 

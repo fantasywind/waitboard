@@ -40,6 +40,29 @@ WaitBoard 沿用 GitHub Actions 的語彙：什麼在跑、什麼在排隊、什
 
 ## Merge train / 合併列車
 
+The section has two kinds of rows. The status rows come first, one per merge train repo (`.github/merge-train.json` or added by hand), whether or not one of your PRs rides it. Below them are the rows of your own PRs.
+
+### Train status row / 列車狀態列
+
+Row: `tram.fill` icon, repo name, status line (up to two lines) `driver driving · stage · N waiting · N removed · Last release HH:mm`, `›`. Pop-up: repo and driver, the status line, `Train PR`, `Members` (merged ones marked), `Waiting PRs`, `Removed PRs`, release time and last activity, `Open train PR`. Click opens the train PR (or the repo's pull requests).
+
+| Stage | English | 繁體中文 |
+| --- | --- | --- |
+| No one waiting | Idle | 閒置 |
+| Waiting, no train PR | Waiting to assemble | 等待組車 |
+| Train CI running | Train #120 · CI 6/9 | 列車 #120 · 跑 CI 6/9 |
+| Train CI red, integrator to judge | Train #120 · CI failed | 列車 #120 · CI 失敗 |
+| CI green, members being squash-merged | Train #120 · merging 1/3 | 列車 #120 · 合併中 1/3 |
+| Every member merged, deploy branch being pushed | Train #120 · deploying | 列車 #120 · 發版中 |
+| Released within 15 min, nobody waiting | Just released | 剛發版 |
+| Repo cannot be read (grey, not an error) | Can't read this repo's merge train (no access) | 無法讀取這個 repo 的合併列車（沒有權限） |
+
+- Driver is the author of the open train PR (the integrator's GitHub account); without one, the author of the latest train comment or of the last closed train. `train-bot driving` / `train-bot 開車中` only while a train PR is open.
+- `Last release HH:mm` is the newest commit of the deploy branch; a repo without one says `Last merge` / `上次合併` (the latest closed train PR). Another day reads `12/3 14:20`.
+- Stalled (orange icon and text): people wait, the stage is not `CI running`, and the last activity (train PR update, newest train comment, last release, last check finishing, newest update of a waiting PR) is older than the setting (default 20 min). The line reads `Integrator may have stopped · Last activity 32 min ago · Driver train-bot` / `整合器可能停了 · 最後活動 32 分鐘前 · 司機 train-bot`.
+
+### Your PR row / 你的 PR 列
+
 Row: `repo · #PR`, time since the latest train comment on the right, status `state · detail`.
 
 | State | English | 繁體中文 |
@@ -89,7 +112,7 @@ Greyscale by default: primary text, secondary text, tertiary (time, `›`, secti
 | Colour | Only for |
 | --- | --- |
 | Red | A failed CI: row icon, the failed segment of the progress bar, the failed check in the pop-up list, the dot on the menu bar item |
-| Orange | A PR moved out of the merge train (row icon); `Queued N` on a runner organization past the threshold |
+| Orange | A PR moved out of the merge train (row icon); a merge train whose integrator seems stalled (row icon and text); `Queued N` on a runner organization past the threshold |
 
 - CI progress (row bar and the pop-up check list) is the one place with more colour, so progress reads at a glance: passed = green, running = blue (bar segments fade slowly), failed = red, queued and cancelled = pale / secondary. Counts read `N/M passed` (passed checks, not finished ones).
 - Banners (gh not logged in, rate limit, unreadable sessions) use a neutral background. A missing organization permission is not a banner.
@@ -100,7 +123,8 @@ Greyscale by default: primary text, secondary text, tertiary (time, `›`, secti
 - Opened by resting the pointer on a row for 0.3 s; moving to another row switches at once; leaving the row and the pop-up closes it after a 0.3 s grace so the pointer can reach its buttons. No click to open or close.
 - The pop-up lines up with its row, on the left of the panel (right when there is no room).
 - CI: title with `@ sha`, PR title, full status, check list, estimate, related sessions, `Open PR`, `Open run`, `Notify me when done`.
-- Merge train: PR title, status, latest train comment verbatim, related sessions, `Open PR`.
+- Merge train (your PR): PR title, status, latest train comment verbatim, related sessions, `Open PR`.
+- Merge train status row: see "Train status row".
 - A PR link is offered only for runs that belong to a PR, not for direct pushes.
 
 ## Notifications / 通知
@@ -111,6 +135,7 @@ Greyscale by default: primary text, secondary text, tertiary (time, `›`, secti
 | CI passed | CI passed · repo #PR | CI 通過 · repo #PR |
 | Several finished together | acme/widget: CI finished for N PRs | acme/widget：N 個 PR 的 CI 已完成 |
 | Runner queue | Runner queue too long · org · arch | Runner 排隊過久 · org · arch |
+| Merge train stalled (once per stall; again only after it moved and stalled anew) | Merge train stalled · widget | 合併列車停擺 · widget |
 | After a pause | While paused: N passed, N failed | 暫停期間：N 個通過、N 個失敗 |
 
 ## Settings / 設定
@@ -119,7 +144,8 @@ Tabs follow the macOS toolbar convention: General / 一般 (start-up, notificati
 
 | Control | English | 繁體中文 |
 | --- | --- | --- |
-| Notification toggles | CI failed / CI finished / Runner queue too long | CI 失敗 / CI 完成 / Runner 排隊過久 |
+| Notification toggles | CI failed / CI finished / Merge train integrator stalled / Runner queue too long | CI 失敗 / CI 完成 / 列車整合器停擺 / Runner 排隊過久 |
+| Train stall threshold | No activity for more than N min (default 20) | 超過 N 分鐘沒有動靜 |
 | CI finished scope | All CI / Only the ones I marked "Notify me when done" | 全部 CI / 只有我勾選「完成時通知我」的 |
 | Runner queue threshold | More than N min (notifications only; the panel's orange mark uses its own fixed 10 minutes) | 超過 N 分鐘 |
 | Quiet hours | During quiet hours only "CI failed" gets through | 勿擾時段內只保留「CI 失敗」 |
