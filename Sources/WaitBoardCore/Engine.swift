@@ -32,6 +32,7 @@ public final class Engine {
     private var lastCounts: [String: (at: Date, online: Int, busy: Int)] = [:]
     /// Repos the queue was polled for this round, and the finished runs still to be looked up for the Gantt chart
     private var queueRepos: [RepoRef] = []
+    private var queueAskedAt: [RepoRef: Date] = [:]
     private var pendingRuns: [BackfillRun] = []
     private var listedAt: [String: Date] = [:]
     private var backfilledAt: Date?
@@ -110,10 +111,16 @@ public final class Engine {
         guard failure != .notLoggedIn else { return }
         let sessions = tracked
         let watched = watchedRepos(sessions: sessions, contexts: contexts(for: sessions))
-        var hot = Set(queue.jobs.map { $0.repo.slug.lowercased() })
-        for s in snapshots.values where !s.unfinished.isEmpty { hot.insert(s.target.repo.slug.lowercased()) }
         waiterPolledAt = now
-        tracker.poll(client: client, repos: Array(watched.prefix(12)), hot: hot, waiters: waiters, now: now)
+        tracker.poll(client: client, repos: Array(watched.prefix(12)), hot: hotRepos(), waiters: waiters, now: now)
+    }
+
+    /// Repos (lowercased slugs) where something is queued or running, or a tracked PR has unfinished checks: these are looked at every round.
+    private func hotRepos() -> Set<String> {
+        var hot = Set(queue.jobs.map { $0.repo.slug.lowercased() })
+        hot.formUnion(knownJobs.values.map { $0.repo.slug.lowercased() })
+        for s in snapshots.values where !s.unfinished.isEmpty { hot.insert(s.target.repo.slug.lowercased()) }
+        return hot
     }
 
     /// How often the targets of `waitboard wait` are looked at between board polls.
@@ -217,7 +224,11 @@ public final class Engine {
     }
 
     private func pollQueue(repos: [RepoRef], now: Date) {
-        let jobRepos = repos.prefix(12).filter { !deadRepos.contains($0) }
+        let liveRepos = repos.prefix(12).filter { !deadRepos.contains($0) }
+        // a repo with nothing going on is asked about its queue only every few minutes; anything running or checking is asked every round
+        let hot = hotRepos()
+        let jobRepos = QueuePacing.due(liveRepos, hot: hot, lastAsked: queueAskedAt, now: now)
+        for r in jobRepos { queueAskedAt[r] = now }
         let skipped = Set(prefs.hiddenRunnerOrgs)
         let orgs = Set(repos.map(\.owner)).sorted().filter { !runnerOrgsGone.contains($0) && !skipped.contains($0) }
         // repos and orgs are independent of each other: ask for all of them at once, one failure only costs its own piece
@@ -258,7 +269,7 @@ public final class Engine {
             case .failure: continue
             }
         }
-        queueRepos = Array(jobRepos)
+        queueRepos = Array(liveRepos)
         reconcile(current: jobs, now: now)
         queue = QueueSnapshot(jobs: jobs, runners: runners, runnerOrgsDenied: denied, fetchedAt: now)
     }

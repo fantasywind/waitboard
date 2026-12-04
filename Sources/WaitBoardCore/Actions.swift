@@ -103,6 +103,16 @@ public enum ActionsFetcher {
     }
 }
 
+/// Which repos' queues to ask about this round.
+public enum QueuePacing {
+    /// A repo with nothing running is asked at most this often.
+    public static let idleEvery: TimeInterval = 300
+
+    public static func due(_ repos: [RepoRef], hot: Set<String>, lastAsked: [RepoRef: Date], now: Date, idleEvery: TimeInterval = QueuePacing.idleEvery) -> [RepoRef] {
+        repos.filter { hot.contains($0.slug.lowercased()) || lastAsked[$0].map { now.timeIntervalSince($0) >= idleEvery } ?? true }
+    }
+}
+
 /// Queue order and time estimates (see docs/ui-copy.md).
 public enum QueueEstimator {
     /// Queued jobs that compete for the same runners (same label set), oldest first.

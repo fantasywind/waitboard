@@ -23,4 +23,13 @@ final class PollPolicyTests: XCTestCase {
         XCTAssertEqual(gh.rateFraction ?? 1, 0.2, accuracy: 0.001)
         XCTAssertEqual(PollPolicy.interval(active: true, rateFraction: gh.rateFraction, usedThisHour: 0), 60)
     }
+
+    func testQuietReposAreAskedAboutTheirQueueEveryFiveMinutes() {
+        let other = RepoRef(owner: "Acme", name: "Other")
+        let asked = [repoA: t0.addingTimeInterval(-60), other: t0.addingTimeInterval(-60)]
+        XCTAssertEqual(QueuePacing.due([repoA, other], hot: [], lastAsked: asked, now: t0), [], "asked a minute ago, nothing running")
+        XCTAssertEqual(QueuePacing.due([repoA, other], hot: ["acme/widget"], lastAsked: asked, now: t0), [repoA], "something is running in one: every round")
+        XCTAssertEqual(QueuePacing.due([repoA, other], hot: [], lastAsked: asked, now: t0.addingTimeInterval(241)), [repoA, other])
+        XCTAssertEqual(QueuePacing.due([repoA], hot: [], lastAsked: [:], now: t0), [repoA], "never asked yet")
+    }
 }
