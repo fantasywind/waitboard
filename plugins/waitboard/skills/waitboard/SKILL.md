@@ -23,6 +23,10 @@ waitboard wait --sha HEAD --workflow CI
 - Run it in the background (or with a long tool timeout) and read the result; do not wrap it in a loop.
 - If the WaitBoard app is not running it falls back to `gh api` at one request per 30 s and says so on stderr. Do not "help" by polling yourself.
 
+## Merge train status
+
+To know where a repo's merge train stands (who drives, which stage, how many PRs wait, whether the integrator stalled), use `waitboard train [--repo owner/name]` (add `--json` for scripts). It reads the app's local state file and makes no API calls; do not rebuild it from `gh pr list`.
+
 ## Do not
 
 - `gh run watch`, `gh pr checks --watch`, `watch gh ...`, or `until gh run view ...; do sleep N; done`. The plugin's hook rewrites the first two when it can parse them; loops are only reported after the fact.

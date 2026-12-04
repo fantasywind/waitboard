@@ -4,6 +4,7 @@ import Foundation
 public enum CLIMain {
     public static let usage = """
     waitboard wait ...        wait for CI without polling the GitHub API (see `waitboard wait --help`)
+    waitboard train [--repo owner/name]   merge train status per repo: driver, stage, who waits, stalled (reads the app's state file, no API call)
     waitboard hook pre|post   Claude Code hook entry (reads the hook JSON on stdin)
     waitboard hook-mode [off|guide|wrap]   show or set what the hooks do (default wrap)
     """
@@ -14,6 +15,8 @@ public enum CLIMain {
         case "wait":
             if args.contains("--help") || args.contains("-h") { print(WaitArgParser.usageText); return 0 }
             return WaitCLI.main(Array(args.dropFirst()))
+        case "train":
+            return TrainCLI.main(Array(args.dropFirst()))
         case "hook":
             let phase = args.dropFirst().first ?? "pre"
             let input = FileHandle.standardInput.readDataToEndOfFile()

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Command line entry of WaitBoard.app (installed as `waitboard` by the Homebrew cask).
 #   waitboard wait <run-id | run-url> | pr <n> | --sha <sha>   wait for CI without polling the GitHub API
+#   waitboard train [--repo owner/name]                          merge train status from the app's state file
 #   waitboard hook pre|post                                      Claude Code hook entry
 #   waitboard hook-mode [off|guide|wrap]
 # It runs the app's own executable in CLI mode: no window, no Dock icon, and the menu bar app does not need to be started by it.

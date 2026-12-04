@@ -152,7 +152,7 @@ public final class Engine {
     public func waitState(now: Date = Date()) -> WaitState {
         func quota(_ r: RateInfo?) -> WaitState.Quota? { r.map { WaitState.Quota(limit: $0.limit, remaining: $0.remaining, resetAt: $0.resetAt) } }
         return WaitState(updatedAt: now, pollInterval: nextInterval(), pid: ProcessInfo.processInfo.processIdentifier, runs: tracker.runEntries(now: now), prs: tracker.prEntries(),
-                         rate: WaitState.Rate(rest: quota(client.restRate), graphql: quota(client.graphqlRate)), waits: tracker.waitAcks(for: waiters))
+                         rate: WaitState.Rate(rest: quota(client.restRate), graphql: quota(client.graphqlRate)), waits: tracker.waitAcks(for: waiters), trains: trainStates(now: now))
     }
 
     private func pollChecks(sessions: [Session], contexts: [String: GitContext], now: Date) {
@@ -244,6 +244,11 @@ public final class Engine {
             case .failure(let f): if case .rateLimited = f { failure = f }
             }
         }
+    }
+
+    /// What `waitboard train` prints: one entry per merge train repo, interpreted the way the panel does.
+    public func trainStates(now: Date = Date()) -> [WaitState.Train] {
+        TrainStatusBuilder.rows(Array(trainData.values), now: now, prefs: prefs).map { WaitState.Train($0, data: trainData[$0.id]) }
     }
 
     private func pollQueue(repos: [RepoRef], now: Date) {
