@@ -24,13 +24,21 @@ public protocol HTTPTransport {
 }
 
 public struct URLSessionTransport: HTTPTransport {
+    /// No URL cache: with `URLSession.shared` a 304 answer to our own If-None-Match is swapped for the cached 200, so the client could not
+    /// tell a free request from a charged one and counted every request toward its hourly budget.
+    static let session: URLSession = {
+        let c = URLSessionConfiguration.ephemeral
+        c.urlCache = nil
+        c.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: c)
+    }()
     public init() {}
     public func send(_ request: URLRequest) throws -> HTTPReply {
         let sem = DispatchSemaphore(value: 0)
         var result: Result<HTTPReply, Error> = .failure(GitHubFailure.offline)
         var req = request
         req.timeoutInterval = 10
-        URLSession.shared.dataTask(with: req) { data, resp, err in
+        Self.session.dataTask(with: req) { data, resp, err in
             if let http = resp as? HTTPURLResponse {
                 var h: [String: String] = [:]
                 for (k, v) in http.allHeaderFields { h[String(describing: k).lowercased()] = String(describing: v) }

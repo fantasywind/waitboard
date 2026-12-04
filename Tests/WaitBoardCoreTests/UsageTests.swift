@@ -74,6 +74,12 @@ final class UsageTests: XCTestCase {
         XCTAssertEqual(rows.first { $0.category == "jobs" }.map { [$0.rest, $0.cached] }, [1, 0])
     }
 
+    func testTheTransportKeepsNoUrlCacheSoA304ReachesTheClient() {
+        let c = URLSessionTransport.session.configuration
+        XCTAssertNil(c.urlCache, "a URLCache turns GitHub's 304 into a cached 200 and every free request would be counted")
+        XCTAssertEqual(c.requestCachePolicy, .reloadIgnoringLocalCacheData)
+    }
+
     func testCachedRowsDoNotComeBackAsSpendAfterARestart() {
         let h = History(path: path)
         h.recordUsage(kind: .rest, points: 0, category: "runs-list", at: t0)
