@@ -7,7 +7,7 @@ cask "waitboard" do
   desc "Menu bar monitor for what you are waiting on: Claude Code sessions, CI and runners"
   homepage "https://github.com/fantasywind/waitboard"
 
-  depends_on macos: ">= :ventura"
+  depends_on macos: :ventura
 
   app "WaitBoard.app"
 
