@@ -35,8 +35,8 @@ public final class Engine {
 
     struct BackfillRun: Equatable { let repo: RepoRef; let id: Int; let workflow: String; let branch: String; let createdAt: Date }
 
-    public init(client: GitHubClient = GitHubClient(), history: History = History(), loader: SessionLoader = SessionLoader(), prefs: Prefs = Prefs()) {
-        self.client = client; self.history = history; self.loader = loader; self.prefs = prefs
+    public init(client: GitHubClient? = nil, history: History = History(), loader: SessionLoader = SessionLoader(), prefs: Prefs = Prefs()) {
+        self.client = client ?? GitHubClient(usage: UsageMeter(history: history)); self.history = history; self.loader = loader; self.prefs = prefs
     }
 
     public var githubFailure: GitHubFailure? { failure }

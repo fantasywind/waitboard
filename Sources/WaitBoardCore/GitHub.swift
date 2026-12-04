@@ -51,21 +51,44 @@ public struct RateInfo: Equatable {
 }
 
 /// Rolling one-hour count of what we spent: GraphQL points and REST requests that were not 304.
+/// With a `History` the events are kept in SQLite for two hours, so a restart does not hand out a fresh budget.
 public final class UsageMeter {
+    public static let retention: TimeInterval = 2 * 3600
     private var graphql: [(Date, Int)] = []
     private var rest: [Date] = []
     private let lock = NSLock()
-    public init() {}
+    private let history: History?
 
-    public func recordGraphQL(points: Int, at: Date = Date()) { lock.lock(); graphql.append((at, points)); lock.unlock() }
-    public func recordREST(at: Date = Date()) { lock.lock(); rest.append(at); lock.unlock() }
+    public init(history: History? = nil, now: Date = Date()) {
+        self.history = history
+        guard let history else { return }
+        for e in history.usageEvents(since: now.addingTimeInterval(-Self.retention)) {
+            if e.kind == .graphql { graphql.append((e.at, e.points)) } else { rest.append(e.at) }
+        }
+    }
+
+    public func recordGraphQL(points: Int, at: Date = Date()) {
+        lock.lock(); graphql.append((at, points)); lock.unlock()
+        history?.recordUsage(kind: .graphql, points: points, at: at)
+    }
+    public func recordREST(at: Date = Date()) {
+        lock.lock(); rest.append(at); lock.unlock()
+        history?.recordUsage(kind: .rest, points: 1, at: at)
+    }
 
     public func hourly(now: Date = Date()) -> (graphqlPoints: Int, restCalls: Int) {
+        window(from: now.addingTimeInterval(-3600), to: nil, now: now)
+    }
+
+    /// Spend inside `[from, to)`; events older than the retention are forgotten.
+    public func window(from: Date, to: Date?, now: Date = Date()) -> (graphqlPoints: Int, restCalls: Int) {
         lock.lock(); defer { lock.unlock() }
-        let cutoff = now.addingTimeInterval(-3600)
+        let cutoff = now.addingTimeInterval(-Self.retention)
         graphql.removeAll { $0.0 < cutoff }
         rest.removeAll { $0 < cutoff }
-        return (graphql.reduce(0) { $0 + $1.1 }, rest.count)
+        let g = graphql.filter { $0.0 >= from && (to == nil || $0.0 < to!) }.reduce(0) { $0 + $1.1 }
+        let r = rest.filter { $0 >= from && (to == nil || $0 < to!) }.count
+        return (g, r)
     }
 }
 
@@ -75,7 +98,7 @@ public final class GitHubClient {
     private var token: String?
     private var etags: [String: (etag: String, json: Any)] = [:]
     private let lock = NSLock()
-    public let usage = UsageMeter()
+    public let usage: UsageMeter
     private var graphqlRateInfo: RateInfo?
     private var restRateInfo: RateInfo?
     /// Requests allowed in flight at once, however many threads ask.
@@ -83,7 +106,8 @@ public final class GitHubClient {
     public var graphqlRate: RateInfo? { lock.lock(); defer { lock.unlock() }; return graphqlRateInfo }
     public var restRate: RateInfo? { lock.lock(); defer { lock.unlock() }; return restRateInfo }
 
-    public init(transport: HTTPTransport = URLSessionTransport(), tokenSource: @escaping () -> String? = GitHubClient.ghToken) {
+    public init(transport: HTTPTransport = URLSessionTransport(), tokenSource: @escaping () -> String? = GitHubClient.ghToken, usage: UsageMeter = UsageMeter()) {
+        self.usage = usage
         self.transport = transport
         self.tokenSource = tokenSource
     }

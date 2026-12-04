@@ -25,6 +25,8 @@ public final class History {
         CREATE TABLE IF NOT EXISTS runner_counts(ts REAL, org TEXT, arch TEXT, online INTEGER, busy INTEGER);
         CREATE INDEX IF NOT EXISTS runner_counts_org_ts ON runner_counts(org, ts);
         CREATE TABLE IF NOT EXISTS backfill_runs(run_id INTEGER PRIMARY KEY, repo TEXT, created_at REAL);
+        CREATE TABLE IF NOT EXISTS usage_events(ts REAL, kind TEXT, points INTEGER);
+        CREATE INDEX IF NOT EXISTS usage_events_ts ON usage_events(ts);
         """)
         migrate()
     }
@@ -128,6 +130,34 @@ public final class History {
         return out
     }
 
+    // MARK: API usage (the hourly meter survives restarts)
+
+    public enum UsageKind: String { case rest, graphql }
+    public struct UsageEvent: Equatable { public let at: Date; public let kind: UsageKind; public let points: Int }
+
+    public func recordUsage(kind: UsageKind, points: Int, at: Date = Date()) {
+        run("INSERT INTO usage_events VALUES(?,?,?)", [at.timeIntervalSince1970, kind.rawValue, points])
+    }
+
+    public func usageEvents(since: Date) -> [UsageEvent] {
+        var out: [UsageEvent] = []
+        run("SELECT ts, kind, points FROM usage_events WHERE ts >= ? ORDER BY ts", [since.timeIntervalSince1970]) { st in
+            guard let kind = Self.text(st, 1).flatMap(UsageKind.init(rawValue:)) else { return }
+            out.append(UsageEvent(at: Date(timeIntervalSince1970: sqlite3_column_double(st, 0)), kind: kind, points: Int(sqlite3_column_int64(st, 2))))
+        }
+        return out
+    }
+
+    /// Spend per kind inside `[from, to)`.
+    public func usageTotals(from: Date, to: Date) -> (rest: Int, graphql: Int) {
+        var rest = 0, graphql = 0
+        run("SELECT kind, SUM(points) FROM usage_events WHERE ts >= ? AND ts < ? GROUP BY kind", [from.timeIntervalSince1970, to.timeIntervalSince1970]) { st in
+            let n = Int(sqlite3_column_int64(st, 1))
+            if Self.text(st, 0) == UsageKind.graphql.rawValue { graphql = n } else { rest = n }
+        }
+        return (rest, graphql)
+    }
+
     // MARK: backfill bookkeeping
 
     /// Of these workflow runs, the ones whose jobs were already fetched (a finished run never changes, so it is fetched once).
@@ -191,5 +221,6 @@ public final class History {
         run("DELETE FROM notified WHERE at < ?", [cutoff])
         run("DELETE FROM runner_counts WHERE ts < ?", [cutoff])
         run("DELETE FROM backfill_runs WHERE created_at < ?", [cutoff])
+        run("DELETE FROM usage_events WHERE ts < ?", [now.addingTimeInterval(-UsageMeter.retention).timeIntervalSince1970])
     }
 }
