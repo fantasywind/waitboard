@@ -61,6 +61,7 @@ final class Controller: NSObject {
         onShow: { [weak self] target in self?.show(target) })
     var detailHost: NSHostingView<DetailView>?
     var settingsModel: SettingsModel
+    var usageLogger: HourlyUsageLogger?
 
     override init() {
         prefs = PrefsStore.load()
@@ -144,6 +145,15 @@ final class Controller: NSObject {
         }
         RunLoop.main.add(tick, forMode: .common)
         schedulePoll(after: 0)
+        startUsageLog()
+    }
+
+    /// One line per whole hour in ~/Library/Logs/WaitBoard/usage.log.
+    func startUsageLog() {
+        let logger = HourlyUsageLogger(history: history, rates: { [weak self] in (self?.engine.client.restRate, self?.engine.client.graphqlRate) })
+        usageLogger = logger
+        let tick = Timer(timeInterval: 60, repeats: true) { [weak self] _ in self?.work.async { logger.tick() } }
+        RunLoop.main.add(tick, forMode: .common)
     }
 
     // MARK: data
