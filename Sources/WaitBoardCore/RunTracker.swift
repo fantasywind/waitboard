@@ -10,6 +10,9 @@ public final class RunTracker {
     static let failedJobLookupsPerPoll = 3
     static let refreshLookupsPerPoll = 4
 
+    /// `.board`: the whole round (watched repos, unfinished runs, failed job names). `.waitersOnly`: just the targets of `waitboard wait`.
+    public enum Scope { case board, waitersOnly }
+
     private var runs: [Int: WaitState.Run] = [:]
     private var failedJobs: [Int: [String]] = [:]
     private var prSnapshots: [String: CheckSnapshot] = [:]
@@ -68,27 +71,33 @@ public final class RunTracker {
     // MARK: polling
 
     /// - repos: watched repos, listed when `hot` (something running there) or when their last listing is old.
-    public func poll(client: GitHubClient, repos: [RepoRef], hot: Set<String>, waiters: [WaitRequest], now: Date) {
+    public func poll(client: GitHubClient, repos: [RepoRef], hot: Set<String>, waiters: [WaitRequest], now: Date, scope: Scope = .board) {
         let live = waiters.filter { $0.expiresAt > now }
         acks = acks.filter { k, _ in live.contains { $0.id == k } }
-        let waitRepos = Set(live.compactMap(\.repoRef))
+        let board = scope == .board
+        let pending = live.filter { !satisfied($0, now: now) }
+        // a sha waiter with the full sha asks for exactly that commit's runs; anything else needs the repo's recent list
+        func exactSHA(_ w: WaitRequest) -> Bool { w.kind == .sha && (w.sha?.count ?? 0) == 40 }
+        let waitRepos = Set(pending.filter { board || ($0.kind == .sha && !exactSHA($0)) }.compactMap(\.repoRef))
 
-        // 1. recent runs of each repo (one ETag request each)
+        // 1. recent runs of each repo (one ETag request each; an unchanged list answers 304 and costs nothing)
         let tracked = Set(runs.values.filter { !$0.isComplete }.map { $0.repo.lowercased() })
         var toList = Set(waitRepos)
-        for r in repos {
-            let s = r.slug.lowercased()
-            if hot.contains(s) || tracked.contains(s) || listedAt[s].map({ now.timeIntervalSince($0) >= Self.idleListEvery }) ?? true { toList.insert(r) }
+        if board {
+            for r in repos {
+                let s = r.slug.lowercased()
+                if hot.contains(s) || tracked.contains(s) || listedAt[s].map({ now.timeIntervalSince($0) >= Self.idleListEvery }) ?? true { toList.insert(r) }
+            }
         }
         var paths: [(RepoRef, String, UsageCategory)] = toList.sorted().map { ($0, "repos/\($0.slug)/actions/runs?per_page=30", waitRepos.contains($0) ? .waitTarget : .runsList) }
-        for w in live where w.kind == .sha && !satisfied(w, now: now) {
-            if let r = w.repoRef, let sha = w.sha, sha.count == 40 { paths.append((r, "repos/\(r.slug)/actions/runs?head_sha=\(sha)&per_page=30", .waitTarget)) }
+        for w in pending where exactSHA(w) {
+            if let r = w.repoRef, let sha = w.sha { paths.append((r, "repos/\(r.slug)/actions/runs?head_sha=\(sha)&per_page=30", .waitTarget)) }
         }
         let lists = Parallel.map(paths) { (repo, path, category) in (repo, attempt { try client.rest(path, category: category).json }) }
         var listedNow = Set<Int>()
         for (repo, answer) in lists {
             guard case .success(let json) = answer else { continue }
-            listedAt[repo.slug.lowercased()] = now
+            if board { listedAt[repo.slug.lowercased()] = now }
             // the list also holds old runs: only those inside the window are worth keeping unless somebody waits for them
             let cutoff = now.addingTimeInterval(-Self.window)
             for r in Self.parseRuns(json, repo: repo.slug) where !r.isComplete || r.updatedAt >= cutoff || live.contains(where: { matches(r, $0) }) {
@@ -97,7 +106,7 @@ public final class RunTracker {
         }
 
         // 2. runs that were unfinished and fell off the listing, and run ids somebody waits for that no listing showed
-        var lookups: [(String, Int, UsageCategory)] = runs.values.filter { !$0.isComplete && !listedNow.contains($0.id) }.prefix(Self.refreshLookupsPerPoll).map { ($0.repo, $0.id, .run) }
+        var lookups: [(String, Int, UsageCategory)] = !board ? [] : runs.values.filter { !$0.isComplete && !listedNow.contains($0.id) }.prefix(Self.refreshLookupsPerPoll).map { ($0.repo, $0.id, .run) }
         for w in live where w.kind == .run && !satisfied(w, now: now) && acks[w.id] != "notFound" {
             if let id = w.run, !listedNow.contains(id), !lookups.contains(where: { $0.1 == id }) { lookups.append((w.repo, id, .waitTarget)) }
         }
@@ -113,8 +122,8 @@ public final class RunTracker {
         }
 
         // 3. pull requests somebody waits for (one GraphQL request for all of them)
-        let prTargets: [(WaitRequest, RepoRef, Int)] = live.compactMap { w in
-            guard w.kind == .pr, let r = w.repoRef, let n = w.pr, !satisfied(w, now: now) else { return nil }
+        let prTargets: [(WaitRequest, RepoRef, Int)] = pending.compactMap { w in
+            guard w.kind == .pr, let r = w.repoRef, let n = w.pr else { return nil }
             return (w, r, n)
         }
         if !prTargets.isEmpty {
@@ -129,9 +138,12 @@ public final class RunTracker {
 
         // 4. names of the failed jobs of failed runs inside the window, looked up once per run and kept
         let cutoff = now.addingTimeInterval(-Self.window)
-        let needJobs = runs.values.filter { $0.isComplete && Self.isFailure($0.conclusion) && failedJobs[$0.id] == nil && $0.updatedAt >= cutoff }
-            .sorted { $0.updatedAt > $1.updatedAt }.prefix(Self.failedJobLookupsPerPoll)
-        let jobAnswers = Parallel.map(Array(needJobs)) { r in (r, attempt { try client.rest("repos/\(r.repo)/actions/runs/\(r.id)/jobs?per_page=100", category: .jobs).json }) }
+        let needJobs = runs.values.filter { r in
+            r.isComplete && Self.isFailure(r.conclusion) && failedJobs[r.id] == nil && r.updatedAt >= cutoff
+                && (board || live.contains { matches(r, $0) || ($0.kind == .run && $0.run == r.id) })
+        }.sorted { $0.updatedAt > $1.updatedAt }.prefix(Self.failedJobLookupsPerPoll)
+        let jobCategory: UsageCategory = board ? .jobs : .waitTarget
+        let jobAnswers = Parallel.map(Array(needJobs)) { r in (r, attempt { try client.rest("repos/\(r.repo)/actions/runs/\(r.id)/jobs?per_page=100", category: jobCategory).json }) }
         for (r, answer) in jobAnswers {
             switch answer {
             case .success(let json):

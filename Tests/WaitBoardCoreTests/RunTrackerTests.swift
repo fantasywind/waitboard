@@ -73,6 +73,49 @@ final class RunTrackerTests: XCTestCase {
         XCTAssertEqual(tracker.runEntries(now: t0).first { $0.id == 2 }?.failedJobs, ["test"])
     }
 
+    func testWaiterLaneAsksOnlyForTheTarget() {
+        let sha = String(repeating: "a", count: 40)
+        let t = URLRouteTransport()
+        t.json("head_sha=\(sha)", """
+        {"workflow_runs":[\(runJSON(5, sha: sha, status: "completed", conclusion: "failure"))]}
+        """)
+        t.json("runs/5/jobs", #"{"jobs":[{"name":"build","conclusion":"failure"}]}"#)
+        let h = History(path: NSTemporaryDirectory() + "waitboard-lane-\(UUID().uuidString).sqlite")
+        let gh = GitHubClient(transport: t, tokenSource: { "t" }, usage: UsageMeter(history: h))
+        let tracker = RunTracker()
+        let w = waitReq(.sha, sha: sha)
+        tracker.poll(client: gh, repos: [repoA], hot: [], waiters: [w], now: t0, scope: .waitersOnly)
+        XCTAssertEqual(t.urls.count, 2, "the commit's runs, then the failed job names: \(t.urls)")
+        XCTAssertTrue(t.urls[0].contains("head_sha="))
+        XCTAssertEqual(tracker.runEntries(now: t0).first?.failedJobs, ["build"])
+        XCTAssertEqual(Set(h.usageEvents(since: .distantPast).map(\.category)), ["wait-target"])
+    }
+
+    func testWaiterLaneKeepsAnOldFinishedRunSomebodyAsksFor() {
+        let t = URLRouteTransport()
+        t.json("actions/runs/77", runJSON(77, status: "completed", conclusion: "success", updated: t0.addingTimeInterval(-5 * 3600)))
+        let tracker = RunTracker()
+        let w = waitReq(.run, run: 77)
+        tracker.poll(client: GitHubClient(transport: t, tokenSource: { "t" }), repos: [], hot: [], waiters: [w], now: t0, scope: .waitersOnly)
+        XCTAssertTrue(tracker.satisfied(w, now: t0))
+    }
+
+    func testEngineFastLaneRunsEveryThirtySecondsAndStopsWhenQuotaIsLow() {
+        let t = URLRouteTransport()
+        let low = ["x-ratelimit-limit": "5000", "x-ratelimit-remaining": "300"]
+        t.json("actions/runs/77", runJSON(77, status: "in_progress"))
+        let path = NSTemporaryDirectory() + "waitboard-engine-\(UUID().uuidString).sqlite"
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        let engine = Engine(client: GitHubClient(transport: t, tokenSource: { "t" }), history: History(path: path))
+        engine.waiters = [waitReq(.run, run: 77)]
+        XCTAssertTrue(engine.waitersDue(now: t0), "never looked at")
+        engine.pollWaiters(now: t0)
+        XCTAssertFalse(engine.waitersDue(now: t0.addingTimeInterval(20)))
+        XCTAssertTrue(engine.waitersDue(now: t0.addingTimeInterval(30)))
+        t.routes = [("actions/runs/77", HTTPReply(status: 200, headers: low, body: Data(runJSON(77, status: "in_progress").utf8)))]
+        engine.pollWaiters(now: t0.addingTimeInterval(30))
+        XCTAssertFalse(engine.waitersDue(now: t0.addingTimeInterval(70)), "under 10% of the quota the targets follow the main poll")
+    }
 
     func testTrackerPRSummary() {
         let t = URLRouteTransport()

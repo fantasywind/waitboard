@@ -27,6 +27,7 @@ public final class Engine {
     private var deadRepos = Set<RepoRef>()
     private var runnerOrgsGone = Set<String>()
     private var polledAt: Date?
+    private var waiterPolledAt: Date?
     /// Last runner-count row written per "org|arch", so a steady count is not written on every poll
     private var lastCounts: [String: (at: Date, online: Int, busy: Int)] = [:]
     /// Repos the queue was polled for this round, and the finished runs still to be looked up for the Gantt chart
@@ -105,19 +106,32 @@ public final class Engine {
     }
 
     /// Recent workflow runs and the targets of `waitboard wait`. Their requests count against the same usage budget as everything else.
-    private func pollRuns(now: Date, repos: [RepoRef]? = nil) {
+    private func pollRuns(now: Date) {
         guard failure != .notLoggedIn else { return }
         let sessions = tracked
-        let watched = repos ?? watchedRepos(sessions: sessions, contexts: contexts(for: sessions))
+        let watched = watchedRepos(sessions: sessions, contexts: contexts(for: sessions))
         var hot = Set(queue.jobs.map { $0.repo.slug.lowercased() })
         for s in snapshots.values where !s.unfinished.isEmpty { hot.insert(s.target.repo.slug.lowercased()) }
+        waiterPolledAt = now
         tracker.poll(client: client, repos: Array(watched.prefix(12)), hot: hot, waiters: waiters, now: now)
     }
 
-    /// Only the wait targets: used when a new request arrives, so a waiter does not pay for a whole board refresh.
+    /// How often the targets of `waitboard wait` are looked at between board polls.
+    public static let waiterEvery: TimeInterval = 30
+
+    /// Only the wait targets (the few runs or PRs somebody waits for, not the board): used when a new request arrives and by the fast lane.
+    /// What it asks is counted as wait-target.
     public func pollWaiters(now: Date = Date()) {
-        guard !waiters.isEmpty else { return }
-        pollRuns(now: now, repos: [])
+        guard !waiters.isEmpty, failure != .notLoggedIn else { return }
+        waiterPolledAt = now
+        tracker.poll(client: client, repos: [], hot: [], waiters: waiters, now: now, scope: .waitersOnly)
+    }
+
+    /// True when a wait target is unfinished and its last look is `waiterEvery` old. Below 10% of the account quota the fast lane stays off:
+    /// the targets then follow the (slowed) main poll.
+    public func waitersDue(now: Date = Date()) -> Bool {
+        guard !waiters.isEmpty, tracker.hasPending(waiters, now: now), (client.rateFraction ?? 1) > 0.10 else { return false }
+        return waiterPolledAt.map { now.timeIntervalSince($0) >= Self.waiterEvery - 0.5 } ?? true
     }
 
     /// What `waitboard wait` reads. Written after each poll.

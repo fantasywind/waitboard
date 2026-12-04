@@ -153,9 +153,24 @@ final class Controller: NSObject {
 
     /// `waitboard wait` hands targets over as files plus a notification.
     func startWaitSupport() {
+        startWaitFastLane()
         waitObserver = DistributedNotificationCenter.default().addObserver(forName: WaitFiles.notificationName, object: nil, queue: nil) { [weak self] _ in
             self?.work.async { self?.serveWaiters() }
         }
+    }
+
+    /// Fast lane: every 5 s check whether an unfinished wait target has gone 30 s without a look, and if so look at just those targets.
+    func startWaitFastLane() {
+        let tick = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
+            self?.work.async {
+                guard let self else { return }
+                self.engine.waiters = self.requests.loadActive()
+                guard self.engine.waitersDue() else { return }
+                self.engine.pollWaiters()
+                self.writeState()
+            }
+        }
+        RunLoop.main.add(tick, forMode: .common)
     }
 
     /// Engine queue: pick up new requests, look at their targets right away, publish state.json.
