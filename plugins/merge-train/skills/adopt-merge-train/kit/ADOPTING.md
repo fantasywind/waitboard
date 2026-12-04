@@ -24,8 +24,8 @@ For engineers who know GitHub. Prerequisites: GitHub Actions, CI is a bottleneck
    }
    ```
    `assembleChecks` and `preBoardChecks` are optional; leave them empty and the train behaves exactly as v0.2.x.
-   - `assembleChecks`: fast repo commands the integrator runs after merging each member into the train branch (for example `["node tools/merge-train-checks/migration-order.mjs"]`). A member that fails alone is dropped; one that only fails together with earlier members is deferred to the next train.
-     Each command is split into arguments and run without a shell (no pipes, `&&` or `$VAR`; put that in a script), in the integrator's work tree, with a scrubbed environment and a timeout. Read "Trust boundary" in the plugin README before enabling it.
+   - `assembleChecks`: fast checks the integrator runs after merging each member into the train branch (for example `["node tools/merge-train-checks/migration-order.mjs"]`). A member that fails alone is dropped; one that only fails together with earlier members is deferred to the next train.
+     Only `node <relative path>.mjs [args]` is allowed. The script must be self-contained (imports only Node built-ins), is read from the base branch (so it must be merged before it takes effect; a PR cannot change it), and runs on an exported copy of the train tree (cwd and `$MERGE_TRAIN_TREE`, no `.git`) with a minimal environment, a timeout and, on macOS, a sandbox without network or credential access. Treat the files it reads as untrusted input. Read "Trust boundary" in the plugin README before enabling it.
    - `preBoardChecks`: commands member agents run locally and must pass before adding the label (the member protocol tells them to). Same string rules, but they run in the member's own shell, so ordinary shell syntax is fine.
    Set `deploy.workflow` to the deploy workflow file name (for example `deploy.yml`) to track only that workflow; the healthcheck runs only when `healthcheckUrl` is set (it passes on a response of `OK`).
 3. **Change the CI conditions**: follow `ci-snippet.md`; add `if:` to every job, add `labeled` / `unlabeled` to `on.pull_request.types`, and adjust concurrency.

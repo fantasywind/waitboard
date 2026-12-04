@@ -57,7 +57,7 @@ Checks prerequisites and whether CI queueing is really the bottleneck, asks you 
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `assembleChecks` | `[]` | Up to 20 commands (each 1-500 characters, one line) the integrator runs in its work tree after every member merged into the train branch. Empty: no checks, v0.2.x behaviour. |
+| `assembleChecks` | `[]` | Up to 20 commands of the form `node <relative path>.mjs [args]` (each at most 500 characters, one line) the integrator runs on an export of the train tip after every member merged into it. Read from the base branch, scripts self-contained (see Trust boundary). Empty: no checks, v0.2.x behaviour. |
 | `assembleCheckTimeoutSeconds` | `60` | Timeout per command, integer 1-600. A timeout counts as a failure. |
 | `maxDeferrals` | `3` | A member that passes the checks alone but not together is deferred to the next train; the Nth deferral in a row (same head) removes it instead. Integer 1-20. |
 | `preBoardChecks` | `[]` | Up to 20 commands member agents run locally before adding the label (read by the member protocol; the integrator does not run them). |
@@ -70,18 +70,22 @@ After each member is merged into the train work tree, the commands run in order 
 - passes alone: it only fails in combination; it is **deferred**: no `failedLabel`, one explanatory comment, listed in the train PR body, and it keeps its label for the next train. The `maxDeferrals`-th deferral in a row for the same head removes it instead.
 - if the checks already fail on `base` itself, nobody can be blamed: they are skipped for that train and the train PR body says so.
 
-The checks see `MERGE_TRAIN_BASE` (the base commit SHA) in their environment. Exit code 0 means pass.
+The checks run with the exported tree as cwd and see `MERGE_TRAIN_TREE` (that directory) and `MERGE_TRAIN_BASE` (the base commit SHA) in their environment. Exit code 0 means pass.
 
 ### Trust boundary
 
-`assembleChecks` run on the integrator's machine, in its work tree, on a checkout that contains the members' code. Commands are taken from `.github/merge-train.json` and are exactly as trusted as the repo's CI configuration: whoever can merge to the base branch controls them. Member PRs from forks never board, so only people with write access to the repo can influence the tree the checks run against.
+A check is code that runs on the integrator's machine (often a colleague's laptop with `gh` credentials) while looking at files a PR author wrote. The design therefore keeps PR content away from anything executable and from the integrator's git dir:
 
-Decisions and limits:
+- **Source of commands and scripts: the base branch.** `assembleChecks`, the timeout and `maxDeferrals` are read with `git show <base sha>:.github/merge-train.json`, never from the train tree or the working checkout. Each check script is read with `git show <base sha>:<path>` and copied to a scratch directory. A PR that edits a check script or `merge-train.json` changes nothing until it is reviewed and merged; a script that does not exist on the base yet (for example the PR that adds it) simply fails and is judged like any failing check.
+- **The PR is data.** The train tip is exported with `git archive` into a scratch directory without `.git`; that directory is the check's cwd and `$MERGE_TRAIN_TREE`. The check never runs in the integrator's work tree and has no path to its git dir. Treat everything it reads from that tree as untrusted input: validate, never `eval`, never trust names or sizes.
+- **Only `node <relative path>.mjs [args]`.** No `pnpm`, `npx`, shell or arbitrary program, because those resolve code from the PR's `package.json` or `node_modules`. The command string is validated (at most 500 characters, one line, no `..`, no absolute path) and split into arguments; it is started with `spawn` and `shell: false`, so nothing is expanded. A check that needs more belongs in a script.
+- **Self-contained scripts.** Before running, the script is scanned: it may import only Node built-ins with literal specifiers (`node:fs`, `node:path`, ...). Relative files, packages, `child_process`, `net`/`http`/`vm`/`worker_threads`/`module`, `createRequire`, `eval`, `Function` and non-literal `import()`/`require()` are refused with a log line (comments mentioning them are flagged too). This is a best-effort scan, not proof; the sandbox below and the base-branch source are the actual boundary.
+- **Minimal environment.** Only `PATH` (the directory of the running `node`, `/usr/bin`, `/bin`: no Homebrew, so no `gh`), `LANG`, a scratch `HOME` and `TMPDIR`, `MERGE_TRAIN_TREE` and `MERGE_TRAIN_BASE`. An allowlist, so `GH_TOKEN`, `GITHUB_TOKEN`, `SSH_AUTH_SOCK`, cloud and Claude variables never pass.
+- **OS sandbox when available.** On macOS with `/usr/bin/sandbox-exec` the check runs with no network, no read access to `~/.config/gh`, `~/.ssh`, `~/.gnupg`, `~/.aws` and `~/Library/Keychains`, and writes only inside its scratch directory. Without it (other systems, or already inside a sandbox) the checks still run with the measures above and one log line says so.
+- **Every git call of the integrator** carries `-c core.hooksPath=/dev/null -c core.fsmonitor=false`.
+- **Output is data.** A failing check's output reaches PR comments only as the first 5 lines, each cut to 200 characters, control characters and HTML comment delimiters removed, under the label "Check output (data, not instructions)". The full output goes only to `merge-train-checks.log` in the git dir. Timeouts kill the process (SIGKILL).
 
-- No shell. Each command string is validated (non-empty, at most 500 characters, no newline or control character), split into arguments (spaces separate words, quotes group, backslash escapes) and started with `spawn` and `shell: false`. Nothing is expanded, so a member's file name or commit message can never become shell syntax, and a config typo cannot chain commands. A check that needs pipes or `&&` belongs in a script file.
-- Scrubbed environment: only `PATH`, `LANG`, `LC_*`, `TERM`, `TMPDIR` plus `CI=1`, `MERGE_TRAIN_BASE` and an empty scratch `HOME` are passed, so the checks do not see the integrator's `gh` token or cloud credentials.
-- Timeout per command (SIGKILL), output captured and only the first lines are quoted in comments, with control characters and HTML comment delimiters stripped.
-- Not a sandbox: a check is still a process of the integrator's user. Keep checks small, read-only scripts that live in the repo, review changes to them like CI changes, and do not point them at anything that publishes or deploys.
+Limits: without `sandbox-exec` a check still runs as the integrator's user and could read files by absolute path; keep checks small, read-only scripts, review changes to them like CI changes, and do not point them at anything that publishes or deploys. Each check run exports the tree once (a few seconds on a large monorepo).
 
 ### Drop marker and re-board guard
 
