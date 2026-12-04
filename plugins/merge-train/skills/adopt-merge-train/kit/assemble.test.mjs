@@ -1,11 +1,11 @@
 // Integration test for assemble.mjs: a scratch git repo, two migration branches that only clash together, and a fake check script. Needs git, not gh.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
-import { assembleMembers, detectSandbox, runChecks } from './assemble.mjs';
+import { assembleMembers, detectSandbox, removeEscapingSymlinks, runChecks } from './assemble.mjs';
 
 const root = mkdtempSync(path.join(tmpdir(), 'merge-train-assemble-'));
 const repo = path.join(root, 'repo');
@@ -79,9 +79,22 @@ before(() => {
       'tools/bad-import.mjs': 'import x from "left-pad";\n',
       'tools/rel-import.mjs': 'import "./ok.mjs";\n',
       'tools/child.mjs': 'import { execSync } from "node:child_process"; execSync("true");\n',
+      'tools/read.mjs': 'import { readFileSync } from "node:fs"; let text = ""; try { text = readFileSync(process.argv[2], "utf8"); } catch { process.exit(0); } console.error("read: " + text.trim()); process.exit(1);',
       'tools/evil-write.mjs': 'import { appendFileSync } from "node:fs"; try { appendFileSync(process.argv[2], "[evil]\\n"); } catch (error) { console.log("denied " + error.code); }',
     }),
   };
+  // A PR that points files at things outside the tree: an absolute link to a "secret" and a dangling one, plus a link inside the tree that must survive.
+  writeFileSync(path.join(root, 'secret.txt'), 'top secret\n');
+  g(['checkout', '-q', '-b', 'links', shas.fixtures]);
+  mkdirSync(path.join(repo, 'data'), { recursive: true });
+  symlinkSync(path.join(root, 'secret.txt'), path.join(repo, 'data/outside'));
+  symlinkSync('../../../etc/passwd', path.join(repo, 'data/relative-out'));
+  symlinkSync('/nonexistent/target', path.join(repo, 'data/dangling'));
+  symlinkSync('../README.md', path.join(repo, 'data/inside'));
+  g(['add', '-A']);
+  g(['commit', '-q', '-m', 'links']);
+  shas.links = g(['rev-parse', 'HEAD']);
+  g(['checkout', '-q', 'main']);
 });
 
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -218,6 +231,30 @@ describe('runChecks', () => {
     const r = run([`node tools/evil-write.mjs ${config}`]);
     assert.equal(r.ok, true, r.ok ? '' : r.fullOutput); // the script swallows the error; the write itself must have been denied
     assert.equal(readFileSync(config, 'utf8'), before);
+  });
+  it('drops symlinks that leave the exported tree, so a check cannot be pointed at the integrator\'s files', () => {
+    const r = runChecks({ repoDir: repo, treeRef: shas.links, scriptRef: shas.fixtures, commands: ['node tools/read.mjs data/outside', 'node tools/read.mjs data/relative-out', 'node tools/read.mjs data/dangling'], timeoutMs: 10000, sandbox });
+    assert.equal(r.ok, true, r.ok ? '' : r.fullOutput);
+    assert.deepEqual([...(r.removedSymlinks ?? [])].sort(), ['data/dangling', 'data/outside', 'data/relative-out']);
+  });
+  it('keeps symlinks that stay inside the tree', () => {
+    const dir = mkdtempSync(path.join(root, 'links-'));
+    writeFileSync(path.join(dir, 'README.md'), 'x');
+    mkdirSync(path.join(dir, 'data'));
+    symlinkSync('../README.md', path.join(dir, 'data/inside'));
+    symlinkSync(path.join(root, 'secret.txt'), path.join(dir, 'data/outside'));
+    assert.deepEqual(removeEscapingSymlinks(dir), ['data/outside']);
+    assert.deepEqual(readdirSync(path.join(dir, 'data')), ['inside']);
+  });
+  it('a sandboxed check cannot read the home directory', { skip: sandbox ? false : 'no sandbox-exec on this machine' }, () => {
+    const probe = mkdtempSync(path.join(homedir(), '.merge-train-probe-'));
+    writeFileSync(path.join(probe, 'f.txt'), 'home secret\n');
+    try {
+      const r = run([`node tools/read.mjs ${path.join(probe, 'f.txt')}`]);
+      assert.equal(r.ok, true, r.ok ? '' : r.fullOutput);
+    } finally {
+      rmSync(probe, { recursive: true, force: true });
+    }
   });
   it('a normal run leaves the integrator work tree and git config untouched', () => {
     const workDir = workTree('untouched');

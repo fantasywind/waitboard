@@ -4,7 +4,7 @@
 // Checks never run in the integrator's work tree. For each run the train tip is exported with `git archive` into a scratch directory without `.git`,
 // the check scripts are copied from the base branch (never from the train), and they run there with a minimal environment and, where available, an OS sandbox.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseCheckCommand, sanitizeText, scanScriptImports, summarizeOutput } from './lib.mjs';
@@ -46,11 +46,55 @@ export function detectSandbox() {
   return spawnSync(SANDBOX_EXEC, ['-p', '(version 1)(allow default)', '/usr/bin/true'], { stdio: 'ignore' }).status === 0;
 }
 
-/** macOS sandbox profile: no network, no reading of credential directories, writes only below `root` (and /dev/null). @param {string} root @returns {string} */
-function sandboxProfile(root) {
-  const home = homedir();
-  const secrets = SECRET_DIRS.map(dir => `(subpath "${path.join(home, dir)}")`).join(' ');
-  return `(version 1)(allow default)(deny network*)(deny file-read* ${secrets})(deny file-write*)(allow file-write* (subpath "${root}") (literal "/dev/null") (literal "/dev/tty"))`;
+/**
+ * macOS sandbox profile: no network; no reads anywhere in the home directory except the scratch root and the running node's install;
+ * never the credential directories; writes only below `root` (and /dev/null). Later rules win in SBPL, so the allows come after the home deny.
+ * @param {string} root @returns {string}
+ */
+export function sandboxProfile(root) {
+  const home = realpathSync(homedir());
+  const nodePrefix = path.dirname(path.dirname(realpathSync(process.execPath)));
+  const secrets = SECRET_DIRS.map(dir => `(subpath ${sbString(path.join(home, dir))})`).join(' ');
+  return '(version 1)(allow default)(deny network*)' +
+    `(deny file-read* (subpath ${sbString(home)}))` +
+    `(allow file-read* (subpath ${sbString(root)}) (subpath ${sbString(nodePrefix)}))` +
+    `(deny file-read* ${secrets})` +
+    `(deny file-write*)(allow file-write* (subpath ${sbString(root)}) (literal "/dev/null") (literal "/dev/tty"))`;
+}
+
+/** SBPL string literal. @param {string} value @returns {string} */
+function sbString(value) {
+  return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
+/**
+ * Remove every symlink in the exported tree whose target is outside it (or does not exist), so a PR cannot point a file a check reads
+ * at the integrator's home (`registered.ts -> ~/.ssh/id_ed25519`) and get it echoed into a comment. Returns the removed paths, relative.
+ * @param {string} treeDir @returns {string[]}
+ */
+export function removeEscapingSymlinks(treeDir) {
+  const root = realpathSync(treeDir);
+  /** @type {string[]} */
+  const removed = [];
+  /** @param {string} dir */
+  const walk = dir => {
+    for (const entry of readdirSync(dir)) {
+      const full = path.join(dir, entry);
+      const stat = lstatSync(full);
+      if (stat.isSymbolicLink()) {
+        let target = '';
+        try { target = realpathSync(full); } catch { target = ''; }
+        if (target !== root && !target.startsWith(root + path.sep)) {
+          unlinkSync(full);
+          removed.push(path.relative(root, full));
+        }
+      } else if (stat.isDirectory()) {
+        walk(full);
+      }
+    }
+  };
+  walk(root);
+  return removed;
 }
 
 /**
@@ -58,7 +102,8 @@ function sandboxProfile(root) {
  * - The script is read with `git show <scriptRef>:<path>` (the base branch), scanned (`scanScriptImports`) and copied to a scratch directory, so a PR that edits it changes nothing.
  * - The data under test is `git archive <treeRef>` extracted into a scratch directory without `.git`; that is the cwd and `MERGE_TRAIN_TREE`. The integrator's work tree and git dir are not reachable by path.
  * - `spawn`, `shell: false`, a timeout, and an environment of only PATH (node's directory, /usr/bin, /bin), LANG, a scratch HOME and TMPDIR, `MERGE_TRAIN_TREE` and `MERGE_TRAIN_BASE`.
- * - With `sandbox` (see `detectSandbox`) the process also has no network, cannot read ~/.config/gh, ~/.ssh, ~/.gnupg, ~/.aws or ~/Library/Keychains, and can write only inside the scratch directory.
+ * - Symlinks in the export that point outside it (or nowhere) are removed before any check runs (see `removeEscapingSymlinks`).
+ * - With `sandbox` (see `detectSandbox`) the process also has no network, cannot read anything in the home directory except the scratch root and node's own install (never ~/.config/gh, ~/.ssh, ~/.gnupg, ~/.aws or ~/Library/Keychains), and can write only inside the scratch directory.
  * Returned `output` is a short, sanitized excerpt for a PR comment; `fullOutput` is for the local log only.
  * @param {{repoDir: string, treeRef: string, scriptRef: string, commands: readonly string[], timeoutMs: number, sandbox?: boolean, env?: Record<string, string>}} opts
  * @returns {{ok: true} | {ok: false, command: string, output: string, fullOutput: string, timedOut: boolean}}
@@ -77,6 +122,7 @@ export function runChecks({ repoDir, treeRef, scriptRef, commands, timeoutMs, sa
     git(repoDir, ['archive', '--format=tar', '-o', tarFile, treeRef]);
     execFileSync('tar', ['-x', '-f', tarFile, '-C', treeDir], { stdio: 'ignore' });
     rmSync(tarFile);
+    const escaping = removeEscapingSymlinks(treeDir);
     // PATH is the directory of the running node plus the system dirs: no Homebrew, so no gh, and no git credential helper beyond Apple's own.
     const baseEnv = {
       PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin`,
@@ -123,7 +169,7 @@ export function runChecks({ repoDir, treeRef, scriptRef, commands, timeoutMs, sa
           : `exited with ${result.status ?? `signal ${result.signal}`}`;
       return fail(command, `${reason}\n${result.stdout ?? ''}${result.stderr ?? ''}`, timedOut);
     }
-    return { ok: true };
+    return escaping.length > 0 ? { ok: true, removedSymlinks: escaping } : { ok: true };
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -175,6 +221,7 @@ export function assembleMembers({ workDir, base, riders, commands = [], timeoutM
   const check = () => {
     const result = runChecks({ repoDir: workDir, treeRef: 'HEAD', scriptRef: base, commands, timeoutMs, sandbox, env: { MERGE_TRAIN_BASE: base } });
     if (!result.ok) fullLog(`check \`${result.command}\` failed:\n${result.fullOutput}\n`);
+    if (result.ok && result.removedSymlinks) log(`Removed ${result.removedSymlinks.length} symlink(s) pointing outside the exported tree before the checks: ${result.removedSymlinks.slice(0, 5).map(p => sanitizeText(p, 120)).join(', ')}`);
     return result;
   };
 
