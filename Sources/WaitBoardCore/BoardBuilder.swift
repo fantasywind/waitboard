@@ -18,6 +18,8 @@ public struct BoardInput {
     public var medianRun: (_ repo: String, _ workflow: String) -> (median: Double?, samples: Int)
     /// Merge train config per repo (TrainConfig.id); nil: the hand-added repos in prefs
     public var trains: [String: TrainConfig]?
+    /// What GitHub said about each merge train repo (see TrainFetcher)
+    public var trainData: [TrainData]
     public var trainConfigs: [String: TrainConfig] { trains ?? TrainConfig.effective(discovered: [], manual: prefs.trainRepos) }
 
     public init(now: Date, sessions: [Session], formatUnreadable: Bool = false, cliVersions: [String] = [],
@@ -26,12 +28,12 @@ public struct BoardInput {
                 lastGitHubOK: Date? = nil, prefs: Prefs = Prefs(), seenFailures: Set<String> = [],
                 medianJob: @escaping ([String]) -> (median: Double?, samples: Int) = { _ in (nil, 0) },
                 medianRun: @escaping (String, String) -> (median: Double?, samples: Int) = { _, _ in (nil, 0) },
-                trains: [String: TrainConfig]? = nil) {
+                trains: [String: TrainConfig]? = nil, trainData: [TrainData] = []) {
         self.now = now; self.sessions = sessions; self.formatUnreadable = formatUnreadable; self.cliVersions = cliVersions
         self.contexts = contexts; self.snapshots = snapshots; self.trainSnapshots = trainSnapshots; self.queue = queue
         self.githubFailure = githubFailure; self.lastGitHubOK = lastGitHubOK; self.prefs = prefs
         self.seenFailures = seenFailures; self.medianJob = medianJob; self.medianRun = medianRun
-        self.trains = trains
+        self.trains = trains; self.trainData = trainData
     }
 }
 
@@ -112,6 +114,8 @@ public enum BoardBuilder {
         board.train.sort { $0.id < $1.id }
         let trainRepos = Set(board.train.map(\.repo)).sorted()
         board.trainRepo = trainRepos.isEmpty ? nil : trainRepos.joined(separator: "、")
+
+        board.trainStatus = TrainStatusBuilder.rows(input.trainData, now: now, prefs: prefs)
 
         // 3. runners
         board.runners = runnerGroups(input)

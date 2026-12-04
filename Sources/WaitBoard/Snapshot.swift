@@ -110,6 +110,8 @@ enum Snapshot {
                 png(menuItems(demoMenuStates, dark: dark), dark: dark, to: out("menubar-items", dark: dark))
                 png(hovering(b, .ci(Demo.expandedID)), dark: dark, to: out("hover-ci", dark: dark))
                 if let t = b.train.first { png(hovering(b, .train(t.id)), dark: dark, to: out("hover-train", dark: dark)) }
+                for t in b.trainStatus where !t.unreadable { png(detail(b, .trainLine(t.id)), dark: dark, to: out("detail-train-line-\(t.stalled ? "stalled" : "running")", dark: dark)) }
+                if let t = b.trainStatus.first { png(hovering(b, .trainLine(t.id)), dark: dark, to: out("hover-train-line", dark: dark)) }
                 png(hovering(b, .runner("Acme")), dark: dark, to: out("hover-runner", dark: dark))
                 png(hovering(b, .runner("Initech")), dark: dark, to: out("hover-runner-denied", dark: dark))
                 SettingsSnapshots.render(dark: dark) { name, view in png(view, dark: dark, to: out(name, dark: dark)) }

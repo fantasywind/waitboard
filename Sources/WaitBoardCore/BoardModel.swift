@@ -179,6 +179,8 @@ public struct BoardState: Equatable {
     public var updatedAt: Date
     public var ci: [CIRow] = []
     public var train: [TrainRow] = []
+    /// One row per merge train repo, whether or not one of your PRs rides it
+    public var trainStatus: [TrainStatusRow] = []
     public var trainRepo: String? = nil
     public var runners: [RunnerGroupRow] = []
     public var banners: [Banner] = []

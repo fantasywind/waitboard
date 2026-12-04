@@ -14,6 +14,9 @@ public struct Prefs: Codable, Equatable {
     public var notifyCIFailed = true
     public var notifyCIDone = true
     public var notifyRunnerQueue = true
+    /// A merge train with people waiting and no activity for `trainStallMinutes`
+    public var notifyTrainStall = true
+    public var trainStallMinutes = 20
     public var quietStartMinute: Int? = nil   // minutes after midnight; only failures get through
     public var quietEndMinute: Int? = nil
     public var activePollSeconds = 15

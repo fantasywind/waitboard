@@ -7,14 +7,37 @@ public struct TrainConfig: Codable, Equatable, Identifiable {
     public var memberLabel: String
     public var failedLabel: String
     public var trainTitlePrefix: String
+    /// The branch trains merge into, the prefix of train branches, and the branch the integrator pushes after landing (nil: no deploy)
+    public var base: String
+    public var trainBranchPrefix: String
+    public var deployBranch: String?
 
     public var id: String { repo.lowercased() }
 
-    public init(repo: String, memberLabel: String = "merge-train", failedLabel: String = "train-failed", trainTitlePrefix: String = "train:") {
+    public init(repo: String, memberLabel: String = "merge-train", failedLabel: String = "train-failed", trainTitlePrefix: String = "train:",
+                base: String = "main", trainBranchPrefix: String = "train/", deployBranch: String? = "staging") {
         self.repo = repo
         self.memberLabel = memberLabel
         self.failedLabel = failedLabel
         self.trainTitlePrefix = trainTitlePrefix
+        self.base = base
+        self.trainBranchPrefix = trainBranchPrefix
+        self.deployBranch = deployBranch
+    }
+
+    private enum CodingKeys: String, CodingKey { case repo, memberLabel, failedLabel, trainTitlePrefix, base, trainBranchPrefix, deployBranch }
+
+    /// Hand-added repos saved before the base, branch prefix and deploy branch existed decode with the kit's defaults.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = TrainConfig(repo: "")
+        self.init(repo: try c.decode(String.self, forKey: .repo),
+                  memberLabel: try c.decodeIfPresent(String.self, forKey: .memberLabel) ?? d.memberLabel,
+                  failedLabel: try c.decodeIfPresent(String.self, forKey: .failedLabel) ?? d.failedLabel,
+                  trainTitlePrefix: try c.decodeIfPresent(String.self, forKey: .trainTitlePrefix) ?? d.trainTitlePrefix,
+                  base: try c.decodeIfPresent(String.self, forKey: .base) ?? d.base,
+                  trainBranchPrefix: try c.decodeIfPresent(String.self, forKey: .trainBranchPrefix) ?? d.trainBranchPrefix,
+                  deployBranch: c.contains(.deployBranch) ? try c.decodeIfPresent(String.self, forKey: .deployBranch) : d.deployBranch)
     }
 
     public var labels: Set<String> { [memberLabel, failedLabel] }
@@ -26,8 +49,13 @@ public struct TrainConfig: Codable, Equatable, Identifiable {
         func text(_ key: String, _ fallback: String) -> String {
             (o[key] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? fallback
         }
+        // `deploy` left out: the kit's default deploy branch; `null`: no deploy; an object: its `branch` (default staging)
+        var deploy: String? = d.deployBranch
+        if let o = o["deploy"] as? [String: Any] { deploy = (o["branch"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? d.deployBranch }
+        else if o["deploy"] is NSNull { deploy = nil }
         return TrainConfig(repo: repo, memberLabel: text("memberLabel", d.memberLabel),
-                           failedLabel: text("failedLabel", d.failedLabel), trainTitlePrefix: text("trainTitlePrefix", d.trainTitlePrefix))
+                           failedLabel: text("failedLabel", d.failedLabel), trainTitlePrefix: text("trainTitlePrefix", d.trainTitlePrefix),
+                           base: text("base", d.base), trainBranchPrefix: text("trainBranchPrefix", d.trainBranchPrefix), deployBranch: deploy)
     }
 
     /// The same file as the contents API returns it (base64 in `content`).

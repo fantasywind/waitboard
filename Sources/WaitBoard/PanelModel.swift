@@ -7,19 +7,22 @@ import WaitBoardCore
 enum DetailTarget: Hashable {
     case ci(String)
     case train(String)
+    /// The status row of a merge train repo (lowercased slug)
+    case trainLine(String)
     case runner(String)
 
     func exists(in board: BoardState) -> Bool {
         switch self {
         case .ci(let id): return board.ci.contains { $0.id == id }
         case .train(let id): return board.train.contains { $0.id == id }
+        case .trainLine(let id): return board.trainStatus.contains { $0.id == id }
         case .runner(let org): return board.runners.contains { $0.org.isEmpty ? $0.name == org : $0.org == org }
         }
     }
 
     /// The target a notification's row key points at, if the board still has it.
     static func resolve(rowKey: String, in board: BoardState) -> DetailTarget? {
-        [DetailTarget.ci(rowKey), .train(rowKey), .runner(rowKey)].first { $0.exists(in: board) }
+        [DetailTarget.ci(rowKey), .train(rowKey), .trainLine(rowKey), .runner(rowKey)].first { $0.exists(in: board) }
     }
 }
 

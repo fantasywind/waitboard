@@ -20,6 +20,9 @@ public final class Engine {
     private var snapshots: [CheckTarget: CheckSnapshot] = [:]
     private var closedPRs = Set<CheckTarget>()
     private var trainSnapshots: [CheckSnapshot] = []
+    /// Per merge train repo (lowercased slug): what GitHub last said, and when it was last asked
+    private var trainData: [String: TrainData] = [:]
+    private var trainAskedAt: [String: Date] = [:]
     private var queue = QueueSnapshot.empty
     private var failure: GitHubFailure?
     private var lastOK: Date?
@@ -100,6 +103,7 @@ public final class Engine {
         pollChecks(sessions: sessions, contexts: ctx, now: now)
         guard failure != .notLoggedIn else { return }
         pollTrain(now: now)
+        pollTrainStatus(now: now)
         pollQueue(repos: watchedRepos(sessions: sessions, contexts: ctx), now: now)
         backfill(now: now)
         pollRuns(now: now)
@@ -223,6 +227,22 @@ public final class Engine {
         guard !targets.isEmpty else { trainSnapshots = []; return }
         if let data = try? client.graphql(CheckQuery.build(targets), category: .train) {
             trainSnapshots = Array(CheckQuery.parse(data, targets: targets, now: now).values)
+        }
+    }
+
+    /// Every merge train repo is looked at, whether or not you have a PR on it: each minute while a train is out or PRs wait, every 5 minutes otherwise.
+    private func pollTrainStatus(now: Date) {
+        let configs = trainConfigs
+        trainData = trainData.filter { configs[$0.key] != nil }
+        trainAskedAt = trainAskedAt.filter { configs[$0.key] != nil }
+        let due = configs.values.sorted { $0.id < $1.id }.filter { TrainFetcher.due(trainData[$0.id], asked: trainAskedAt[$0.id], now: now) }
+        let answers = Parallel.map(Array(due.prefix(6))) { c in (c, TrainFetcher.fetch(client: self.client, config: c, previous: self.trainData[c.id], now: now)) }
+        for (c, answer) in answers {
+            trainAskedAt[c.id] = now
+            switch answer {
+            case .success(let d): trainData[c.id] = d
+            case .failure(let f): if case .rateLimited = f { failure = f }
+            }
         }
     }
 
@@ -434,7 +454,7 @@ public final class Engine {
             snapshots: snapshots, trainSnapshots: trainSnapshots, queue: queue, githubFailure: failure, lastGitHubOK: lastOK,
             prefs: prefs, seenFailures: seenFailures,
             medianJob: { history.medianJob(labels: $0, now: now) }, medianRun: { history.medianRun(repo: $0, workflow: $1) },
-            trains: trainConfigs)
+            trains: trainConfigs, trainData: Array(trainData.values))
         var board = BoardBuilder.build(input)
         board.runnerHistory = runnerHistories
         return board

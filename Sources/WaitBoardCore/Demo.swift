@@ -53,6 +53,7 @@ public enum Demo {
                      sessionNames: ["Report Export"]),
         ]
         b.trainRepo = "acme/widget"
+        b.trainStatus = trainStatus(now: now)
         let acmeQueue = RunnerSummary.queueText(count: 7, oldest: 7440)
         b.runners = [
             RunnerGroupRow(id: "r1", name: "Acme · x64", busy: 2, total: 2, queued: 7, oldestWait: 7440, text: Copy.status([RunnerSummary.archText(busy: 2, total: 2, arch: "x64"), acmeQueue]), tone: .warn,
@@ -80,6 +81,33 @@ public enum Demo {
                            "Initech": estimatedHistory(org: "Initech", now: now)]
         b.menu = MenuStatus(running: 1, queued: 2, unseenFailure: true, offline: false)
         return b
+    }
+
+    /// Three merge train repos: one running normally (CI 6/9, three PRs riding), one whose integrator stalled, one that cannot be read.
+    public static func trainStatus(now: Date, prefs: Prefs = Prefs()) -> [TrainStatusRow] {
+        func pr(_ n: Int, _ title: String, repo: String, ago: TimeInterval) -> TrainPassenger {
+            TrainPassenger(number: n, title: title, url: "https://github.com/\(repo)/pull/\(n)", updatedAt: now.addingTimeInterval(-ago))
+        }
+        var running = TrainData(repo: "acme/widget", fetchedAt: now)
+        running.driver = "train-bot"
+        running.train = TrainPRInfo(number: 120, title: "train: #102 #125 #126", url: "https://github.com/acme/widget/pull/120", author: "train-bot", headSha: "9e8d7c6b5a",
+                                    updatedAt: now.addingTimeInterval(-90), members: [102, 125, 126])
+        running.ci = TrainCI(done: 6, total: 9, failed: 0)
+        running.passengers = [pr(102, "feat(web): add CSV export", repo: "acme/widget", ago: 600), pr(125, "fix(api): handle empty pages", repo: "acme/widget", ago: 900),
+                              pr(126, "chore: bump dependencies", repo: "acme/widget", ago: 1200)]
+        running.removed = [pr(101, "refactor(web): split the table", repo: "acme/widget", ago: 7200)]
+        running.lastRelease = now.addingTimeInterval(-3 * 3600); running.releaseIsDeploy = true
+        running.lastComment = now.addingTimeInterval(-120)
+
+        var stalled = TrainData(repo: "acme/gadget", fetchedAt: now)
+        stalled.driver = "train-bot"
+        stalled.passengers = [pr(41, "feat: export reports", repo: "acme/gadget", ago: 3300), pr(43, "fix: retry the upload", repo: "acme/gadget", ago: 3000)]
+        stalled.lastRelease = now.addingTimeInterval(-26 * 3600); stalled.releaseIsDeploy = false
+        stalled.lastComment = now.addingTimeInterval(-3200)
+
+        var unreadable = TrainData(repo: "initech/portal", fetchedAt: now)
+        unreadable.readable = false
+        return TrainStatusBuilder.rows([running, stalled, unreadable], now: now, prefs: prefs)
     }
 
     /// A day of synthetic activity for the usage line and the Gantt chart: `caps` are (minutes ago, runners) steps, `rate` the chance of a new job each minute,

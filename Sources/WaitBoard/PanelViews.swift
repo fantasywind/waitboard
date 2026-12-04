@@ -20,9 +20,10 @@ struct PanelView: View {
             ForEach(b.banners) { BannerView(banner: $0) }
             if b.isCalm {
                 CalmView()
+                if !b.trainStatus.isEmpty { TrainSection(model: model) }
             } else {
                 if !b.ci.isEmpty { CISection(model: model) }
-                if !b.train.isEmpty { TrainSection(model: model) }
+                if !b.train.isEmpty || !b.trainStatus.isEmpty { TrainSection(model: model) }
                 if !b.runners.isEmpty { RunnerSection(model: model) }
             }
             FooterView(model: model)
@@ -156,6 +157,8 @@ struct PanelRow<Extra: View>: View {
     var status: String = ""
     var url: String? = nil
     var dim: Double = 1
+    var statusColor: Color = Ink.secondary
+    var statusLines = 1
     @ViewBuilder var extra: () -> Extra
 
     var body: some View {
@@ -171,7 +174,7 @@ struct PanelRow<Extra: View>: View {
                         if !time.isEmpty { Text(time).font(.system(size: 12)).foregroundColor(Ink.tertiary) }
                     }
                     if !status.isEmpty {
-                        Text(status).font(.system(size: 12)).foregroundColor(Ink.secondary).lineLimit(1)
+                        Text(status).font(.system(size: 12)).foregroundColor(statusColor).lineLimit(statusLines).fixedSize(horizontal: false, vertical: statusLines > 1)
                     }
                     extra()
                 }
@@ -256,12 +259,30 @@ struct TrainSection: View {
         let board = model.board
         VStack(alignment: .leading, spacing: 0) {
             SectionHeader(title: Copy.sectionTrain, trailing: board.trainRepo ?? "")
+            ForEach(board.trainStatus) { r in TrainStatusRowView(model: model, row: r) }
             ForEach(board.train) { t in
                 PanelRow(model: model, target: .train(t.id), icon: t.isOut ? "minus.circle" : (t.tone == .fail ? "xmark.circle" : "arrow.triangle.merge"),
                          iconColor: t.isOut ? Ink.attention : (t.tone == .fail ? Ink.fail : Ink.secondary),
                          title: t.title, time: t.timeText, status: t.statusText, url: t.url) {}
             }
         }
+    }
+}
+
+/// One merge train repo: who drives, which stage, how many wait, the last release. Orange when the integrator seems to have stopped, grey when it cannot be read.
+struct TrainStatusRowView: View {
+    @ObservedObject var model: PanelModel
+    let row: TrainStatusRow
+
+    var icon: String { row.stalled ? "exclamationmark.triangle" : (row.unreadable ? "lock" : "tram.fill") }
+    var iconColor: Color {
+        if row.stalled { return Ink.attention }
+        switch row.tone { case .fail: return Ink.fail; case .neutral: return row.unreadable ? Ink.tertiary : Ink.secondary; default: return Ink.secondary }
+    }
+
+    var body: some View {
+        PanelRow(model: model, target: .trainLine(row.id), icon: icon, iconColor: iconColor, title: row.name, status: row.text, url: row.url,
+                 dim: row.unreadable ? 0.7 : 1, statusColor: row.stalled ? Ink.attention : (row.unreadable ? Ink.tertiary : Ink.secondary), statusLines: 2) {}
     }
 }
 
