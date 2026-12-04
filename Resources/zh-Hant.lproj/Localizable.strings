@@ -254,3 +254,4 @@
 "Driver" = "司機";
 "merged" = "已合併";
 "Not on the train yet" = "還沒上車";
+"Invalid merge train settings in .github/merge-train.json" = ".github/merge-train.json 的列車設定無效";

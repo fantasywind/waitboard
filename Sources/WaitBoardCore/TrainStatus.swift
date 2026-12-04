@@ -42,6 +42,8 @@ public struct TrainData: Equatable {
     public var repo: String
     /// False when GitHub refused or does not know the repo: the row then says so instead of showing an error.
     public var readable = true
+    /// `.github/merge-train.json` names branches that are not usable (see TrainConfig.isValid)
+    public var configInvalid = false
     public var driver: String?
     public var train: TrainPRInfo?
     public var ci: TrainCI?
@@ -217,7 +219,7 @@ public enum TrainStatusBuilder {
         guard d.readable else {
             return TrainStatusRow(id: d.id, repo: d.repo, name: name, phase: .idle, driver: nil, trainNumber: nil, trainTitle: "", trainURL: nil, waiting: [], removed: [], members: [],
                                   lastRelease: nil, releaseIsDeploy: false, lastActivity: nil, stalled: false, unreadable: true,
-                                  text: L("Can't read this repo's merge train (no access)"), tone: .neutral)
+                                  text: d.configInvalid ? L("Invalid merge train settings in .github/merge-train.json") : L("Can't read this repo's merge train (no access)"), tone: .neutral)
         }
         let phase = TrainLogic.phase(d, now: now)
         let stalled = TrainLogic.isStalled(d, now: now, minutes: minutes)

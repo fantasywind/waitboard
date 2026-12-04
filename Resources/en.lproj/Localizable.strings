@@ -254,3 +254,4 @@
 "Driver" = "Driver";
 "merged" = "merged";
 "Not on the train yet" = "Not on the train yet";
+"Invalid merge train settings in .github/merge-train.json" = "Invalid merge train settings in .github/merge-train.json";

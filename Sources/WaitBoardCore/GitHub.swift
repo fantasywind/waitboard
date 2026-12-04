@@ -230,9 +230,10 @@ public final class GitHubClient {
 
     /// GET with ETag: an unchanged resource answers 304, which costs no quota, and the cached body is returned.
     public func rest(_ path: String, category: UsageCategory = .other) throws -> RESTResult {
+        guard URLSafety.isSafeAPIPath(path) else { throw GitHubFailure.malformed }
         let cached: (etag: String, json: Any)? = { lock.lock(); defer { lock.unlock() }; return etags[path] }()
         let reply = try perform { tok in
-            var req = URLRequest(url: URL(string: "https://api.github.com/" + path)!)
+            var req = URLRequest(url: URL(string: "https://api.github.com/" + path) ?? URL(string: "https://api.github.com/rate_limit")!)
             req.setValue("bearer \(tok)", forHTTPHeaderField: "Authorization")
             req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
             req.setValue("WaitBoard", forHTTPHeaderField: "User-Agent")
@@ -247,6 +248,37 @@ public final class GitHubClient {
             lock.lock(); etags[path] = (etag, json); lock.unlock()
         }
         return RESTResult(json: json, notModified: false)
+    }
+}
+
+/// Names that come from files in someone else's repo (branch names, prefixes) end up in request paths that carry the token.
+/// They are encoded segment by segment and checked before any request goes out.
+public enum URLSafety {
+    private static let unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+
+    /// One path segment or query value: everything but letters, digits and `-._~` is percent-encoded (so `/ ? # & = +` and spaces cannot leave their place).
+    public static func component(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: unreserved) ?? "" }
+
+    /// A branch name as a path: each `/`-separated segment encoded on its own.
+    public static func branchPath(_ name: String) -> String { name.split(separator: "/", omittingEmptySubsequences: false).map { component(String($0)) }.joined(separator: "/") }
+
+    /// Letters, digits, `-._~`, `/` between non-empty segments, no `.` or `..` segment; the query (after `?`) has no whitespace, control character or `#`.
+    public static func isSafeAPIPath(_ p: String) -> Bool {
+        let parts = p.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
+        guard let path = parts.first else { return false }
+        let segments = path.split(separator: "/", omittingEmptySubsequences: false)
+        guard !segments.isEmpty, segments.allSatisfy({ s in
+            !s.isEmpty && s != "." && s != ".." && s.unicodeScalars.allSatisfy { unreserved.contains($0) || $0 == "%" }
+        }) else { return false }
+        guard parts.count == 2 else { return true }
+        return parts[1].unicodeScalars.allSatisfy { $0.value > 0x20 && $0.value < 0x7f && $0 != "#" }
+    }
+
+    /// Branch names and prefixes from a train config: `[A-Za-z0-9._/-]`, at most 100 characters, no `..`, no `//`, no leading `/` (a trailing `/` only for prefixes).
+    public static func isSafeRefName(_ s: String, prefix: Bool = false) -> Bool {
+        guard !s.isEmpty, s.count <= 100, !s.contains(".."), !s.contains("//"), !s.hasPrefix("/"), prefix || !s.hasSuffix("/"),
+              !s.hasPrefix("-"), !s.hasSuffix(".lock") else { return false }
+        return s.unicodeScalars.allSatisfy { ($0.isASCII && ($0.properties.isAlphabetic || ("0"..."9").contains(Character($0)))) || "._/-".unicodeScalars.contains($0) }
     }
 }
 

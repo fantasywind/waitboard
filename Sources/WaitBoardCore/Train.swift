@@ -42,6 +42,13 @@ public struct TrainConfig: Codable, Equatable, Identifiable {
 
     public var labels: Set<String> { [memberLabel, failedLabel] }
 
+    /// The names that reach request paths and branch matching come from a file in the repo, so they are checked before use:
+    /// only `[A-Za-z0-9._/-]`, at most 100 characters, no `..`, nothing that starts or (for branches) ends with `/`.
+    public var isValid: Bool {
+        URLSafety.isSafeRefName(base) && URLSafety.isSafeRefName(trainBranchPrefix, prefix: true) && (deployBranch.map { URLSafety.isSafeRefName($0) } ?? true)
+            && RepoRef(slug: repo).map { URLSafety.isSafeRefName($0.owner) && URLSafety.isSafeRefName($0.name) && !$0.owner.contains("/") && !$0.name.contains("/") } == true
+    }
+
     /// A repo's `.github/merge-train.json`; keys it leaves out get the defaults.
     public static func parse(_ data: Data, repo: String) -> TrainConfig? {
         guard let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }

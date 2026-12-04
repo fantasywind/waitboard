@@ -16,13 +16,15 @@ public enum TrainFetcher {
         return now.timeIntervalSince(asked) >= (isActive(d) ? activeEvery : idleEvery) - 2
     }
 
-    private static func encode(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? s }
+    private static func encode(_ s: String) -> String { URLSafety.component(s) }
 
     private static func date(_ v: Any?) -> Date? { Date.parseISO(v as? String) }
 
     public static func fetch(client: GitHubClient, config: TrainConfig, previous: TrainData?, now: Date) -> Result<TrainData, GitHubFailure> {
         let slug = config.repo
         var data = TrainData(repo: slug, fetchedAt: now)
+        // a config from a repo's own file that names odd branches is not used for any request
+        guard config.isValid else { data.readable = false; data.configInvalid = true; return .success(data) }
         data.closedFetchedAt = previous?.closedFetchedAt
         data.closedTrainAuthor = previous?.closedTrainAuthor
         data.commentAuthor = previous?.commentAuthor
@@ -57,7 +59,7 @@ public enum TrainFetcher {
         // 2. the train PR's checks
         data.ci = nil
         if let t = data.train {
-            switch attempt({ try client.rest("repos/\(slug)/commits/\(t.headSha)/check-runs?per_page=100", category: .train) }) {
+            switch attempt({ try client.rest("repos/\(slug)/commits/\(encode(t.headSha))/check-runs?per_page=100", category: .train) }) {
             case .success(let r): data.ci = checks(r.json)
             case .failure(let f): if f != .notFound && f != .forbidden { return .failure(f) }
             }
@@ -79,7 +81,7 @@ public enum TrainFetcher {
         // 4. the last release: the deploy branch's newest commit; without one (or when it does not exist) the latest closed train PR
         var released = false
         if let branch = config.deployBranch {
-            switch attempt({ try client.rest("repos/\(slug)/branches/\(encode(branch))", category: .train) }) {
+            switch attempt({ try client.rest("repos/\(slug)/branches/\(URLSafety.branchPath(branch))", category: .train) }) {
             case .success(let r):
                 let commit = ((r.json as? [String: Any])?["commit"] as? [String: Any])?["commit"] as? [String: Any]
                 if let t = date((commit?["committer"] as? [String: Any])?["date"]) ?? date((commit?["author"] as? [String: Any])?["date"]) {
