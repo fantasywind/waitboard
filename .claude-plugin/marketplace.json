@@ -9,6 +9,11 @@
       "name": "merge-train",
       "source": "./plugins/merge-train",
       "description": "Adopt or upgrade a merge train in a GitHub repo: stack many PRs into one train PR, run CI once, then squash-merge them one by one."
+    },
+    {
+      "name": "waitboard",
+      "source": "./plugins/waitboard",
+      "description": "Wait for CI with `waitboard wait` instead of polling the GitHub API from every session; hooks rewrite `gh run watch` and `gh pr checks --watch`."
     }
   ]
 }

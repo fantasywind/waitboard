@@ -1,0 +1,10 @@
+{
+  "name": "waitboard",
+  "version": "0.3.3",
+  "description": "Wait for CI with `waitboard wait` instead of polling the GitHub API from every Claude Code session. Hooks rewrite `gh run watch` and `gh pr checks --watch`; a skill says when to use it.",
+  "author": { "name": "fantasywind" },
+  "homepage": "https://github.com/fantasywind/waitboard",
+  "repository": "https://github.com/fantasywind/waitboard",
+  "license": "MIT",
+  "keywords": ["ci", "github", "rate-limit", "macos"]
+}

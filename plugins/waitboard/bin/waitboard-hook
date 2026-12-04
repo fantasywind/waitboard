@@ -1,0 +1,16 @@
+#!/bin/bash
+# Claude Code hook entry: hands the hook JSON to `waitboard hook pre|post`.
+# What it does depends on `waitboard hook-mode` (off, guide, wrap; default wrap).
+# If waitboard is not installed it does nothing, so the plugin never blocks a session.
+input="$(cat)"
+# fast path: nothing to look at unless the command mentions gh
+[[ "$input" == *"gh "* ]] || exit 0
+bin="$(command -v waitboard 2>/dev/null)"
+if [[ -z "$bin" ]]; then
+  for c in /opt/homebrew/bin/waitboard /usr/local/bin/waitboard /Applications/WaitBoard.app/Contents/Resources/bin/waitboard \
+           "$HOME/Applications/WaitBoard.app/Contents/Resources/bin/waitboard"; do
+    [[ -x "$c" ]] && { bin="$c"; export WAITBOARD_BIN="$c"; break; }
+  done
+fi
+[[ -n "$bin" ]] || exit 0
+exec "$bin" hook "${1:-pre}" <<<"$input"
