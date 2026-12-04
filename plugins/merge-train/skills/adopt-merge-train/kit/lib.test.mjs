@@ -4,6 +4,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import {
+  mustDropDeferred,
+  neutralizeMarkup,
+  nextDeferCount,
+  parseDeferCounts,
+  pruneDeferCounts,
+  renderDeferredLine,
+  splitCommand,
+  summarizeOutput,
+  validateCommandList,
   changedMembers,
   memberStillValid,
   splitForks,
@@ -296,4 +305,89 @@ describe('parseArgs', () => {
     const a = parseArgs(['status']);
     assert.deepEqual([a.dryRun, a.deploy, a.bisect, a.simulate], [false, true, false, []]);
   });
+});
+
+const SHA_A = 'a'.repeat(40);
+const SHA_B = 'b'.repeat(40);
+
+describe('assemble check config', () => {
+  it('defaults to off so behaviour equals v0.2.x', () => {
+    const c = parseConfig({});
+    assert.deepEqual([c.assembleChecks, c.preBoardChecks, c.assembleCheckTimeoutSeconds, c.maxDeferrals], [[], [], 60, 3]);
+  });
+  it('accepts commands, a timeout and a deferral limit', () => {
+    const c = parseConfig({ assembleChecks: ['node tools/a.mjs', '  node b.mjs --x  '], preBoardChecks: ['pnpm lint'], assembleCheckTimeoutSeconds: 30, maxDeferrals: 2 });
+    assert.deepEqual(c.assembleChecks, ['node tools/a.mjs', 'node b.mjs --x']);
+    assert.deepEqual([c.preBoardChecks, c.assembleCheckTimeoutSeconds, c.maxDeferrals], [['pnpm lint'], 30, 2]);
+  });
+  it('rejects bad command lists', () => {
+    assert.throws(() => parseConfig({ assembleChecks: 'node a.mjs' }), /array/);
+    assert.throws(() => parseConfig({ assembleChecks: [''] }), /non-empty/);
+    assert.throws(() => parseConfig({ assembleChecks: ['   '] }), /non-empty/);
+    assert.throws(() => parseConfig({ assembleChecks: [1] }), /non-empty/);
+    assert.throws(() => parseConfig({ assembleChecks: ['node a.mjs\nnode b.mjs'] }), /newlines/);
+    assert.throws(() => parseConfig({ preBoardChecks: ['a\rb'] }), /newlines/);
+    assert.throws(() => parseConfig({ assembleChecks: ['x'.repeat(501)] }), /longer than/);
+    assert.throws(() => parseConfig({ assembleChecks: Array.from({ length: 21 }, () => 'x') }), /at most/);
+    assert.throws(() => parseConfig({ assembleChecks: ['node "unclosed'] }), /unbalanced/);
+  });
+  it('rejects a bad timeout or deferral limit', () => {
+    assert.throws(() => parseConfig({ assembleCheckTimeoutSeconds: 0 }), /assembleCheckTimeoutSeconds/);
+    assert.throws(() => parseConfig({ assembleCheckTimeoutSeconds: 601 }), /assembleCheckTimeoutSeconds/);
+    assert.throws(() => parseConfig({ assembleCheckTimeoutSeconds: 1.5 }), /assembleCheckTimeoutSeconds/);
+    assert.throws(() => parseConfig({ maxDeferrals: 0 }), /maxDeferrals/);
+    assert.throws(() => parseConfig({ maxDeferrals: '3' }), /maxDeferrals/);
+  });
+  it('validateCommandList returns trimmed copies', () => assert.deepEqual(validateCommandList([' a '], 'k'), ['a']));
+  it('the default lists are frozen', () => assert.throws(() => parseConfig({}).assembleChecks.push('x'), TypeError));
+});
+
+describe('splitCommand', () => {
+  it('splits on spaces and honours quotes and escapes', () => {
+    assert.deepEqual(splitCommand('node tools/check.mjs --flag'), ['node', 'tools/check.mjs', '--flag']);
+    assert.deepEqual(splitCommand('node "a b/c.mjs" \'x y\' z\\ w'), ['node', 'a b/c.mjs', 'x y', 'z w']);
+    assert.deepEqual(splitCommand('a "" b'), ['a', '', 'b']);
+  });
+  it('does not interpret shell syntax', () => {
+    assert.deepEqual(splitCommand('echo $HOME && cat | tee > x; `id`'), ['echo', '$HOME', '&&', 'cat', '|', 'tee', '>', 'x;', '`id`']);
+  });
+  it('rejects unbalanced quotes', () => assert.throws(() => splitCommand("node 'x"), /unbalanced/));
+});
+
+describe('summarizeOutput', () => {
+  it('keeps the first lines and caps length', () => {
+    assert.equal(summarizeOutput('a\nb\nc', 2), 'a\nb');
+    assert.equal(summarizeOutput('x'.repeat(5000)).length, 1500);
+  });
+  it('strips control characters, comment delimiters and fences', () => {
+    const out = summarizeOutput('\u001b[31mred\u001b[0m <!-- merge-train-drop {} -->\n```\nx');
+    assert.ok(!out.includes('<!--') && !out.includes('-->') && !out.includes('```') && !out.includes('\u001b'));
+  });
+  it('neutralizeMarkup breaks comment delimiters', () => assert.equal(neutralizeMarkup('a <!-- b --> c'), 'a <!- - b -- > c'));
+});
+
+describe('deferral counting', () => {
+  it('starts at 1, increments on the same head and restarts on a new head', () => {
+    assert.equal(nextDeferCount({}, 7, SHA_A), 1);
+    assert.equal(nextDeferCount({ 7: { count: 1, sha: SHA_A } }, 7, SHA_A), 2);
+    assert.equal(nextDeferCount({ 7: { count: 2, sha: SHA_A } }, 7, SHA_B), 1);
+    assert.equal(nextDeferCount({ 7: { count: 'x', sha: SHA_A } }, 7, SHA_A), 1);
+  });
+  it('the third deferral in a row becomes a drop by default', () => {
+    assert.equal(mustDropDeferred(2, 3), false);
+    assert.equal(mustDropDeferred(3, 3), true);
+    assert.equal(mustDropDeferred(1, 1), true);
+  });
+  it('prunes PRs that did not wait this round', () => {
+    const counts = { 7: { count: 2, sha: SHA_A }, 8: { count: 1, sha: SHA_A } };
+    assert.deepEqual(pruneDeferCounts(counts, [7]), { 7: counts[7] });
+    assert.deepEqual(pruneDeferCounts(counts, []), {});
+  });
+  it('parses the persisted file tolerantly', () => {
+    assert.deepEqual(parseDeferCounts(JSON.stringify({ 7: { count: 2, sha: SHA_A } })), { 7: { count: 2, sha: SHA_A } });
+    assert.deepEqual(parseDeferCounts('{bad'), {});
+    assert.deepEqual(parseDeferCounts('[1]'), {});
+    assert.deepEqual(parseDeferCounts(JSON.stringify({ x: { count: 1, sha: SHA_A }, 7: { count: 0, sha: SHA_A }, 8: { count: 1, sha: 'zz' } })), {});
+  });
+  it('lists deferred members for the train body', () => assert.match(renderDeferredLine([{ number: 4 }, { number: 9 }]), /#4 #9$/));
 });

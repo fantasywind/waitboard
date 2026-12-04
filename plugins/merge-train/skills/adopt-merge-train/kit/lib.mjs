@@ -21,7 +21,16 @@ export const DEFAULT_CONFIG = Object.freeze({
   trainBranchPrefix: 'train/',
   maxMembers: 8,
   deploy: DEFAULT_DEPLOY,
+  assembleChecks: Object.freeze([]),
+  assembleCheckTimeoutSeconds: 60,
+  maxDeferrals: 3,
+  preBoardChecks: Object.freeze([]),
 });
+
+export const MAX_COMMAND_LENGTH = 500;
+export const MAX_COMMANDS = 20;
+export const MAX_CHECK_TIMEOUT_SECONDS = 600;
+export const MAX_DEFERRALS_LIMIT = 20;
 
 const STRING_KEYS = ['base', 'memberLabel', 'failedLabel', 'trainTitlePrefix', 'trainBranchPrefix'];
 
@@ -34,8 +43,10 @@ function isPlainObject(value) {
  * Validate a raw config object and fill defaults.
  * `deploy` omitted => default deploy block; `deploy: null` => no deploy; partial object => merged over defaults.
  * @param {unknown} raw
+ * `assembleChecks` / `preBoardChecks` omitted => empty (the feature is off and behaviour equals v0.2.x).
  * @returns {{base: string, memberLabel: string, failedLabel: string, trainTitlePrefix: string, trainBranchPrefix: string,
- *   maxMembers: number, deploy: null | {branch: string, workflow: string | null, healthcheckUrl: string | null, timeoutMinutes: number}}}
+ *   maxMembers: number, deploy: null | {branch: string, workflow: string | null, healthcheckUrl: string | null, timeoutMinutes: number},
+ *   assembleChecks: readonly string[], assembleCheckTimeoutSeconds: number, maxDeferrals: number, preBoardChecks: readonly string[]}}
  */
 export function parseConfig(raw) {
   if (!isPlainObject(raw)) throw new Error('merge-train.json must be a JSON object');
@@ -51,6 +62,22 @@ export function parseConfig(raw) {
   if (raw.maxMembers !== undefined) {
     if (!Number.isInteger(raw.maxMembers) || raw.maxMembers < 1) throw new Error('merge-train.json: maxMembers must be an integer >= 1');
     out.maxMembers = raw.maxMembers;
+  }
+  if (raw.assembleChecks !== undefined) {
+    out.assembleChecks = validateCommandList(raw.assembleChecks, 'assembleChecks');
+    for (const command of out.assembleChecks) splitCommand(command);
+  }
+  if (raw.preBoardChecks !== undefined) out.preBoardChecks = validateCommandList(raw.preBoardChecks, 'preBoardChecks');
+  if (raw.assembleCheckTimeoutSeconds !== undefined) {
+    const t = raw.assembleCheckTimeoutSeconds;
+    if (!Number.isInteger(t) || t < 1 || t > MAX_CHECK_TIMEOUT_SECONDS)
+      throw new Error(`merge-train.json: assembleCheckTimeoutSeconds must be an integer between 1 and ${MAX_CHECK_TIMEOUT_SECONDS}`);
+    out.assembleCheckTimeoutSeconds = t;
+  }
+  if (raw.maxDeferrals !== undefined) {
+    const n = raw.maxDeferrals;
+    if (!Number.isInteger(n) || n < 1 || n > MAX_DEFERRALS_LIMIT) throw new Error(`merge-train.json: maxDeferrals must be an integer between 1 and ${MAX_DEFERRALS_LIMIT}`);
+    out.maxDeferrals = n;
   }
   if (out.memberLabel === out.failedLabel) throw new Error('merge-train.json: memberLabel and failedLabel must differ');
   if (raw.deploy === null) {
@@ -84,6 +111,62 @@ export function parseConfig(raw) {
     out.deploy = { ...DEFAULT_DEPLOY };
   }
   return out;
+}
+
+/**
+ * Validate a list of check commands from the config: an array of non-empty single-line strings of bounded length.
+ * @param {unknown} value @param {string} key @returns {string[]}
+ */
+export function validateCommandList(value, key) {
+  if (!Array.isArray(value)) throw new Error(`merge-train.json: ${key} must be an array of command strings`);
+  if (value.length > MAX_COMMANDS) throw new Error(`merge-train.json: ${key} may list at most ${MAX_COMMANDS} commands`);
+  return value.map((command, i) => {
+    if (typeof command !== 'string' || command.trim() === '') throw new Error(`merge-train.json: ${key}[${i}] must be a non-empty string`);
+    if (command.length > MAX_COMMAND_LENGTH) throw new Error(`merge-train.json: ${key}[${i}] is longer than ${MAX_COMMAND_LENGTH} characters`);
+    // eslint-disable-next-line no-control-regex
+    if (/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(command)) throw new Error(`merge-train.json: ${key}[${i}] must not contain newlines or control characters`);
+    return command.trim();
+  });
+}
+
+/**
+ * Split a check command into argv (no shell is involved): spaces and tabs separate words, single or double quotes group words, a backslash escapes
+ * the next character outside single quotes. There is no expansion of any kind ($VAR, globs, pipes, && and redirects are plain characters),
+ * so a command that needs those belongs in a script file.
+ * @param {string} command @returns {string[]}
+ */
+export function splitCommand(command) {
+  const argv = [];
+  let current = '';
+  let started = false;
+  let quote = null;
+  for (let i = 0; i < command.length; i++) {
+    const ch = command[i];
+    if (quote === "'") {
+      if (ch === "'") quote = null;
+      else current += ch;
+    } else if (ch === '\\' && i + 1 < command.length) {
+      current += command[++i];
+      started = true;
+    } else if (quote === '"') {
+      if (ch === '"') quote = null;
+      else current += ch;
+    } else if (ch === "'" || ch === '"') {
+      quote = ch;
+      started = true;
+    } else if (ch === ' ' || ch === '\t') {
+      if (started) argv.push(current);
+      current = '';
+      started = false;
+    } else {
+      current += ch;
+      started = true;
+    }
+  }
+  if (quote) throw new Error(`merge-train.json: unbalanced quote in command: ${sanitizeText(command, 80)}`);
+  if (started) argv.push(current);
+  if (argv.length === 0) throw new Error('merge-train.json: command is empty');
+  return argv;
 }
 
 /** @param {string} repoRoot @returns {ReturnType<typeof parseConfig>} */
@@ -377,4 +460,65 @@ export function parseArgs(argv) {
     dropNumber: Number(rest[0]),
     reason: reasonIndex >= 0 ? (rest[reasonIndex + 1] ?? '') : '',
   };
+}
+
+// ---------- assemble checks: output, deferral ----------
+
+/** Make text safe to embed in a PR comment next to a machine-readable marker: no HTML comment delimiters. @param {string} text @returns {string} */
+export function neutralizeMarkup(text) {
+  return String(text).replace(/<!--/g, '<!- -').replace(/-->/g, '-- >');
+}
+
+/**
+ * First lines of a check's output for a PR comment: control characters stripped (newlines kept), HTML comment delimiters and code fences neutralized, capped.
+ * @param {string} text @param {number} [maxLines] @param {number} [maxChars] @returns {string}
+ */
+export function summarizeOutput(text, maxLines = 15, maxChars = 1500) {
+  // eslint-disable-next-line no-control-regex
+  const cleaned = String(text).replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]+/g, ' ').trim();
+  const lines = cleaned.split('\n').slice(0, maxLines).join('\n');
+  return neutralizeMarkup(lines.slice(0, maxChars)).replace(/```/g, "'''");
+}
+
+/**
+ * Consecutive-deferral bookkeeping. A PR's count restarts at 1 when its head changed since the last deferral.
+ * @param {Record<string, {count: number, sha: string}>} counts @param {number} number @param {string} sha
+ * @returns {number} the count including this deferral
+ */
+export function nextDeferCount(counts, number, sha) {
+  const prev = counts[String(number)];
+  return prev && prev.sha === sha && Number.isInteger(prev.count) && prev.count > 0 ? prev.count + 1 : 1;
+}
+
+/** @param {number} count count including the current deferral @param {number} max @returns {boolean} true when the PR must be dropped instead of deferred */
+export function mustDropDeferred(count, max) {
+  return count >= max;
+}
+
+/**
+ * Keep counts only for PRs that are still waiting (deferred this round or still members that did not board); boarded, dropped and gone PRs restart from zero.
+ * @param {Record<string, {count: number, sha: string}>} counts @param {readonly number[]} stillWaiting @returns {Record<string, {count: number, sha: string}>}
+ */
+export function pruneDeferCounts(counts, stillWaiting) {
+  return Object.fromEntries(Object.entries(counts).filter(([n]) => stillWaiting.includes(Number(n))));
+}
+
+/** Tolerant parse of the persisted defer-count file. @param {string} text @returns {Record<string, {count: number, sha: string}>} */
+export function parseDeferCounts(text) {
+  try {
+    const parsed = JSON.parse(text);
+    if (!isPlainObject(parsed)) return {};
+    return Object.fromEntries(
+      Object.entries(parsed).filter(
+        ([n, v]) => /^[0-9]+$/.test(n) && isPlainObject(v) && Number.isInteger(v.count) && v.count > 0 && typeof v.sha === 'string' && /^[0-9a-f]{40,64}$/.test(v.sha),
+      ),
+    );
+  } catch {
+    return {};
+  }
+}
+
+/** @param {readonly {number: number}[]} deferred @returns {string} line for the train PR body */
+export function renderDeferredLine(deferred) {
+  return `Deferred to the next train (each passes the assemble checks alone but not together with the members above): ${deferred.map(d => `#${d.number}`).join(' ')}`;
 }

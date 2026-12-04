@@ -10,6 +10,8 @@
 //   - A member PR carries memberLabel => its own PR CI is skipped (job condition in the workflow; example: merge-train/ci-snippet.md).
 //   - The integrator (this script) merges the members in PR-number order into a `<trainBranchPrefix><ts>` branch and opens one unlabelled PR whose title starts with trainTitlePrefix to run the full CI.
 //   - Green => confirm base and member heads did not move => squash-merge each member => verify base equals the train tip => (with deploy) push the deploy branch once.
+//   - Optional `assembleChecks` (fast repo commands) run after each member is merged into the train branch: a member that fails them alone is dropped,
+//     one that only fails together with earlier members is deferred to the next train (dropped after `maxDeferrals` in a row).
 //   - Red => print the failed jobs; the integrator decides who is at fault (`drop <PR>`), or `run --bisect` rebuilds with only the first half.
 //   - At most one train is open at a time, so `run` is idempotent and safe to schedule.
 //
@@ -22,7 +24,13 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { assembleMembers, NO_HOOKS } from './assemble.mjs';
 import {
+  mustDropDeferred,
+  nextDeferCount,
+  parseDeferCounts,
+  pruneDeferCounts,
+  renderDeferredLine,
   changedMembers,
   memberStillValid,
   splitForks,
@@ -52,9 +60,8 @@ import {
 } from './lib.mjs';
 
 const POLL_MS = 30 * 1000;
-const NO_HOOKS = ['-c', 'core.hooksPath=/dev/null'];
 
-/** Filled by init() before any subcommand runs. @type {{config: ReturnType<typeof loadConfig>, repo: string, repoRoot: string, workDir: string, lockFile: string, stateFile: string, selfLogin: string, gitCommonDir: string}} */
+/** Filled by init() before any subcommand runs. @type {{config: ReturnType<typeof loadConfig>, repo: string, repoRoot: string, workDir: string, lockFile: string, stateFile: string, deferFile: string, selfLogin: string, gitCommonDir: string}} */
 let ctx;
 
 /** @param {string} cmd @param {readonly string[]} args @param {{cwd?: string, allowFail?: boolean}} [opts] @returns {string} */
@@ -135,6 +142,7 @@ function init() {
     workDir: path.join(gitCommonDir, 'merge-train-work'),
     lockFile: path.join(gitCommonDir, 'merge-train.lock'),
     stateFile: path.join(gitCommonDir, 'merge-train-state.json'),
+    deferFile: path.join(gitCommonDir, 'merge-train-defer.json'),
     selfLogin,
   };
 }
@@ -389,24 +397,49 @@ function buildTrain(opts, only) {
   if (deferred.length > 0) log(`More than ${maxMembers} members; the rest ride the next train: ${deferred.map(pr => `#${pr.number}`).join(' ')}`);
 
   prepareWorkTree(base);
-  const boarded = [];
-  for (const pr of riders) {
-    const sha = heads.get(pr.number);
-    const merged = succeeds('git', [...NO_HOOKS, '-C', workDir, 'merge', '--no-ff', '--no-edit', '-m', `train: merge #${pr.number} ${sanitizeText(pr.title, 120)}`, sha]);
-    if (merged) {
-      boarded.push({ number: pr.number, sha });
-      log(`#${pr.number} boarded`);
-      continue;
-    }
-    const conflicts = run('git', ['-C', workDir, 'diff', '--name-only', '--diff-filter=U'], { allowFail: true });
-    run('git', ['-C', workDir, 'merge', '--abort'], { allowFail: true });
-    log(`#${pr.number} conflicts with ${baseBranch} or earlier members: ${conflicts.replace(/\n/g, ', ')}`);
+  const assembled = assembleMembers({
+    workDir,
+    base,
+    riders: riders.map(pr => ({ number: pr.number, sha: /** @type {string} */ (heads.get(pr.number)), title: pr.title })),
+    commands: config.assembleChecks,
+    timeoutMs: config.assembleCheckTimeoutSeconds * 1000,
+    log,
+  });
+  const { boarded, baseBroken } = assembled;
+  for (const { number, files } of assembled.conflicted) {
+    const earlier = boarded.filter(m => m.number < number);
+    log(`#${number} conflicts with ${baseBranch} or earlier members: ${files.join(', ')}`);
     if (!opts.dryRun) {
       dropMember(
-        pr.number,
-        `Conflicts with ${baseBranch} or train members (${boarded.map(m => `#${m.number}`).join(' ') || 'none'}):\n\n\`\`\`\n${conflicts}\n\`\`\`\n\nRebase onto the latest ${baseBranch}, resolve the conflicts, then ride again.`,
+        number,
+        `Conflicts with ${baseBranch} or train members (${earlier.map(m => `#${m.number}`).join(' ') || 'none'}):\n\n\`\`\`\n${files.join('\n')}\n\`\`\`\n\nRebase onto the latest ${baseBranch}, resolve the conflicts, then ride again.`,
       );
     }
+  }
+  for (const item of assembled.broken) {
+    log(`#${item.number} fails the assemble check \`${item.command}\` on its own; removing`);
+    if (!opts.dryRun)
+      dropMember(
+        item.number,
+        `Assemble check \`${item.command}\` fails on ${baseBranch} plus this PR alone:\n\n\`\`\`\n${item.output}\n\`\`\`\n\nFix it (run the same check locally), then ride again.`,
+      );
+  }
+  if (baseBroken) log(`The assemble check \`${baseBroken.command}\` already fails on ${baseBranch}; checks were skipped for this train`);
+  const deferCounts = existsSync(ctx.deferFile) ? parseDeferCounts(readFileSync(ctx.deferFile, 'utf8')) : {};
+  const waiting = [];
+  for (const item of assembled.deferred) {
+    const count = nextDeferCount(deferCounts, item.number, item.sha);
+    if (mustDropDeferred(count, config.maxDeferrals)) {
+      log(`#${item.number} was deferred ${count} trains in a row; removing`);
+      if (!opts.dryRun)
+        dropMember(
+          item.number,
+          `Passes the assemble check \`${item.command}\` alone but failed it together with other members on ${count} trains in a row, so it is removed instead of waiting forever. Rebase onto the latest ${baseBranch} (the other members may have merged since) and ride again.`,
+          );
+      continue;
+    }
+    log(`#${item.number} deferred to the next train (passes \`${item.command}\` alone, fails together with ${item.blockedBy.map(n => `#${n}`).join(' ')}; ${count}/${config.maxDeferrals})`);
+    waiting.push({ ...item, count });
   }
   if (boarded.length === 0) {
     log('No member could board');
@@ -433,7 +466,12 @@ function buildTrain(opts, only) {
   const subsetHeads = Object.fromEntries(Object.keys(meta.covered).map(n => [n, heads.get(Number(n))]));
   saveState(branch, /** @type {LocalMeta} */ (meta), subsetHeads);
   const bodyFile = path.join(gitCommonDir, 'merge-train-body.md');
-  writeFileSync(bodyFile, renderBody(meta, deferred.length > 0 ? [`Next train: ${deferred.map(pr => `#${pr.number}`).join(' ')}`] : [], config));
+  const bodyLines = [
+    ...(deferred.length > 0 ? [`Next train: ${deferred.map(pr => `#${pr.number}`).join(' ')}`] : []),
+    ...(waiting.length > 0 ? [renderDeferredLine(waiting)] : []),
+    ...(baseBroken ? [`Assemble checks were skipped: \`${baseBroken.command}\` already fails on ${baseBranch}.`] : []),
+  ];
+  writeFileSync(bodyFile, renderBody(meta, bodyLines, config));
   const url = run('gh', ['pr', 'create', '--repo', repo, '--base', baseBranch, '--head', branch, '--title', title, '--body-file', bodyFile]);
   log(`Opened train: ${url}`);
   for (const pr of riders.filter(p => boarded.some(m => m.number === p.number))) cancelMemberRuns(pr);
@@ -443,6 +481,23 @@ function buildTrain(opts, only) {
       member.number,
       `🚂 Boarded merge train #${url.split('/').pop()} (${url}). When CI is green the integrator squash-merges this PR${deployHint}; do not push in the meantime (a push voids this train and it is reassembled).`,
     );
+  for (const item of waiting)
+    comment(
+      item.number,
+      [
+        `🚂 Deferred to the next train (${item.count}/${config.maxDeferrals}): this PR passes \`${item.command}\` on ${baseBranch} alone, but not together with ${item.blockedBy.map(n => `#${n}`).join(' ')} on train ${url}. Nothing to do: it keeps its \`${config.memberLabel}\` label and rides after they land.`,
+        `After ${config.maxDeferrals} deferrals in a row it is removed instead.`,
+        '',
+        '```',
+        item.output,
+        '```',
+      ].join('\n'),
+    );
+  const nextCounts = pruneDeferCounts(
+    { ...deferCounts, ...Object.fromEntries(waiting.map(w => [String(w.number), { count: w.count, sha: w.sha }])) },
+    waiting.map(w => w.number),
+  );
+  if (waiting.length > 0 || existsSync(ctx.deferFile)) writeFileSync(ctx.deferFile, JSON.stringify(nextCounts));
 }
 
 /** @param {number} number @returns {{state: string, mergeCommit: string | null}} */
