@@ -17,6 +17,8 @@ import {
   renderDeferredLine,
   renderDropMarker,
   splitCommand,
+  parseCheckCommand,
+  scanScriptImports,
   summarizeOutput,
   validateCommandList,
   changedMembers,
@@ -360,10 +362,46 @@ describe('splitCommand', () => {
   it('rejects unbalanced quotes', () => assert.throws(() => splitCommand("node 'x"), /unbalanced/));
 });
 
+describe('parseCheckCommand', () => {
+  it('accepts node plus a relative .mjs path and arguments', () => {
+    assert.deepEqual(parseCheckCommand('node tools/merge-train-checks/migration-order.mjs --strict'), { script: 'tools/merge-train-checks/migration-order.mjs', args: ['--strict'] });
+  });
+  it('rejects anything else', () => {
+    for (const bad of ['pnpm lint', 'npx tsc', 'node -e 1', 'node a.js', 'node /abs/a.mjs', 'node ../a.mjs', 'node a/../../b.mjs', 'node -r x.mjs', 'sh a.mjs', 'node']) {
+      assert.throws(() => parseCheckCommand(bad), /must be/, bad);
+    }
+    assert.throws(() => parseConfig({ assembleChecks: ['pnpm test'] }), /assembleChecks\[0\]/);
+  });
+  it('preBoardChecks may be any command', () => assert.deepEqual(parseConfig({ preBoardChecks: ['pnpm -r typecheck'] }).preBoardChecks, ['pnpm -r typecheck']));
+});
+
+describe('scanScriptImports', () => {
+  it('accepts self-contained scripts using Node built-ins', () => {
+    assert.equal(scanScriptImports("import { readFileSync } from 'node:fs';\nimport path from 'path';\nconst m = await import('node:os');").ok, true);
+    assert.equal(scanScriptImports("import {\n  a,\n  b,\n} from 'node:fs/promises';").ok, true);
+  });
+  it('rejects packages, relative files and unknown specifiers', () => {
+    for (const src of ["import x from 'left-pad';", "import './other.mjs';", "export * from './x.mjs';", "import('../x.mjs')", "require('typescript')", "import {\n a } from 'zod'", 'import x from "node:nope"']) {
+      assert.equal(scanScriptImports(src).ok, false, src);
+    }
+  });
+  it('rejects built-ins that run programs or open sockets', () => {
+    for (const name of ['child_process', 'node:child_process', 'node:net', 'node:http', 'worker_threads', 'node:vm', 'node:module']) {
+      assert.equal(scanScriptImports(`import x from '${name}';`).ok, false, name);
+    }
+  });
+  it('rejects dynamic tricks', () => {
+    for (const src of ['await import(name)', 'require(`./${x}`)', "createRequire(import.meta.url)('x')", 'eval("1")', 'new Function("return 1")()', 'process.binding("fs")']) {
+      assert.equal(scanScriptImports(src).ok, false, src);
+    }
+  });
+});
+
 describe('summarizeOutput', () => {
   it('keeps the first lines and caps length', () => {
     assert.equal(summarizeOutput('a\nb\nc', 2), 'a\nb');
-    assert.equal(summarizeOutput('x'.repeat(5000)).length, 1500);
+    assert.equal(summarizeOutput('x'.repeat(5000)).length, 200);
+    assert.equal(summarizeOutput(Array.from({ length: 20 }, (_, i) => `l${i}`).join('\n')).split('\n').length, 5);
   });
   it('strips control characters, comment delimiters and fences', () => {
     const out = summarizeOutput('\u001b[31mred\u001b[0m <!-- merge-train-drop {} -->\n```\nx');

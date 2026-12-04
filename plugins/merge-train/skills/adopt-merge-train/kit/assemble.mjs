@@ -1,19 +1,27 @@
 // merge-train/assemble.mjs: build the train workspace (merge the members one by one and run the assemble checks after each).
 // Needs git and Node only (no gh), so assemble.test.mjs can exercise it in a scratch repo. Called by train.mjs.
+//
+// Checks never run in the integrator's work tree. For each run the train tip is exported with `git archive` into a scratch directory without `.git`,
+// the check scripts are copied from the base branch (never from the train), and they run there with a minimal environment and, where available, an OS sandbox.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
-import { sanitizeText, splitCommand, summarizeOutput } from './lib.mjs';
+import { parseCheckCommand, sanitizeText, scanScriptImports, summarizeOutput } from './lib.mjs';
 
-export const NO_HOOKS = ['-c', 'core.hooksPath=/dev/null'];
+/** Prefix for every git call the integrator makes: no hooks and no fsmonitor program from repo config. */
+export const GIT_SAFE = Object.freeze(['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false']);
+export const NO_HOOKS = GIT_SAFE;
 
-/** Environment variables a check may see. Everything else (tokens, cloud credentials, ...) is withheld. */
-const ENV_ALLOWLIST = ['PATH', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TERM', 'TMPDIR', 'SYSTEMROOT'];
+/** The only variable a check inherits besides PATH; `HOME` and `TMPDIR` are replaced with scratch directories. */
+const ENV_ALLOWLIST = ['LANG'];
+/** Credentials a check must never read, even though it runs as the integrator's user (macOS sandbox only). */
+const SECRET_DIRS = ['.config/gh', '.ssh', '.gnupg', '.aws', 'Library/Keychains'];
+const SANDBOX_EXEC = '/usr/bin/sandbox-exec';
 
 /** @param {string} workDir @param {readonly string[]} args @returns {string} */
 function git(workDir, args) {
-  return execFileSync('git', [...NO_HOOKS, '-C', workDir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 }).trim();
+  return execFileSync('git', [...GIT_SAFE, '-C', workDir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 }).trim();
 }
 
 /** @param {string} workDir @param {readonly string[]} args @returns {boolean} */
@@ -32,28 +40,79 @@ function resetTo(workDir, sha) {
   git(workDir, ['clean', '-fdxq']);
 }
 
+/** Whether `sandbox-exec` exists and can be applied here (it cannot inside another sandbox). @returns {boolean} */
+export function detectSandbox() {
+  if (process.platform !== 'darwin' || !existsSync(SANDBOX_EXEC)) return false;
+  return spawnSync(SANDBOX_EXEC, ['-p', '(version 1)(allow default)', '/usr/bin/true'], { stdio: 'ignore' }).status === 0;
+}
+
+/** macOS sandbox profile: no network, no reading of credential directories, writes only below `root` (and /dev/null). @param {string} root @returns {string} */
+function sandboxProfile(root) {
+  const home = homedir();
+  const secrets = SECRET_DIRS.map(dir => `(subpath "${path.join(home, dir)}")`).join(' ');
+  return `(version 1)(allow default)(deny network*)(deny file-read* ${secrets})(deny file-write*)(allow file-write* (subpath "${root}") (literal "/dev/null") (literal "/dev/tty"))`;
+}
+
 /**
- * Run the check commands in `workDir`, in order, stopping at the first failure.
- * Each command is split into argv and started with `spawn` semantics and `shell: false` (see `splitCommand`), under a timeout, with a scrubbed
- * environment (allowlisted variables plus an empty scratch HOME). This limits accidents; it is not a sandbox (see "Trust boundary" in README).
- * @param {{workDir: string, commands: readonly string[], timeoutMs: number, env?: Record<string, string>}} opts
- * @returns {{ok: true} | {ok: false, command: string, output: string, timedOut: boolean}}
+ * Run the check commands in order, stopping at the first failure. Each command must be `node <relative .mjs> [args]` (see `parseCheckCommand`).
+ * - The script is read with `git show <scriptRef>:<path>` (the base branch), scanned (`scanScriptImports`) and copied to a scratch directory, so a PR that edits it changes nothing.
+ * - The data under test is `git archive <treeRef>` extracted into a scratch directory without `.git`; that is the cwd and `MERGE_TRAIN_TREE`. The integrator's work tree and git dir are not reachable by path.
+ * - `spawn`, `shell: false`, a timeout, and an environment of only PATH (node's directory, /usr/bin, /bin), LANG, a scratch HOME and TMPDIR, `MERGE_TRAIN_TREE` and `MERGE_TRAIN_BASE`.
+ * - With `sandbox` (see `detectSandbox`) the process also has no network, cannot read ~/.config/gh, ~/.ssh, ~/.gnupg, ~/.aws or ~/Library/Keychains, and can write only inside the scratch directory.
+ * Returned `output` is a short, sanitized excerpt for a PR comment; `fullOutput` is for the local log only.
+ * @param {{repoDir: string, treeRef: string, scriptRef: string, commands: readonly string[], timeoutMs: number, sandbox?: boolean, env?: Record<string, string>}} opts
+ * @returns {{ok: true} | {ok: false, command: string, output: string, fullOutput: string, timedOut: boolean}}
  */
-export function runChecks({ workDir, commands, timeoutMs, env = {} }) {
-  const scratchHome = mkdtempSync(path.join(tmpdir(), 'merge-train-home-'));
+export function runChecks({ repoDir, treeRef, scriptRef, commands, timeoutMs, sandbox = false, env = {} }) {
+  if (commands.length === 0) return { ok: true };
+  const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'merge-train-check-')));
+  const fail = (command, text, timedOut = false) => ({ ok: false, command, output: summarizeOutput(text), fullOutput: String(text).slice(0, 200000), timedOut });
   try {
-    const baseEnv = Object.fromEntries(ENV_ALLOWLIST.filter(k => process.env[k] !== undefined).map(k => [k, /** @type {string} */ (process.env[k])]));
+    const treeDir = path.join(root, 'tree');
+    const scriptsDir = path.join(root, 'scripts');
+    const homeDir = path.join(root, 'home');
+    const tmpDir = path.join(root, 'tmp');
+    for (const dir of [treeDir, scriptsDir, homeDir, tmpDir]) mkdirSync(dir);
+    const tarFile = path.join(root, 'tree.tar');
+    git(repoDir, ['archive', '--format=tar', '-o', tarFile, treeRef]);
+    execFileSync('tar', ['-x', '-f', tarFile, '-C', treeDir], { stdio: 'ignore' });
+    rmSync(tarFile);
+    // PATH is the directory of the running node plus the system dirs: no Homebrew, so no gh, and no git credential helper beyond Apple's own.
+    const baseEnv = {
+      PATH: `${path.dirname(process.execPath)}:/usr/bin:/bin`,
+      ...Object.fromEntries(ENV_ALLOWLIST.filter(k => process.env[k] !== undefined).map(k => [k, /** @type {string} */ (process.env[k])])),
+    };
     for (const command of commands) {
-      const [file, ...args] = splitCommand(command);
+      let parsed;
+      try {
+        parsed = parseCheckCommand(command);
+      } catch (error) {
+        return fail(command, error instanceof Error ? error.message : String(error));
+      }
+      let source;
+      try {
+        source = execFileSync('git', [...GIT_SAFE, '-C', repoDir, 'show', `${scriptRef}:${parsed.script}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 8 * 1024 * 1024 });
+      } catch {
+        return fail(command, `check script ${parsed.script} does not exist on the base branch (checks are read from the base, never from a PR)`);
+      }
+      const scan = scanScriptImports(source);
+      if (!scan.ok) return fail(command, `check script ${parsed.script} refused: it ${scan.reason}; checks must be self-contained and import only Node built-ins`);
+      const scriptPath = path.join(scriptsDir, parsed.script);
+      mkdirSync(path.dirname(scriptPath), { recursive: true });
+      writeFileSync(scriptPath, source);
+      const childEnv = { ...baseEnv, ...env, HOME: homeDir, TMPDIR: tmpDir, MERGE_TRAIN_TREE: treeDir };
+      const [file, args] = sandbox
+        ? [SANDBOX_EXEC, ['-p', sandboxProfile(root), process.execPath, scriptPath, ...parsed.args]]
+        : [process.execPath, [scriptPath, ...parsed.args]];
       const result = spawnSync(file, args, {
-        cwd: workDir,
+        cwd: treeDir,
         shell: false,
         encoding: 'utf8',
         timeout: timeoutMs,
         killSignal: 'SIGKILL',
         maxBuffer: 8 * 1024 * 1024,
         stdio: ['ignore', 'pipe', 'pipe'],
-        env: { ...baseEnv, ...env, HOME: scratchHome, CI: '1' },
+        env: childEnv,
       });
       if (result.error === undefined && result.status === 0) continue;
       const timedOut = result.error !== undefined && /** @type {NodeJS.ErrnoException} */ (result.error).code === 'ETIMEDOUT';
@@ -62,11 +121,11 @@ export function runChecks({ workDir, commands, timeoutMs, env = {} }) {
         : result.error
           ? `could not run: ${result.error.message}`
           : `exited with ${result.status ?? `signal ${result.signal}`}`;
-      return { ok: false, command, output: summarizeOutput(`${reason}\n${result.stdout ?? ''}${result.stderr ?? ''}`), timedOut };
+      return fail(command, `${reason}\n${result.stdout ?? ''}${result.stderr ?? ''}`, timedOut);
     }
     return { ok: true };
   } finally {
-    rmSync(scratchHome, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
   }
 }
 
@@ -99,10 +158,11 @@ export function mergeMember(workDir, member) {
  * (only fails together with the members already on board). Either way the work tree is reset to the state before the member.
  * With no commands this is a plain merge loop, identical to v0.2.x behaviour.
  * If the checks already fail on `base` itself they cannot judge anyone: checks are switched off for the rest of the round and `baseBroken` says why.
- * @param {{workDir: string, base: string, riders: readonly Rider[], commands?: readonly string[], timeoutMs?: number, log?: (msg: string) => void}} opts
+ * Checks run on an export of the train tip, with scripts from `base` (see `runChecks`); `fullLog` receives the complete output of every failed check.
+ * @param {{workDir: string, base: string, riders: readonly Rider[], commands?: readonly string[], timeoutMs?: number, log?: (msg: string) => void, fullLog?: (text: string) => void, sandbox?: boolean}} opts
  * @returns {{boarded: {number: number, sha: string}[], conflicted: {number: number, files: string[]}[], broken: (Rider & CheckFailure)[], deferred: (Rider & CheckFailure & {blockedBy: number[]})[], baseBroken: CheckFailure | null}}
  */
-export function assembleMembers({ workDir, base, riders, commands = [], timeoutMs = 60 * 1000, log = () => {} }) {
+export function assembleMembers({ workDir, base, riders, commands = [], timeoutMs = 60 * 1000, log = () => {}, fullLog = () => {}, sandbox = detectSandbox() }) {
   const boarded = [];
   const conflicted = [];
   const broken = [];
@@ -111,12 +171,11 @@ export function assembleMembers({ workDir, base, riders, commands = [], timeoutM
   let active = commands.length > 0;
   /** @type {boolean | undefined} */
   let baseHealthy;
+  if (active) log(sandbox ? 'Assemble checks run inside sandbox-exec (no network, writes only to a scratch directory)' : 'sandbox-exec is not available; assemble checks run without an OS sandbox (scrubbed environment and a scratch copy of the tree only)');
   const check = () => {
-    try {
-      return runChecks({ workDir, commands, timeoutMs, env: { MERGE_TRAIN_BASE: base } });
-    } finally {
-      git(workDir, ['clean', '-fdxq']);
-    }
+    const result = runChecks({ repoDir: workDir, treeRef: 'HEAD', scriptRef: base, commands, timeoutMs, sandbox, env: { MERGE_TRAIN_BASE: base } });
+    if (!result.ok) fullLog(`check \`${result.command}\` failed:\n${result.fullOutput}\n`);
+    return result;
   };
 
   for (const rider of riders) {

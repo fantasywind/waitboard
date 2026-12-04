@@ -1,4 +1,5 @@
 // merge-train/lib.mjs — pure logic for train.mjs (no I/O except loadConfig). Unit-tested in lib.test.mjs.
+import { builtinModules } from 'node:module';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -65,7 +66,7 @@ export function parseConfig(raw) {
   }
   if (raw.assembleChecks !== undefined) {
     out.assembleChecks = validateCommandList(raw.assembleChecks, 'assembleChecks');
-    for (const command of out.assembleChecks) splitCommand(command);
+    out.assembleChecks.forEach((command, i) => parseCheckCommand(command, `assembleChecks[${i}]`));
   }
   if (raw.preBoardChecks !== undefined) out.preBoardChecks = validateCommandList(raw.preBoardChecks, 'preBoardChecks');
   if (raw.assembleCheckTimeoutSeconds !== undefined) {
@@ -167,6 +168,48 @@ export function splitCommand(command) {
   if (started) argv.push(current);
   if (argv.length === 0) throw new Error('merge-train.json: command is empty');
   return argv;
+}
+
+/**
+ * An assemble check is `node <path/to/script.mjs> [args]`: a relative path inside the repo and nothing else (no pnpm, npx, shell, absolute or `..` paths).
+ * The script is read from the base branch, never from the train tree (see assemble.mjs).
+ * @param {string} command @param {string} [label] @returns {{script: string, args: string[]}}
+ */
+export function parseCheckCommand(command, label = 'check') {
+  const [exe, script, ...args] = splitCommand(command);
+  const bad = !(exe === 'node') || !script || !/^[A-Za-z0-9._/-]+\.mjs$/.test(script) || script.startsWith('/') || script.startsWith('-') || script.split('/').includes('..');
+  if (bad) throw new Error(`merge-train.json: ${label} must be \`node <relative path>.mjs [args]\` (got: ${sanitizeText(command, 80)})`);
+  return { script, args };
+}
+
+/** Node built-ins a self-contained check may not use: they allow running programs or reaching the network. */
+const FORBIDDEN_BUILTINS = new Set(['child_process', 'worker_threads', 'cluster', 'vm', 'module', 'inspector', 'net', 'tls', 'http', 'https', 'http2', 'dgram', 'dns', 'repl', 'wasi', 'trace_events']);
+
+/**
+ * Best-effort static scan of a check script: it must be self-contained, importing only allowed `node:` built-ins with literal specifiers.
+ * Rejects relative and package imports, non-literal import()/require(), createRequire, eval and Function. The text is scanned as is, so a comment that
+ * mentions an import is flagged too. This limits accidents and obvious abuse; the OS sandbox and the base-branch source are the real boundary.
+ * @param {string} source @returns {{ok: true} | {ok: false, reason: string}}
+ */
+export function scanScriptImports(source) {
+  const allowed = specifier => {
+    const name = specifier.startsWith('node:') ? specifier.slice(5) : specifier;
+    const root = name.split('/')[0];
+    return builtinModules.includes(name) && !root.startsWith('_') && !FORBIDDEN_BUILTINS.has(root);
+  };
+  for (const word of ['createRequire', 'eval(', 'Function(', 'process.binding', 'process.dlopen']) {
+    if (source.includes(word)) return { ok: false, reason: `uses ${word}` };
+  }
+  const specs = [];
+  for (const m of source.matchAll(/\b(?:import|export)\b[^;'"`]*?\bfrom\s*(['"`])(.*?)\1/gs)) specs.push(m[2]);
+  for (const m of source.matchAll(/\bimport\s*(['"`])(.*?)\1/g)) specs.push(m[2]);
+  for (const m of source.matchAll(/\b(?:import|require)\s*\(\s*([^)]*)\)/g)) {
+    const literal = /^(['"`])([^'"`$]*)\1$/.exec(m[1].trim());
+    if (!literal) return { ok: false, reason: 'has a non-literal import() or require()' };
+    specs.push(literal[2]);
+  }
+  const bad = specs.find(spec => !allowed(spec));
+  return bad === undefined ? { ok: true } : { ok: false, reason: `imports \`${sanitizeText(bad, 60)}\`, which is not an allowed Node built-in` };
 }
 
 /** @param {string} repoRoot @returns {ReturnType<typeof parseConfig>} */
@@ -472,14 +515,13 @@ export function neutralizeMarkup(text) {
 }
 
 /**
- * First lines of a check's output for a PR comment: control characters stripped (newlines kept), HTML comment delimiters and code fences neutralized, capped.
- * @param {string} text @param {number} [maxLines] @param {number} [maxChars] @returns {string}
+ * First lines of a check's output for a PR comment: each line cut to 200 characters with control characters removed, HTML comment delimiters and code
+ * fences neutralized. The caller labels it as data, not instructions. The full output goes to the local log only.
+ * @param {string} text @param {number} [maxLines] @param {number} [maxLineChars] @returns {string}
  */
-export function summarizeOutput(text, maxLines = 15, maxChars = 1500) {
-  // eslint-disable-next-line no-control-regex
-  const cleaned = String(text).replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]+/g, ' ').trim();
-  const lines = cleaned.split('\n').slice(0, maxLines).join('\n');
-  return neutralizeMarkup(lines.slice(0, maxChars)).replace(/```/g, "'''");
+export function summarizeOutput(text, maxLines = 5, maxLineChars = 200) {
+  const lines = String(text).replace(/\r/g, '').split('\n').map(line => sanitizeText(line, maxLineChars)).filter(line => line !== '').slice(0, maxLines);
+  return neutralizeMarkup(lines.join('\n')).replace(/```/g, "'''");
 }
 
 /**
