@@ -56,12 +56,14 @@ public enum Demo {
         let acmeQueue = RunnerSummary.queueText(count: 7, oldest: 7440)
         b.runners = [
             RunnerGroupRow(id: "r1", name: "Acme · x64", busy: 2, total: 2, queued: 7, oldestWait: 7440, text: Copy.status([RunnerSummary.archText(busy: 2, total: 2, arch: "x64"), acmeQueue]), tone: .warn,
-                           running: [RunnerLine(left: "acme-runner-1", right: "widget · Quality · " + LF("%@ so far", Fmt.duration(240))),
-                                     RunnerLine(left: "acme-runner-2", right: "widget · gate/e2e · " + LF("%@ so far", Fmt.duration(420)))],
+                           running: [RunnerLine(left: "acme-runner-1", right: "web-app · Quality · " + LF("%@ so far", Fmt.duration(240))),
+                                     RunnerLine(left: "acme-runner-2", right: "api · gate/e2e · " + LF("%@ so far", Fmt.duration(420)))],
                            queue: [line("1  widget #19 · gate/static", 7200), line("2  widget #21 · gate/static", 3900), line("3  widget #22 · gate/test", 3700),
                                    line("4  widget #24 · gate/test", 3600), line("5  widget #25 · gate/static", 3060)], queueMore: 2,
                            others: [RunnerLine(left: "spare-linux", right: "ARM64 · " + L("Idle")), RunnerLine(left: "spare-macos", right: "macOS ARM64 · " + L("Idle"))], inferred: true, org: "Acme", arch: "x64",
-                           members: [RunnerMember(name: "acme-runner-1", arch: "x64", status: L("Busy")), RunnerMember(name: "acme-runner-2", arch: "x64", status: L("Busy")),
+                           members: [RunnerMember(name: "acme-runner-1", arch: "x64", status: L("Busy"), busy: true, job: RunnerMemberJob(repo: "web-app", name: "Quality", startedAt: now.addingTimeInterval(-240))),
+                                     RunnerMember(name: "acme-runner-2", arch: "x64", status: L("Busy"), busy: true, job: RunnerMemberJob(repo: "api", name: "gate/e2e", startedAt: now.addingTimeInterval(-420))),
+                                     RunnerMember(name: "acme-runner-3", arch: "x64", status: L("Busy"), busy: true),
                                      RunnerMember(name: "spare-linux", arch: "ARM64", status: L("Idle")), RunnerMember(name: "spare-macos", arch: "ARM64", status: L("Offline"))]),
             RunnerGroupRow(id: "r2", name: "Acme · ARM64", busy: 0, total: 1, queued: 0, oldestWait: 0, text: RunnerSummary.archText(busy: 0, total: 1, arch: "ARM64"), tone: .neutral,
                            running: [], queue: [], queueMore: 0, others: [], inferred: true, org: "Acme", arch: "ARM64"),

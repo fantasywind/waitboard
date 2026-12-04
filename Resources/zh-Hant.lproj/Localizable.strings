@@ -52,6 +52,7 @@
 "Base is not %@" = "base 不是 %@";
 "Boarded" = "已上車";
 "Boarding label" = "上車 label";
+"Not a watched repo" = "未監看的 repo";
 "Busy" = "忙碌";
 "CI checks" = "CI 檢查";
 "CI failed · %@" = "CI 失敗 · %@";

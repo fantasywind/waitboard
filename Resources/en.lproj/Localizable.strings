@@ -52,6 +52,7 @@
 "Base is not %@" = "Base is not %@";
 "Boarded" = "Boarded";
 "Boarding label" = "Boarding label";
+"Not a watched repo" = "Not a watched repo";
 "Busy" = "Busy";
 "CI checks" = "CI checks";
 "CI failed · %@" = "CI failed · %@";

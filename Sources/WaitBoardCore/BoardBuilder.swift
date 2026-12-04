@@ -307,6 +307,13 @@ public enum BoardBuilder {
 
     // MARK: - Runners
 
+    /// The job a busy runner is running: the newest started job of that organization reported on a runner of that name.
+    static func runningJob(of runner: ActionRunner, in jobs: [ActionJob]) -> RunnerMemberJob? {
+        jobs.filter { !$0.isQueued && $0.runnerName == runner.name && $0.repo.owner.lowercased() == runner.org.lowercased() }
+            .max { ($0.startedAt ?? $0.createdAt, $0.id) < ($1.startedAt ?? $1.createdAt, $1.id) }
+            .map { RunnerMemberJob(repo: $0.repo.name, name: $0.name, startedAt: $0.startedAt ?? $0.createdAt) }
+    }
+
     static func runnerGroups(_ input: BoardInput) -> [RunnerGroupRow] {
         let now = input.now
         let q = input.queue
@@ -328,7 +335,8 @@ public enum BoardBuilder {
                                     queued.isEmpty ? "" : RunnerSummary.queueText(count: queued.count, oldest: oldest)])
             let tone: Tone = (busy >= members.count && !queued.isEmpty) ? .warn : (busy > 0 ? .run : .neutral)
             let table = q.runners.filter { $0.org == org }.sorted { $0.name < $1.name }.map {
-                RunnerMember(name: $0.name, arch: $0.arch, status: $0.busy ? L("Busy") : ($0.online ? L("Idle") : L("Offline")))
+                RunnerMember(name: $0.name, arch: $0.arch, status: $0.busy ? L("Busy") : ($0.online ? L("Idle") : L("Offline")), busy: $0.busy,
+                             job: $0.busy ? runningJob(of: $0, in: q.jobs) : nil)
             }
             let others = q.runners.filter { $0.org == org && !names.contains($0.name) }.map {
                 RunnerLine(left: $0.name, right: "\(L($0.arch)) · " + ($0.busy ? L("Busy") : ($0.online ? L("Idle") : L("Offline"))))

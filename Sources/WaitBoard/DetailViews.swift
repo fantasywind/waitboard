@@ -160,10 +160,10 @@ struct RunnerDetail: View {
                 Block(title: L("Runners")) {
                     ForEach(members) { m in
                         HStack(spacing: 8) {
-                            Text(m.name).font(.system(size: 12)).lineLimit(1)
-                            Spacer(minLength: 4)
+                            Text(m.name).font(.system(size: 12)).lineLimit(1).frame(width: 118, alignment: .leading)
                             Text(m.arch).font(.system(size: 12)).foregroundColor(.secondary).frame(width: 52, alignment: .leading)
-                            Text(m.status).font(.system(size: 12)).foregroundColor(.secondary).lineLimit(1).fixedSize().frame(minWidth: 44, alignment: .trailing)
+                            Spacer(minLength: 4)
+                            memberStatus(m, chart: chart)
                         }
                     }
                 }
@@ -173,6 +173,26 @@ struct RunnerDetail: View {
                 .font(.system(size: 11)).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 10)
         }
         .padding(.horizontal, 16).padding(.vertical, 14)
+    }
+
+    /// A busy runner shows its project (colour dot as in the chart legend), job and time so far; without a visible job it stays "Busy" with a grey note.
+    @ViewBuilder private func memberStatus(_ m: RunnerMember, chart: GanttChart?) -> some View {
+        if let job = m.job {
+            let slot = chart?.legend.first { $0.slot < Gantt.paletteSize && $0.name == job.repo }?.slot ?? Gantt.paletteSize
+            HStack(spacing: 5) {
+                RoundedRectangle(cornerRadius: 2).fill(GanttPalette.color(slot)).frame(width: 8, height: 8)
+                Text(job.repo).font(.system(size: 12)).lineLimit(1).layoutPriority(2)
+                Text("· \(job.name)").font(.system(size: 12)).foregroundColor(.secondary).lineLimit(1).truncationMode(.tail).layoutPriority(0)
+                Text("· " + Fmt.duration(model.now.timeIntervalSince(job.startedAt))).font(.system(size: 12)).foregroundColor(.secondary).lineLimit(1).fixedSize().layoutPriority(3)
+            }
+        } else if m.busy {
+            HStack(spacing: 6) {
+                Text(L("Not a watched repo")).font(.system(size: 11)).foregroundColor(Ink.tertiary).lineLimit(1)
+                Text(m.status).font(.system(size: 12)).foregroundColor(.secondary).lineLimit(1).fixedSize().frame(minWidth: 44, alignment: .trailing)
+            }
+        } else {
+            Text(m.status).font(.system(size: 12)).foregroundColor(.secondary).lineLimit(1).fixedSize().frame(minWidth: 44, alignment: .trailing)
+        }
     }
 
     private func legend(_ chart: GanttChart) -> some View {

@@ -65,13 +65,25 @@ public struct RunnerLine: Equatable, Identifiable {
     public let right: String
 }
 
-/// One runner in the pop-up table; status is Busy / Idle / Offline.
+/// The job a busy runner is running right now.
+public struct RunnerMemberJob: Equatable {
+    public let repo: String       // repo name without the owner
+    public let name: String
+    public let startedAt: Date
+    public init(repo: String, name: String, startedAt: Date) { self.repo = repo; self.name = name; self.startedAt = startedAt }
+}
+
+/// One runner in the pop-up table; status is Busy / Idle / Offline. `job` is set for a busy runner whose job WaitBoard can see.
 public struct RunnerMember: Equatable, Identifiable {
     public var id: String { name }
     public let name: String
     public let arch: String
     public let status: String
-    public init(name: String, arch: String, status: String) { self.name = name; self.arch = arch; self.status = status }
+    public let busy: Bool
+    public let job: RunnerMemberJob?
+    public init(name: String, arch: String, status: String, busy: Bool = false, job: RunnerMemberJob? = nil) {
+        self.name = name; self.arch = arch; self.status = status; self.busy = busy; self.job = job
+    }
 }
 
 public struct RunnerGroupRow: Identifiable, Equatable {

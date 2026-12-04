@@ -14,6 +14,7 @@ WaitBoard 沿用 GitHub Actions 的語彙：什麼在跑、什麼在排隊、什
 | Queued / Running / Passed / Failed / Cancelled | 排隊 / 執行中 / 通過 / 失敗 / 已取消 |
 | Removed / Boarded (merge train) | 已移出 / 已上車 |
 | Busy / Idle / Offline (runner) | 忙碌 / 閒置 / 離線 |
+| Not a watched repo | 未監看的 repo |
 | Related sessions | 相關 session |
 | Open PR / Open run / Notify me when done | 開啟 PR / 開啟 run / 完成時通知我 |
 
@@ -62,7 +63,7 @@ The section header shows the repo (`acme/widget`) on the right. Train comments a
   - Hovering a segment: repo and result, `workflow / job`, branch, start time, duration and wait, runner name and how many runners there were then.
   - Legend: repo colour and hours of runner time, busiest first, `Other` last; under it `Runner count: x64 2–6 · ARM64 1–2` (`Runner 台數：x64 2–6 台 · ARM64 1–2 台`).
   - Running now and Queued, three each (`…N more` when the queue is longer; a wait over 10 minutes is orange).
-  - Table of every runner (name, architecture, Busy / Idle / Offline) and the note that the queue order is inferred.
+  - Table of every runner (name, architecture, status) and the note that the queue order is inferred. A busy runner shows its job instead of `Busy`: repo colour dot (as in the legend, grey when the repo is not among the legend colours), repo, `· job` (truncates first) and time so far, e.g. `web-app · Quality · 4 min`. A busy runner whose job WaitBoard cannot see keeps `Busy` / `忙碌` with a tertiary grey `Not a watched repo` / `未監看的 repo` before it.
 - Only the organization's self-hosted runners are drawn; jobs on GitHub-hosted runners (`GitHub Actions N`) are not.
 - Data: every poll writes the runner counts it already fetched (`runner_counts`, kept for the history retention) and the jobs that finished (`job_samples`). Spans the app was closed are filled from the watched repos' finished runs, a few requests per poll and never while the hour's usage is near its ceiling.
 

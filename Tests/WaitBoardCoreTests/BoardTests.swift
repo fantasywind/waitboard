@@ -208,6 +208,21 @@ final class BoardTests: LocalizedTestCase {
         XCTAssertEqual(board.trainRepo, "Acme/Gadget、Acme/Widget")
     }
 
+    func testBusyRunnerShowsItsJob() {
+        let repoB = RepoRef(owner: "Acme", name: "Gadget")
+        let runners = [makeRunner(1, name: "r1", busy: true), makeRunner(2, name: "r2", busy: true), makeRunner(3, name: "r3", busy: false), makeRunner(4, name: "r4", busy: true)]
+        let jobs = [makeJob(1, created: 0, status: "in_progress", runner: "r1"),
+                    makeJob(2, created: 10, status: "in_progress", runner: "r1", repo: repoB),   // newer job on the same runner wins
+                    makeJob(3, created: 0, status: "in_progress", runner: "r4", repo: RepoRef(owner: "Other", name: "Elsewhere")),  // another organization's runner of the same name
+                    makeJob(4, created: 0)]
+        let members = build(input(sessions: [], queue: QueueSnapshot(jobs: jobs, runners: runners, runnerOrgsDenied: [], fetchedAt: t0))).runners[0].members
+        let byName = Dictionary(uniqueKeysWithValues: members.map { ($0.name, $0) })
+        XCTAssertEqual(byName["r1"]?.job, RunnerMemberJob(repo: repoB.name, name: "gate/test", startedAt: t0.addingTimeInterval(70)))
+        XCTAssertTrue(byName["r2"]?.busy == true && byName["r2"]?.job == nil, "busy but its job is not watched")
+        XCTAssertTrue(byName["r4"]?.busy == true && byName["r4"]?.job == nil)
+        XCTAssertTrue(byName["r3"]?.busy == false && byName["r3"]?.job == nil)
+    }
+
     func testHiddenRunnerOrgsAndArchs() {
         let runners = [makeRunner(1, name: "r1", busy: true), makeRunner(3, name: "arm", busy: false, labels: ["self-hosted", "ARM64"])]
         let q = QueueSnapshot(jobs: [], runners: runners, runnerOrgsDenied: [], fetchedAt: t0)
