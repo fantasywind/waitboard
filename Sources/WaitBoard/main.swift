@@ -1,11 +1,17 @@
 // WaitBoard: menu bar monitor for what you are waiting on (Claude Code sessions, CI, runners).
 //   WaitBoard                                   run in the menu bar
 //   WaitBoard --snapshot <dir> [--demo] [--no-network]   render PNGs (real local data unless --demo) and exit
+//   WaitBoard --cli wait|hook|hook-mode ...     the command line tool, see Resources/bin/waitboard
 //   WaitBoard --selftest                        load real data, open the panel and a pop-up, print frames, exit
 import AppKit
 import WaitBoardCore
 
 let args = CommandLine.arguments
+
+// `waitboard` (Contents/Resources/bin/waitboard) runs this executable with --cli: no NSApplication, no Dock icon, no window.
+if args.count > 1, args[1] == "--cli" {
+    exit(CLIMain.main(Array(args.dropFirst(2))))
+}
 
 if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
     Snapshot.run(dir: URL(fileURLWithPath: args[i + 1]), demo: args.contains("--demo"), network: !args.contains("--no-network"))

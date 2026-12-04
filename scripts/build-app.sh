@@ -34,6 +34,10 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/WaitBoard"
 cp -R "$ROOT/Resources/"*.lproj "$APP/Contents/Resources/"
 cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/"
+# the `waitboard` command line tool (the cask links it into the PATH)
+mkdir -p "$APP/Contents/Resources/bin"
+cp "$ROOT/Resources/bin/waitboard" "$APP/Contents/Resources/bin/waitboard"
+chmod +x "$APP/Contents/Resources/bin/waitboard"
 cat >"$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

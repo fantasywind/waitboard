@@ -10,11 +10,13 @@ cask "waitboard" do
   depends_on macos: :ventura
 
   app "WaitBoard.app"
+  binary "#{appdir}/WaitBoard.app/Contents/Resources/bin/waitboard"
 
   uninstall quit: "io.github.fantasywind.waitboard"
 
   zap trash: [
     "~/Library/Application Support/WaitBoard",
+    "~/Library/Logs/WaitBoard",
     "~/Library/Preferences/io.github.fantasywind.waitboard.plist",
   ]
 end
