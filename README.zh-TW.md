@@ -57,7 +57,7 @@ open dist/WaitBoard.app
 
 WaitBoard 讀取 Claude Code 存在 `~/.claude/jobs` 的 session 檔，並對每個 session 的工作目錄讀 `.git/config` 裡的 `origin`。這樣找到的 GitHub repo 會自動監看，你可以移除，也可以手動加入其他 repo。接著向 GitHub 查詢這些 session 正在處理的 PR 與分支的檢查結果，以及監看中 repo 的 Actions 佇列與 runner。
 
-輪詢會自動調整：CI 在跑時每 15 秒、閒置時每分鐘，並維持在自訂的每小時 API 額度之內。CI 檢查、合併列車與 session 通知只需要 repo 的讀取權限。只有 runner 清單（`orgs/{org}/actions/runners`：有幾台、誰在忙）需要組織管理權限；沒有時，該組織的列會標示出來、仍顯示排隊中的 job，runner 台數改由 WaitBoard 看過的 job 推估（並標示為推估）。
+輪詢會自動調整：CI 在跑時每 15 秒、閒置時每分鐘（沒有進行中 run 的 repo，run 列表最多每 5 分鐘更新一次；內容沒變的 304 回應不扣額度、也不計入用量），並維持在自訂的每小時 API 額度之內。CI 檢查、合併列車與 session 通知只需要 repo 的讀取權限。只有 runner 清單（`orgs/{org}/actions/runners`：有幾台、誰在忙）需要組織管理權限；沒有時，該組織的列會標示出來、仍顯示排隊中的 job，runner 台數改由 WaitBoard 看過的 job 推估（並標示為推估）。
 
 ## 合併列車 plugin
 
@@ -95,10 +95,10 @@ waitboard wait --sha HEAD [--workflow CI]     # 該 commit 觸發的 run：先�
 
 - **輸出**：進行中最多每 2 分鐘一行進度；結束時一行結論、失敗的 job 名稱與網址。
 - **結束碼**：`0` 成功、`1` 失敗、`2` 用法錯誤、`3` 取消、`4` 逾時（`--timeout`，預設 `60m`；可寫 `90s`、`30m`、`2h`）。
-- **運作方式**：命令把請求檔寫到 `~/Library/Application Support/WaitBoard/wait-requests/` 並通知 App。App 把目標加入輪詢（計入同一份用量預算），完成或請求到期就移除，並在每次輪詢後把 `state.json` 寫在同一個資料夾：近期的 run（進行中，以及最近 2 小時內完成的）、正在等的 PR、帳號剩餘額度。兩種檔案都不含 token。命令每 5 秒重讀一次 `state.json`。
+- **運作方式**：命令把請求檔寫到 `~/Library/Application Support/WaitBoard/wait-requests/` 並通知 App。目標未完成期間，App 會在一般輪詢之外，每 30 秒只查那幾個 run 或 PR（用量紀錄中計為 `wait-target`；帳號剩餘額度低於 10% 時改跟著放慢的主輪詢），完成或請求到期就移除，並在每次輪詢後把 `state.json` 寫在同一個資料夾：近期的 run（進行中，以及最近 2 小時內完成的）、正在等的 PR、帳號剩餘額度。兩種檔案都不含 token。命令每 5 秒重讀一次 `state.json`。
 - **App 沒開時**：WaitBoard 沒在跑，或 `state.json` 超過 3 分鐘沒更新（App 因額度偏低而放慢輪詢時，容許的時間會更長），命令會在 stderr 說明原因，改用 `gh api` 自己輪詢：最多每 30 秒一次請求，不會比 `gh run watch --interval 30` 更耗。
 - **Plugin**：hook 會把單純的 `gh run watch <id> [--repo X] [--exit-status] [-i N]`（後面可接 `2>&1 | tail -N`）與 `gh pr checks <n> --watch` 改寫成 `waitboard wait`。迴圈裡輪詢 `gh run view|list` 或 `gh pr checks` 的寫法不會被改，hook 只在事後提醒 session。無法確定的寫法一律不動；沒有安裝 `waitboard` 時 hook 什麼都不做。`waitboard hook-mode off|guide|wrap` 可調整（預設 `wrap`：改寫並提醒；`guide`：只提醒）。Plugin 的 skill 也會要求 Claude 等 CI 一律用 `waitboard wait`。
-- **用量紀錄**：WaitBoard 把自己最近 2 小時的請求數存在 `history.sqlite`，重開 App 不會歸零，並且每個整點在 `~/Library/Logs/WaitBoard/usage.log` 寫一行：上一小時自己用掉的 REST 次數與 GraphQL 點數，以及帳號剩餘的 REST 與 GraphQL 額度。帳號額度被用光時，看這個檔就能分辨是不是 WaitBoard 用的。剩餘額度低於 40% 時，WaitBoard 最多每分鐘輪詢一次；低於 10% 時每 5 分鐘一次。
+- **用量紀錄**：WaitBoard 把自己最近 2 小時的請求數存在 `history.sqlite`，重開 App 不會歸零，並且每個整點在 `~/Library/Logs/WaitBoard/usage.log` 寫一行：上一小時自己用掉的 REST 次數與 GraphQL 點數（以 `by=` 列出各類請求的用量），以及帳號剩餘的 REST 與 GraphQL 額度。帳號額度被用光時，看這個檔就能分辨是不是 WaitBoard 用的。剩餘額度低於 40% 時，WaitBoard 最多每分鐘輪詢一次；低於 10% 時每 5 分鐘一次。
 
 ```
 2026-12-04T15:00:00+08:00 rest=212 graphql=96 account_rest=3120/5000 account_graphql=4890/5000
