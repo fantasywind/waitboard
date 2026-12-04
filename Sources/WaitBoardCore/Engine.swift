@@ -33,6 +33,9 @@ public final class Engine {
     /// Repos the queue was polled for this round, and the finished runs still to be looked up for the Gantt chart
     private var queueRepos: [RepoRef] = []
     private var queueAskedAt: [RepoRef: Date] = [:]
+    private var runnersAskedAt: [String: Date] = [:]
+    /// Each organization's runner list is fetched at most this often.
+    static let runnersEvery: TimeInterval = 30
     private var pendingRuns: [BackfillRun] = []
     private var listedAt: [String: Date] = [:]
     private var backfilledAt: Date?
@@ -231,6 +234,9 @@ public final class Engine {
         for r in jobRepos { queueAskedAt[r] = now }
         let skipped = Set(prefs.hiddenRunnerOrgs)
         let orgs = Set(repos.map(\.owner)).sorted().filter { !runnerOrgsGone.contains($0) && !skipped.contains($0) }
+        // runner counts move slowly next to the 15 s CI pace: ask each organization at most every 30 s and show the last answer in between
+        let orgsDue = orgs.filter { runnersAskedAt[$0].map { now.timeIntervalSince($0) >= Self.runnersEvery - 2 } ?? true }
+        for o in orgsDue { runnersAskedAt[o] = now }
         // repos and orgs are independent of each other: ask for all of them at once, one failure only costs its own piece
         var jobAnswers: [(RepoRef, Result<[ActionJob], GitHubFailure>)] = []
         var runnerAnswers: [(String, Result<[ActionRunner], GitHubFailure>)] = []
@@ -239,7 +245,7 @@ public final class Engine {
             jobAnswers = Parallel.map(jobRepos) { repo in (repo, attempt { try ActionsFetcher.jobs(client: self.client, repo: repo) }) }
         }
         DispatchQueue.global().async(group: group) {
-            runnerAnswers = Parallel.map(orgs) { org in (org, attempt { try ActionsFetcher.runners(client: self.client, org: org) }) }
+            runnerAnswers = Parallel.map(orgsDue) { org in (org, attempt { try ActionsFetcher.runners(client: self.client, org: org) }) }
         }
         group.wait()
 
@@ -256,8 +262,8 @@ public final class Engine {
                 }
             }
         }
-        var runners: [ActionRunner] = []
-        var denied: [String] = []
+        var runners: [ActionRunner] = queue.runners.filter { r in orgs.contains(r.org) && !orgsDue.contains(r.org) }
+        var denied: [String] = queue.runnerOrgsDenied.filter { o in orgs.contains(o) && !orgsDue.contains(o) }
         for (org, answer) in runnerAnswers {
             switch answer {
             case .success(let found):

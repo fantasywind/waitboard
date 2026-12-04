@@ -7,6 +7,8 @@ public final class RunTracker {
     public static let window: TimeInterval = 2 * 3600
     /// A repo nobody is waiting on is listed at most this often unless something in it is running.
     static let idleListEvery: TimeInterval = 300
+    /// A repo with something running is listed at most this often for state.json (the panel has its own, faster queue poll; a `waitboard wait` target has the 30 s lane).
+    static let hotListEvery: TimeInterval = 60
     static let failedJobLookupsPerPoll = 3
     static let refreshLookupsPerPoll = 4
 
@@ -86,7 +88,8 @@ public final class RunTracker {
         if board {
             for r in repos {
                 let s = r.slug.lowercased()
-                if hot.contains(s) || tracked.contains(s) || listedAt[s].map({ now.timeIntervalSince($0) >= Self.idleListEvery }) ?? true { toList.insert(r) }
+                let every = hot.contains(s) || tracked.contains(s) ? Self.hotListEvery : Self.idleListEvery
+                if listedAt[s].map({ now.timeIntervalSince($0) >= every - 2 }) ?? true { toList.insert(r) }
             }
         }
         var paths: [(RepoRef, String, UsageCategory)] = toList.sorted().map { ($0, "repos/\($0.slug)/actions/runs?per_page=30", waitRepos.contains($0) ? .waitTarget : .runsList) }

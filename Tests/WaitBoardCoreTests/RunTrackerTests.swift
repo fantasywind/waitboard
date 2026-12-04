@@ -52,10 +52,12 @@ final class RunTrackerTests: XCTestCase {
         tracker.poll(client: gh, repos: [repoA], hot: [], waiters: [], now: t0.addingTimeInterval(15))
         XCTAssertEqual(t.urls.count, 1)
         tracker.poll(client: gh, repos: [repoA], hot: [repoA.slug.lowercased()], waiters: [], now: t0.addingTimeInterval(30))
-        XCTAssertEqual(t.urls.count, 2, "a repo with something running is listed every turn")
+        XCTAssertEqual(t.urls.count, 1, "a repo with something running is listed once a minute at most")
+        tracker.poll(client: gh, repos: [repoA], hot: [repoA.slug.lowercased()], waiters: [], now: t0.addingTimeInterval(61))
+        XCTAssertEqual(t.urls.count, 2)
         tracker.poll(client: gh, repos: [repoA], hot: [], waiters: [], now: t0.addingTimeInterval(200))
         XCTAssertEqual(t.urls.count, 2, "nothing running there: not again within five minutes")
-        tracker.poll(client: gh, repos: [repoA], hot: [], waiters: [], now: t0.addingTimeInterval(331))
+        tracker.poll(client: gh, repos: [repoA], hot: [], waiters: [], now: t0.addingTimeInterval(362))
         XCTAssertEqual(t.urls.count, 3)
     }
 
