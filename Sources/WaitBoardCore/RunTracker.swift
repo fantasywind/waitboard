@@ -6,8 +6,8 @@ public final class RunTracker {
     /// Finished runs stay in state.json this long.
     public static let window: TimeInterval = 2 * 3600
     /// A repo nobody is waiting on is listed at most this often unless something in it is running.
-    static let idleListEvery: TimeInterval = 120
-    static let failedJobLookupsPerPoll = 6
+    static let idleListEvery: TimeInterval = 300
+    static let failedJobLookupsPerPoll = 3
     static let refreshLookupsPerPoll = 4
 
     private var runs: [Int: WaitState.Run] = [:]
@@ -89,7 +89,11 @@ public final class RunTracker {
         for (repo, answer) in lists {
             guard case .success(let json) = answer else { continue }
             listedAt[repo.slug.lowercased()] = now
-            for r in Self.parseRuns(json, repo: repo.slug) { absorb(r, now: now); listedNow.insert(r.id) }
+            // the list also holds old runs: only those inside the window are worth keeping unless somebody waits for them
+            let cutoff = now.addingTimeInterval(-Self.window)
+            for r in Self.parseRuns(json, repo: repo.slug) where !r.isComplete || r.updatedAt >= cutoff || live.contains(where: { matches(r, $0) }) {
+                absorb(r, now: now); listedNow.insert(r.id)
+            }
         }
 
         // 2. runs that were unfinished and fell off the listing, and run ids somebody waits for that no listing showed
@@ -123,8 +127,9 @@ public final class RunTracker {
             }
         }
 
-        // 4. names of the failed jobs of finished runs, looked up once per run
-        let needJobs = runs.values.filter { $0.isComplete && Self.isFailure($0.conclusion) && failedJobs[$0.id] == nil }
+        // 4. names of the failed jobs of failed runs inside the window, looked up once per run and kept
+        let cutoff = now.addingTimeInterval(-Self.window)
+        let needJobs = runs.values.filter { $0.isComplete && Self.isFailure($0.conclusion) && failedJobs[$0.id] == nil && $0.updatedAt >= cutoff }
             .sorted { $0.updatedAt > $1.updatedAt }.prefix(Self.failedJobLookupsPerPoll)
         let jobAnswers = Parallel.map(Array(needJobs)) { r in (r, attempt { try client.rest("repos/\(r.repo)/actions/runs/\(r.id)/jobs?per_page=100", category: .jobs).json }) }
         for (r, answer) in jobAnswers {
@@ -138,8 +143,7 @@ public final class RunTracker {
         }
 
         // 5. forget what left the window
-        let cutoff = now.addingTimeInterval(-Self.window)
-        runs = runs.filter { !$0.value.isComplete || $0.value.updatedAt >= cutoff }
+        runs = runs.filter { id, r in !r.isComplete || r.updatedAt >= cutoff || live.contains { w in matches(r, w) || (w.kind == .run && w.run == id) } }
         failedJobs = failedJobs.filter { runs[$0.key] != nil }
         firstSeen = firstSeen.filter { runs[$0.key] != nil }
         let keepPR = Set(live.compactMap { w in w.pr.map { Self.prKey(w.repo, $0) } })

@@ -43,7 +43,7 @@ final class RunTrackerTests: XCTestCase {
         XCTAssertFalse(tracker.hasPending([w], now: t0))
     }
 
-    func testTrackerIdleRepoIsListedAtMostEveryTwoMinutes() {
+    func testTrackerIdleRepoIsListedAtMostEveryFiveMinutes() {
         let t = URLRouteTransport()
         t.json("actions/runs?per_page=30", #"{"workflow_runs":[]}"#)
         let tracker = RunTracker()
@@ -54,8 +54,25 @@ final class RunTrackerTests: XCTestCase {
         tracker.poll(client: gh, repos: [repoA], hot: [repoA.slug.lowercased()], waiters: [], now: t0.addingTimeInterval(30))
         XCTAssertEqual(t.urls.count, 2, "a repo with something running is listed every turn")
         tracker.poll(client: gh, repos: [repoA], hot: [], waiters: [], now: t0.addingTimeInterval(200))
+        XCTAssertEqual(t.urls.count, 2, "nothing running there: not again within five minutes")
+        tracker.poll(client: gh, repos: [repoA], hot: [], waiters: [], now: t0.addingTimeInterval(331))
         XCTAssertEqual(t.urls.count, 3)
     }
+
+    func testFailedJobNamesAreLookedUpOncePerFailedRecentRun() {
+        let t = URLRouteTransport()
+        t.json("actions/runs?per_page=30", """
+        {"workflow_runs":[\(runJSON(1, status: "completed", conclusion: "success")),\(runJSON(2, status: "completed", conclusion: "failure")),
+        \(runJSON(3, status: "completed", conclusion: "failure", updated: t0.addingTimeInterval(-3 * 3600)))]}
+        """)
+        t.json("runs/2/jobs", #"{"jobs":[{"name":"test","conclusion":"failure"}]}"#)
+        let tracker = RunTracker()
+        let gh = GitHubClient(transport: t, tokenSource: { "t" })
+        for i in 0..<4 { tracker.poll(client: gh, repos: [repoA], hot: [repoA.slug.lowercased()], waiters: [], now: t0.addingTimeInterval(Double(i) * 15)) }
+        XCTAssertEqual(t.urls.filter { $0.contains("/jobs") }.count, 1, "only the recent failed run, once; the success and the three hour old failure are never asked about")
+        XCTAssertEqual(tracker.runEntries(now: t0).first { $0.id == 2 }?.failedJobs, ["test"])
+    }
+
 
     func testTrackerPRSummary() {
         let t = URLRouteTransport()
