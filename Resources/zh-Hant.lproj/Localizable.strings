@@ -241,6 +241,10 @@
 "%d waiting" = "%d 支在等";
 "%d removed" = "%d 支被退件";
 "Can't read this repo's merge train (no access)" = "無法讀取這個 repo 的合併列車（沒有權限）";
+"Merge train stalled · %@" = "合併列車停擺 · %@";
+"View train" = "查看列車";
+"Merge train integrator stalled" = "列車整合器停擺";
+"No activity for more than %d min" = "超過 %d 分鐘沒有動靜";
 "Train PR" = "列車 PR";
 "Open train PR" = "開啟列車 PR";
 "Members" = "成員";

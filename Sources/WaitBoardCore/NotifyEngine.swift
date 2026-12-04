@@ -16,7 +16,7 @@ public final class MemoryNotifiedStore: NotifiedStore {
 }
 
 public struct Notice: Equatable {
-    public enum Kind: String { case ciFailed, ciPassed, ciMixed, runnerQueue, summary }
+    public enum Kind: String { case ciFailed, ciPassed, ciMixed, runnerQueue, trainStalled, summary }
     public let id: String
     public let kind: Kind
     public let title: String
@@ -50,6 +50,8 @@ public final class NotifyEngine {
     private var lastOutcome: [String: (sha: String, outcome: CIResult.Outcome)] = [:]
     private var recent: [String: (at: Date, entries: [Entry], id: String)] = [:]
     private var runnerAlerted = Set<String>()
+    /// Merge train repos whose current stall was already announced; a repo leaves the set when it moves again, so the next stall is announced anew.
+    private var trainAlerted = Set<String>()
     private var wasMuted = false
     private var suppressed = (pass: 0, fail: 0)
 
@@ -61,6 +63,8 @@ public final class NotifyEngine {
         // the trackers always run so their state stays current; a switched-off type is dropped afterwards
         let runners = runnerNotices(board, prefs: prefs)
         candidates += prefs.notifyRunnerQueue ? runners : []
+        let stalls = trainNotices(board)
+        candidates += prefs.notifyTrainStall ? stalls : []
 
         let muted = prefs.isMuted(now)
         defer { wasMuted = muted }
@@ -150,6 +154,18 @@ public final class NotifyEngine {
         }
         return Notice(id: id, kind: .ciMixed, title: LF("%1$@: CI finished for %2$d PRs", sk, entries.count), body: LF("%@.", parts.joined(separator: L("fmt.clauseSeparator"))),
                       actionTitle: L("Open panel"), actionURL: nil, rowKey: nil, passCount: passes.count, failCount: fails.count)
+    }
+
+    // MARK: merge train
+
+    /// One notice per stall. Quiet hours, pausing and the preference are applied by `evaluate`, like for the runner queue.
+    private func trainNotices(_ board: BoardState) -> [Notice] {
+        let stalled = board.trainStatus.filter(\.stalled)
+        trainAlerted.formIntersection(stalled.map(\.id))
+        return stalled.filter { trainAlerted.insert($0.id).inserted }.map { r in
+            Notice(id: "train-stalled-\(r.id)", kind: .trainStalled, title: LF("Merge train stalled · %@", r.name), body: r.stallText,
+                   actionTitle: L("View train"), actionURL: nil, rowKey: r.id, passCount: 0, failCount: 0)
+        }
     }
 
     // MARK: runner queue

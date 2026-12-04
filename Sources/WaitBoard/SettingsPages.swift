@@ -62,6 +62,11 @@ struct GeneralPage: View {
                     }
                     .padding(.leading, 20)
                 }
+                Toggle(L("Merge train integrator stalled"), isOn: $model.prefs.notifyTrainStall)
+                if model.prefs.notifyTrainStall {
+                    Stepper(LF("No activity for more than %d min", model.prefs.trainStallMinutes), value: $model.prefs.trainStallMinutes, in: 5...240, step: 5)
+                        .padding(.leading, 20)
+                }
                 Toggle(L("Runner queue too long"), isOn: $model.prefs.notifyRunnerQueue)
                 if model.prefs.notifyRunnerQueue {
                     Stepper(LF("More than %d min", model.prefs.runnerQueueMinutes), value: $model.prefs.runnerQueueMinutes, in: 5...240, step: 5)

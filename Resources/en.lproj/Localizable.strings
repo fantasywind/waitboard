@@ -241,6 +241,10 @@
 "%d waiting" = "%d waiting";
 "%d removed" = "%d removed";
 "Can't read this repo's merge train (no access)" = "Can't read this repo's merge train (no access)";
+"Merge train stalled · %@" = "Merge train stalled · %@";
+"View train" = "View train";
+"Merge train integrator stalled" = "Merge train integrator stalled";
+"No activity for more than %d min" = "No activity for more than %d min";
 "Train PR" = "Train PR";
 "Open train PR" = "Open train PR";
 "Members" = "Members";
