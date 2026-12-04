@@ -68,7 +68,7 @@ public enum RepoDiscovery {
 
     public static func fetchCandidates(client: GitHubClient) -> Result<[RepoCandidate], GitHubFailure> {
         do {
-            let r = try client.rest("user/repos?sort=pushed&direction=desc&per_page=100&affiliation=owner,collaborator,organization_member")
+            let r = try client.rest("user/repos?sort=pushed&direction=desc&per_page=100&affiliation=owner,collaborator,organization_member", category: .discovery)
             return .success(parseCandidates(r.json))
         } catch let f as GitHubFailure {
             return .failure(f)
@@ -80,10 +80,10 @@ public enum RepoDiscovery {
     /// Can the repo be read, what is its default branch, does it carry a train config.
     public static func probe(slug: String, client: GitHubClient) -> RepoProbeOutcome {
         do {
-            let repo = try client.rest("repos/\(slug)")
+            let repo = try client.rest("repos/\(slug)", category: .discovery)
             var config: TrainConfig?
             do {
-                let file = try client.rest("repos/\(slug)/contents/.github/merge-train.json")
+                let file = try client.rest("repos/\(slug)/contents/.github/merge-train.json", category: .discovery)
                 config = TrainConfig.fromContents(file.json, repo: slug)
             } catch GitHubFailure.notFound {
                 config = nil

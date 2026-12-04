@@ -5,13 +5,16 @@ import Foundation
 public enum UsageLog {
     public static var defaultPath: String { homeDirectory + "/Library/Logs/WaitBoard/usage.log" }
 
-    /// `2026-12-04T14:00:00+08:00 rest=123 graphql=456 account_rest=4210/5000 account_graphql=4980/5000`
-    public static func line(hourStart: Date, rest: Int, graphql: Int, restRate: RateInfo?, graphqlRate: RateInfo?, timeZone: TimeZone = .current) -> String {
+    /// `2026-12-04T14:00:00+08:00 rest=123 graphql=456 account_rest=4210/5000 account_graphql=4980/5000 by=runs-list:80,jobs:20,pr-graphql:456`
+    /// `by=` lists what each category spent (REST requests, GraphQL points), busiest first; it is left out when nothing was spent.
+    public static func line(hourStart: Date, rest: Int, graphql: Int, restRate: RateInfo?, graphqlRate: RateInfo?,
+                            categories: [History.CategoryUsage] = [], timeZone: TimeZone = .current) -> String {
         let f = ISO8601DateFormatter()
         f.timeZone = timeZone
         f.formatOptions = [.withInternetDateTime, .withColonSeparatorInTimeZone]
         func quota(_ r: RateInfo?) -> String { r.map { "\($0.remaining)/\($0.limit)" } ?? "n/a" }
-        return "\(f.string(from: hourStart)) rest=\(rest) graphql=\(graphql) account_rest=\(quota(restRate)) account_graphql=\(quota(graphqlRate))"
+        let by = categories.filter { $0.rest + $0.graphqlPoints > 0 }.map { "\($0.category):\($0.rest + $0.graphqlPoints)" }.joined(separator: ",")
+        return "\(f.string(from: hourStart)) rest=\(rest) graphql=\(graphql) account_rest=\(quota(restRate)) account_graphql=\(quota(graphqlRate))" + (by.isEmpty ? "" : " by=\(by)")
     }
 
     public static func append(_ line: String, to path: String = defaultPath) {
@@ -53,7 +56,8 @@ public final class HourlyUsageLogger {
         let to = Date(timeIntervalSince1970: Double(current) * 3600)
         let spent = history.usageTotals(from: from, to: to)
         let r = rates()
-        let text = UsageLog.line(hourStart: from, rest: spent.rest, graphql: spent.graphql, restRate: r.rest, graphqlRate: r.graphql, timeZone: timeZone)
+        let text = UsageLog.line(hourStart: from, rest: spent.rest, graphql: spent.graphql, restRate: r.rest, graphqlRate: r.graphql,
+                              categories: history.usageByCategory(from: from, to: to), timeZone: timeZone)
         write(text)
         return text
     }

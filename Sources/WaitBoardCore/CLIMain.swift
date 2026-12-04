@@ -25,6 +25,8 @@ public enum CLIMain {
             guard let v = args.dropFirst().first else { print(HookMode.current.rawValue); return 0 }
             guard let m = HookMode(rawValue: v) else { FileHandle.standardError.write(Data("waitboard: hook-mode is off, guide or wrap\n".utf8)); return WaitExit.usage }
             do { try HookMode.save(m); print(m.rawValue); return 0 } catch { FileHandle.standardError.write(Data("waitboard: cannot save: \(error.localizedDescription)\n".utf8)); return 1 }
+        case "usage":   // not in the help text: a measuring aid
+            return UsageReport.main(Array(args.dropFirst()))
         case "--version", "version":
             print(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"); return 0
         case "--help", "-h", "help":

@@ -81,7 +81,7 @@ public enum ActionsFetcher {
     public static func jobs(client: GitHubClient, repo: RepoRef) throws -> [ActionJob] {
         // both run lists at once, then every run's jobs at once
         let lists = Parallel.map(["queued", "in_progress"]) { status in
-            attempt { try client.rest("repos/\(repo.slug)/actions/runs?status=\(status)&per_page=30").json }
+            attempt { try client.rest("repos/\(repo.slug)/actions/runs?status=\(status)&per_page=30", category: .queueRuns).json }
         }
         var seen = Set<Int>()
         var runs: [(id: Int, run: [String: Any])] = []
@@ -93,13 +93,13 @@ public enum ActionsFetcher {
             }
         }
         let details = Parallel.map(runs) { r in
-            attempt { ActionsParser.jobs(try client.rest("repos/\(repo.slug)/actions/runs/\(r.id)/jobs?per_page=100").json, repo: repo, run: r.run) }
+            attempt { ActionsParser.jobs(try client.rest("repos/\(repo.slug)/actions/runs/\(r.id)/jobs?per_page=100", category: .queueJobs).json, repo: repo, run: r.run) }
         }
         return try details.flatMap { try $0.get() }
     }
 
     public static func runners(client: GitHubClient, org: String) throws -> [ActionRunner] {
-        ActionsParser.runners(try client.rest("orgs/\(org)/actions/runners?per_page=100").json, org: org)
+        ActionsParser.runners(try client.rest("orgs/\(org)/actions/runners?per_page=100", category: .runners).json, org: org)
     }
 }
 

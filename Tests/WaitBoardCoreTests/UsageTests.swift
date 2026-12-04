@@ -1,4 +1,5 @@
 import XCTest
+import SQLite3
 @testable import WaitBoardCore
 
 final class UsageTests: XCTestCase {
@@ -53,5 +54,58 @@ final class UsageTests: XCTestCase {
         let gh = GitHubClient(transport: mock, tokenSource: { "t" }, usage: UsageMeter(history: h))
         _ = try gh.rest("repos/a/b")
         XCTAssertEqual(h.usageEvents(since: .distantPast).map(\.kind), [.rest])
+    }
+
+    func testSpendIsSplitByCategoryAndA304IsNotCharged() throws {
+        let h = History(path: path)
+        let mock = MockTransport()
+        let json = Data(#"{"a":1}"#.utf8)
+        mock.replies = [HTTPReply(status: 200, headers: ["etag": "\"x\""], body: json), HTTPReply(status: 304, headers: [:], body: Data()),
+                        HTTPReply(status: 200, headers: [:], body: json)]
+        let meter = UsageMeter(history: h)
+        let gh = GitHubClient(transport: mock, tokenSource: { "t" }, usage: meter)
+        _ = try gh.rest("repos/a/b/actions/runs", category: .runsList)
+        let again = try gh.rest("repos/a/b/actions/runs", category: .runsList)
+        _ = try gh.rest("repos/a/b/actions/runs/1/jobs", category: .jobs)
+        XCTAssertTrue(again.notModified)
+        XCTAssertEqual(meter.hourly().restCalls, 2, "the 304 does not count toward the 650 limit")
+        let rows = h.usageByCategory(from: .distantPast, to: .distantFuture)
+        XCTAssertEqual(rows.first { $0.category == "runs-list" }.map { [$0.rest, $0.cached] }, [1, 1])
+        XCTAssertEqual(rows.first { $0.category == "jobs" }.map { [$0.rest, $0.cached] }, [1, 0])
+    }
+
+    func testCachedRowsDoNotComeBackAsSpendAfterARestart() {
+        let h = History(path: path)
+        h.recordUsage(kind: .rest, points: 0, category: "runs-list", at: t0)
+        h.recordUsage(kind: .rest, points: 1, category: "runs-list", at: t0)
+        XCTAssertEqual(UsageMeter(history: h, now: t0.addingTimeInterval(10)).hourly(now: t0.addingTimeInterval(10)).restCalls, 1)
+    }
+
+    func testOldRowsWithoutACategoryReadAsOther() throws {
+        let db = path
+        do { // a 0.4.0 database
+            var h: OpaquePointer?
+            XCTAssertEqual(sqlite3_open(db, &h), SQLITE_OK)
+            sqlite3_exec(h, "CREATE TABLE usage_events(ts REAL, kind TEXT, points INTEGER); INSERT INTO usage_events VALUES(\(t0.timeIntervalSince1970), 'rest', 1);", nil, nil, nil)
+            sqlite3_close(h)
+        }
+        let h = History(path: db)
+        XCTAssertEqual(h.usageByCategory(from: .distantPast, to: .distantFuture).map(\.category), ["other"])
+    }
+
+    func testReportShowsPerHourScaling() {
+        let rows = [History.CategoryUsage(category: "runs-list", rest: 30, cached: 100, graphqlPoints: 0, graphqlCalls: 0)]
+        let text = UsageReport.render(rows, minutes: 15)
+        XCTAssertTrue(text.contains("runs-list"), text)
+        XCTAssertTrue(text.contains("120"), "30 in 15 minutes is 120 an hour: \(text)")
+        XCTAssertTrue(text.hasPrefix("last 15 min"))
+    }
+
+    func testHourlyLogLineListsCategories() {
+        let rows = [History.CategoryUsage(category: "runs-list", rest: 80, cached: 5, graphqlPoints: 0, graphqlCalls: 0),
+                    History.CategoryUsage(category: "pr-graphql", rest: 0, cached: 0, graphqlPoints: 12, graphqlCalls: 3),
+                    History.CategoryUsage(category: "jobs", rest: 0, cached: 9, graphqlPoints: 0, graphqlCalls: 0)]
+        let line = UsageLog.line(hourStart: t0, rest: 80, graphql: 12, restRate: nil, graphqlRate: nil, categories: rows, timeZone: TimeZone(identifier: "UTC")!)
+        XCTAssertTrue(line.hasSuffix(" by=runs-list:80,pr-graphql:12"), line)
     }
 }

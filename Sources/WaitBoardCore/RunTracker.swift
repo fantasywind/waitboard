@@ -80,11 +80,11 @@ public final class RunTracker {
             let s = r.slug.lowercased()
             if hot.contains(s) || tracked.contains(s) || listedAt[s].map({ now.timeIntervalSince($0) >= Self.idleListEvery }) ?? true { toList.insert(r) }
         }
-        var paths: [(RepoRef, String)] = toList.sorted().map { ($0, "repos/\($0.slug)/actions/runs?per_page=30") }
+        var paths: [(RepoRef, String, UsageCategory)] = toList.sorted().map { ($0, "repos/\($0.slug)/actions/runs?per_page=30", waitRepos.contains($0) ? .waitTarget : .runsList) }
         for w in live where w.kind == .sha && !satisfied(w, now: now) {
-            if let r = w.repoRef, let sha = w.sha, sha.count == 40 { paths.append((r, "repos/\(r.slug)/actions/runs?head_sha=\(sha)&per_page=30")) }
+            if let r = w.repoRef, let sha = w.sha, sha.count == 40 { paths.append((r, "repos/\(r.slug)/actions/runs?head_sha=\(sha)&per_page=30", .waitTarget)) }
         }
-        let lists = Parallel.map(paths) { (repo, path) in (repo, attempt { try client.rest(path).json }) }
+        let lists = Parallel.map(paths) { (repo, path, category) in (repo, attempt { try client.rest(path, category: category).json }) }
         var listedNow = Set<Int>()
         for (repo, answer) in lists {
             guard case .success(let json) = answer else { continue }
@@ -93,11 +93,11 @@ public final class RunTracker {
         }
 
         // 2. runs that were unfinished and fell off the listing, and run ids somebody waits for that no listing showed
-        var lookups: [(String, Int)] = runs.values.filter { !$0.isComplete && !listedNow.contains($0.id) }.prefix(Self.refreshLookupsPerPoll).map { ($0.repo, $0.id) }
+        var lookups: [(String, Int, UsageCategory)] = runs.values.filter { !$0.isComplete && !listedNow.contains($0.id) }.prefix(Self.refreshLookupsPerPoll).map { ($0.repo, $0.id, .run) }
         for w in live where w.kind == .run && !satisfied(w, now: now) && acks[w.id] != "notFound" {
-            if let id = w.run, !listedNow.contains(id), !lookups.contains(where: { $0.1 == id }) { lookups.append((w.repo, id)) }
+            if let id = w.run, !listedNow.contains(id), !lookups.contains(where: { $0.1 == id }) { lookups.append((w.repo, id, .waitTarget)) }
         }
-        let singles = Parallel.map(lookups) { (repo, id) in (repo, id, attempt { try client.rest("repos/\(repo)/actions/runs/\(id)").json }) }
+        let singles = Parallel.map(lookups) { (repo, id, category) in (repo, id, attempt { try client.rest("repos/\(repo)/actions/runs/\(id)", category: category).json }) }
         for (repo, id, answer) in singles {
             switch answer {
             case .success(let json): if let o = json as? [String: Any], let r = Self.parseRun(o, repo: repo) { absorb(r, now: now) }
@@ -115,7 +115,7 @@ public final class RunTracker {
         }
         if !prTargets.isEmpty {
             let targets = prTargets.map { CheckTarget.pr($0.1, $0.2) }
-            if case .success(let data) = attempt({ try client.graphql(CheckQuery.build(targets)) }) {
+            if case .success(let data) = attempt({ try client.graphql(CheckQuery.build(targets), category: .waitTarget) }) {
                 let parsed = CheckQuery.parse(data, targets: targets, now: now)
                 for (w, r, n) in prTargets {
                     if let s = parsed[.pr(r, n)] { prSnapshots[Self.prKey(r.slug, n)] = s } else { acks[w.id] = "notFound" }
@@ -126,7 +126,7 @@ public final class RunTracker {
         // 4. names of the failed jobs of finished runs, looked up once per run
         let needJobs = runs.values.filter { $0.isComplete && Self.isFailure($0.conclusion) && failedJobs[$0.id] == nil }
             .sorted { $0.updatedAt > $1.updatedAt }.prefix(Self.failedJobLookupsPerPoll)
-        let jobAnswers = Parallel.map(Array(needJobs)) { r in (r, attempt { try client.rest("repos/\(r.repo)/actions/runs/\(r.id)/jobs?per_page=100").json }) }
+        let jobAnswers = Parallel.map(Array(needJobs)) { r in (r, attempt { try client.rest("repos/\(r.repo)/actions/runs/\(r.id)/jobs?per_page=100", category: .jobs).json }) }
         for (r, answer) in jobAnswers {
             switch answer {
             case .success(let json):

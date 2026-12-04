@@ -132,7 +132,7 @@ public final class Engine {
         var fetched: [CheckTarget: CheckSnapshot] = [:]
         do {
             let chunks = stride(from: 0, to: targets.count, by: 20).map { Array(targets[$0..<min($0 + 20, targets.count)]) }
-            let answers = Parallel.map(chunks) { chunk in attempt { (chunk, try self.client.graphql(CheckQuery.build(chunk))) } }
+            let answers = Parallel.map(chunks) { chunk in attempt { (chunk, try self.client.graphql(CheckQuery.build(chunk), category: .prGraphql)) } }
             for answer in answers {
                 let (chunk, data) = try answer.get()
                 fetched.merge(CheckQuery.parse(data, targets: chunk, now: now)) { $1 }
@@ -156,7 +156,7 @@ public final class Engine {
     /// With unreadable sessions there is nothing to map from: fall back to your open PRs in the watched repos.
     private func unreadableTargets() -> [CheckTarget] {
         let wanted = Set(prefs.extraRepos.compactMap(RepoRef.init(slug:)))
-        guard let data = try? client.graphql("query { viewer { pullRequests(first: 30, states: OPEN, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { number repository { nameWithOwner } } } } }"),
+        guard let data = try? client.graphql("query { viewer { pullRequests(first: 30, states: OPEN, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { number repository { nameWithOwner } } } } }", category: .prGraphql),
               let nodes = (((data["viewer"] as? [String: Any])?["pullRequests"] as? [String: Any])?["nodes"]) as? [[String: Any]] else { return [] }
         return nodes.compactMap { n in
             guard let num = n["number"] as? Int, let slug = (n["repository"] as? [String: Any])?["nameWithOwner"] as? String,
@@ -176,7 +176,7 @@ public final class Engine {
     /// Look for `.github/merge-train.json` in each watched repo, at most once an hour per repo (ETag keeps repeats free).
     private func discoverTrains(repos: [RepoRef], now: Date) {
         let due = repos.filter { r in discoveredTrains[r.slug.lowercased()].map { now.timeIntervalSince($0.at) >= 3600 } ?? true }
-        let answers = Parallel.map(Array(due.prefix(4))) { repo in (repo, attempt { try self.client.rest("repos/\(repo.slug)/contents/.github/merge-train.json") }) }
+        let answers = Parallel.map(Array(due.prefix(4))) { repo in (repo, attempt { try self.client.rest("repos/\(repo.slug)/contents/.github/merge-train.json", category: .discovery) }) }
         for (repo, answer) in answers {
             let key = repo.slug.lowercased()
             switch answer {
@@ -197,7 +197,7 @@ public final class Engine {
         }
         let targets = Array(Set(wanted)).sorted { $0.key < $1.key }
         guard !targets.isEmpty else { trainSnapshots = []; return }
-        if let data = try? client.graphql(CheckQuery.build(targets)) {
+        if let data = try? client.graphql(CheckQuery.build(targets), category: .train) {
             trainSnapshots = Array(CheckQuery.parse(data, targets: targets, now: now).values)
         }
     }
@@ -254,7 +254,7 @@ public final class Engine {
         let cur = Set(current.map(\.id))
         let gone = Reconcile.vanished(previous: Set(knownJobs.keys), current: cur)
         let lookedUp = Parallel.map(Array(gone.prefix(8))) { id -> (Int, ActionJob, [String: Any])? in
-            guard let old = self.knownJobs[id], let j = try? self.client.rest("repos/\(old.repo.slug)/actions/jobs/\(id)").json as? [String: Any] else { return nil }
+            guard let old = self.knownJobs[id], let j = try? self.client.rest("repos/\(old.repo.slug)/actions/jobs/\(id)", category: .reconcile).json as? [String: Any] else { return nil }
             return (id, old, j)
         }
         for case let (id, old, j)? in lookedUp {
@@ -267,7 +267,7 @@ public final class Engine {
         let goneRuns = Set(knownJobs.values.filter { gone.contains($0.id) }.map(\.runID)).subtracting(current.map(\.runID))
         let ranUp = Parallel.map(Array(goneRuns.prefix(6))) { rid -> (Int, ActionJob, [String: Any])? in
             guard let old = self.knownJobs.values.first(where: { $0.runID == rid }),
-                  let r = try? self.client.rest("repos/\(old.repo.slug)/actions/runs/\(rid)").json as? [String: Any] else { return nil }
+                  let r = try? self.client.rest("repos/\(old.repo.slug)/actions/runs/\(rid)", category: .reconcile).json as? [String: Any] else { return nil }
             return (rid, old, r)
         }
         for case let (rid, old, r)? in ranUp {
@@ -314,7 +314,7 @@ public final class Engine {
         budget -= listing.count
         let lists = Parallel.map(listing) { repo -> (RepoRef, Result<RESTResultBox, GitHubFailure>) in
             let since = (windows[repo.owner.lowercased()] ?? []).map(\.start).min()?.addingTimeInterval(-3 * 3600) ?? from
-            return (repo, attempt { RESTResultBox(json: try self.client.rest(Backfill.listPath(repo: repo.slug, since: since)).json) })
+            return (repo, attempt { RESTResultBox(json: try self.client.rest(Backfill.listPath(repo: repo.slug, since: since), category: .backfill).json) })
         }
         for (repo, answer) in lists {
             guard case .success(let box) = answer else {
@@ -336,7 +336,7 @@ public final class Engine {
         let (batch, later) = Backfill.take(pendingRuns, budget: budget)
         pendingRuns = later
         let fetched = Parallel.map(batch) { run -> (BackfillRun, Result<RESTResultBox, GitHubFailure>) in
-            (run, attempt { RESTResultBox(json: try self.client.rest("repos/\(run.repo.slug)/actions/runs/\(run.id)/jobs?per_page=100").json) })
+            (run, attempt { RESTResultBox(json: try self.client.rest("repos/\(run.repo.slug)/actions/runs/\(run.id)/jobs?per_page=100", category: .backfill).json) })
         }
         for (run, answer) in fetched {
             switch answer {

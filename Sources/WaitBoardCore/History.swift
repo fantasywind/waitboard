@@ -15,6 +15,7 @@ public final class History {
 
     public init(path: String = History.defaultPath) {
         guard sqlite3_open(path, &db) == SQLITE_OK else { db = nil; return }
+        sqlite3_busy_timeout(db, 3000)   // the app and `waitboard usage` open the same file
         exec("""
         CREATE TABLE IF NOT EXISTS job_samples(
           job_id INTEGER PRIMARY KEY, repo TEXT, labels TEXT, workflow TEXT,
@@ -25,7 +26,7 @@ public final class History {
         CREATE TABLE IF NOT EXISTS runner_counts(ts REAL, org TEXT, arch TEXT, online INTEGER, busy INTEGER);
         CREATE INDEX IF NOT EXISTS runner_counts_org_ts ON runner_counts(org, ts);
         CREATE TABLE IF NOT EXISTS backfill_runs(run_id INTEGER PRIMARY KEY, repo TEXT, created_at REAL);
-        CREATE TABLE IF NOT EXISTS usage_events(ts REAL, kind TEXT, points INTEGER);
+        CREATE TABLE IF NOT EXISTS usage_events(ts REAL, kind TEXT, points INTEGER, category TEXT);
         CREATE INDEX IF NOT EXISTS usage_events_ts ON usage_events(ts);
         """)
         migrate()
@@ -38,6 +39,7 @@ public final class History {
 
     private func migrate() {
         addMissingColumns(Self.addedJobColumns, to: "job_samples")
+        addMissingColumns([("category", "TEXT")], to: "usage_events")
     }
 
     private func addMissingColumns(_ columns: [(name: String, type: String)], to table: String) {
@@ -133,17 +135,42 @@ public final class History {
     // MARK: API usage (the hourly meter survives restarts)
 
     public enum UsageKind: String { case rest, graphql }
-    public struct UsageEvent: Equatable { public let at: Date; public let kind: UsageKind; public let points: Int }
+    public struct UsageEvent: Equatable { public let at: Date; public let kind: UsageKind; public let points: Int; public let category: String }
 
-    public func recordUsage(kind: UsageKind, points: Int, at: Date = Date()) {
-        run("INSERT INTO usage_events VALUES(?,?,?)", [at.timeIntervalSince1970, kind.rawValue, points])
+    /// `points` 0 on a REST row is a 304 (not charged).
+    public func recordUsage(kind: UsageKind, points: Int, category: String = "other", at: Date = Date()) {
+        run("INSERT INTO usage_events(ts, kind, points, category) VALUES(?,?,?,?)", [at.timeIntervalSince1970, kind.rawValue, points, category])
+    }
+
+    public struct CategoryUsage: Equatable {
+        public let category: String
+        public var rest = 0          // charged REST requests
+        public var cached = 0        // 304 answers
+        public var graphqlPoints = 0
+        public var graphqlCalls = 0
+    }
+
+    /// Spend per request category inside `[from, to)`, busiest first.
+    public func usageByCategory(from: Date, to: Date) -> [CategoryUsage] {
+        var table: [String: CategoryUsage] = [:]
+        run("SELECT COALESCE(category, 'other'), kind, points > 0, COUNT(*), SUM(points) FROM usage_events WHERE ts >= ? AND ts < ? GROUP BY 1, 2, 3",
+            [from.timeIntervalSince1970, to.timeIntervalSince1970]) { st in
+            let name = Self.text(st, 0) ?? "other"
+            let n = Int(sqlite3_column_int64(st, 3)), pts = Int(sqlite3_column_int64(st, 4))
+            var row = table[name] ?? CategoryUsage(category: name)
+            if Self.text(st, 1) == UsageKind.graphql.rawValue { row.graphqlCalls += n; row.graphqlPoints += pts }
+            else if sqlite3_column_int64(st, 2) != 0 { row.rest += n } else { row.cached += n }
+            table[name] = row
+        }
+        return table.values.sorted { ($0.rest + $0.graphqlPoints, $0.cached, $1.category) > ($1.rest + $1.graphqlPoints, $1.cached, $0.category) }
     }
 
     public func usageEvents(since: Date) -> [UsageEvent] {
         var out: [UsageEvent] = []
-        run("SELECT ts, kind, points FROM usage_events WHERE ts >= ? ORDER BY ts", [since.timeIntervalSince1970]) { st in
+        run("SELECT ts, kind, points, category FROM usage_events WHERE ts >= ? ORDER BY ts", [since.timeIntervalSince1970]) { st in
             guard let kind = Self.text(st, 1).flatMap(UsageKind.init(rawValue:)) else { return }
-            out.append(UsageEvent(at: Date(timeIntervalSince1970: sqlite3_column_double(st, 0)), kind: kind, points: Int(sqlite3_column_int64(st, 2))))
+            out.append(UsageEvent(at: Date(timeIntervalSince1970: sqlite3_column_double(st, 0)), kind: kind, points: Int(sqlite3_column_int64(st, 2)),
+                                  category: Self.text(st, 3) ?? "other"))
         }
         return out
     }

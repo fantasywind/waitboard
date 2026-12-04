@@ -50,6 +50,23 @@ public struct RateInfo: Equatable {
     public var fraction: Double { limit > 0 ? Double(remaining) / Double(limit) : 1 }
 }
 
+/// What a request was for, so the hourly spend can be traced to a part of the app.
+public enum UsageCategory: String, CaseIterable {
+    case runsList = "runs-list"          // recent runs of a watched repo (state.json)
+    case run                              // one run looked up by id
+    case jobs                             // jobs of a run: failed job names for state.json
+    case queueRuns = "queue-runs"         // queued / in_progress run lists of the queue section
+    case queueJobs = "queue-jobs"         // jobs of each unfinished run of the queue section
+    case runners                          // organization runner list
+    case prGraphql = "pr-graphql"         // checks of PRs and branches
+    case train                            // merge train PR lookups
+    case reconcile                        // timings of jobs and runs that just finished
+    case backfill                         // finished runs for the Gantt chart
+    case discovery                        // repo discovery and merge-train config lookups
+    case waitTarget = "wait-target"       // targets of `waitboard wait`
+    case other
+}
+
 /// Rolling one-hour count of what we spent: GraphQL points and REST requests that were not 304.
 /// With a `History` the events are kept in SQLite for two hours, so a restart does not hand out a fresh budget.
 public final class UsageMeter {
@@ -63,17 +80,21 @@ public final class UsageMeter {
         self.history = history
         guard let history else { return }
         for e in history.usageEvents(since: now.addingTimeInterval(-Self.retention)) {
-            if e.kind == .graphql { graphql.append((e.at, e.points)) } else { rest.append(e.at) }
+            if e.kind == .graphql { graphql.append((e.at, e.points)) } else if e.points > 0 { rest.append(e.at) }
         }
     }
 
-    public func recordGraphQL(points: Int, at: Date = Date()) {
+    public func recordGraphQL(points: Int, category: UsageCategory = .other, at: Date = Date()) {
         lock.lock(); graphql.append((at, points)); lock.unlock()
-        history?.recordUsage(kind: .graphql, points: points, at: at)
+        history?.recordUsage(kind: .graphql, points: points, category: category.rawValue, at: at)
     }
-    public func recordREST(at: Date = Date()) {
+    public func recordREST(category: UsageCategory = .other, at: Date = Date()) {
         lock.lock(); rest.append(at); lock.unlock()
-        history?.recordUsage(kind: .rest, points: 1, at: at)
+        history?.recordUsage(kind: .rest, points: 1, category: category.rawValue, at: at)
+    }
+    /// A 304 answer: GitHub does not charge it, so it is kept for the report but never counts toward the hourly total.
+    public func recordCached(category: UsageCategory = .other, at: Date = Date()) {
+        history?.recordUsage(kind: .rest, points: 0, category: category.rawValue, at: at)
     }
 
     public func hourly(now: Date = Date()) -> (graphqlPoints: Int, restCalls: Int) {
@@ -175,7 +196,7 @@ public final class GitHubClient {
         }
     }
 
-    public func graphql(_ query: String) throws -> [String: Any] {
+    public func graphql(_ query: String, category: UsageCategory = .other) throws -> [String: Any] {
         let reply = try perform { tok in
             var req = URLRequest(url: URL(string: "https://api.github.com/graphql")!)
             req.httpMethod = "POST"
@@ -187,8 +208,8 @@ public final class GitHubClient {
         try check(reply)
         guard let obj = (try? JSONSerialization.jsonObject(with: reply.body)) as? [String: Any] else { throw GitHubFailure.malformed }
         if let data = obj["data"] as? [String: Any] {
-            if let rl = data["rateLimit"] as? [String: Any], let cost = rl["cost"] as? Int { usage.recordGraphQL(points: cost) }
-            else { usage.recordGraphQL(points: 1) }
+            if let rl = data["rateLimit"] as? [String: Any], let cost = rl["cost"] as? Int { usage.recordGraphQL(points: cost, category: category) }
+            else { usage.recordGraphQL(points: 1, category: category) }
             return data
         }
         if let errs = obj["errors"] as? [[String: Any]], errs.contains(where: { ($0["type"] as? String) == "RATE_LIMITED" }) {
@@ -200,7 +221,7 @@ public final class GitHubClient {
     public struct RESTResult { public let json: Any; public let notModified: Bool }
 
     /// GET with ETag: an unchanged resource answers 304, which costs no quota, and the cached body is returned.
-    public func rest(_ path: String) throws -> RESTResult {
+    public func rest(_ path: String, category: UsageCategory = .other) throws -> RESTResult {
         let cached: (etag: String, json: Any)? = { lock.lock(); defer { lock.unlock() }; return etags[path] }()
         let reply = try perform { tok in
             var req = URLRequest(url: URL(string: "https://api.github.com/" + path)!)
@@ -211,8 +232,8 @@ public final class GitHubClient {
             return req
         }
         try check(reply)
-        if reply.status == 304, let c = cached { return RESTResult(json: c.json, notModified: true) }
-        usage.recordREST()
+        if reply.status == 304, let c = cached { usage.recordCached(category: category); return RESTResult(json: c.json, notModified: true) }
+        usage.recordREST(category: category)
         guard let json = try? JSONSerialization.jsonObject(with: reply.body) else { throw GitHubFailure.malformed }
         if let etag = reply.headers["etag"] {
             lock.lock(); etags[path] = (etag, json); lock.unlock()
