@@ -68,22 +68,6 @@ struct GeneralPage: View {
                         .padding(.leading, 20)
                 }
             }
-            Section(L("Notify Claude sessions")) {
-                Toggle(L("Send results to the session that pushed the PR"), isOn: $model.prefs.notifySessions)
-                if model.prefs.notifySessions {
-                    Picker(L("Which results"), selection: $model.prefs.sessionNotifyScope) {
-                        Text(L("Only failures and removals")).tag(SessionNotifyScope.failuresOnly)
-                        Text(L("Also CI passed")).tag(SessionNotifyScope.all)
-                    }
-                    .padding(.leading, 20)
-                    let info = model.sessionNotifyInfo()
-                    LabeledContent(L("claude")) { Text(info.path ?? L("Not found: install Claude Code or add it to PATH")).foregroundStyle(info.path == nil ? .red : .secondary).textSelection(.enabled) }
-                        .padding(.leading, 20)
-                    LabeledContent(L("Last send")) { Text(info.last).foregroundStyle(.secondary) }
-                        .padding(.leading, 20)
-                }
-                Text(L("A message goes to the local Claude Code session that opened the PR, through the claude command on this Mac. It uses a little Haiku usage.")).caption()
-            }
             Section(L("Quiet hours")) {
                 Toggle(L("Every day"), isOn: Binding(
                     get: { model.prefs.quietStartMinute != nil },

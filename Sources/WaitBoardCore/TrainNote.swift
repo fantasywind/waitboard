@@ -43,36 +43,6 @@ public enum TrainNote {
         return firstSentence(reason.isEmpty ? first : reason)
     }
 
-    public enum RemovalKind: String, Equatable { case ciFailed = "ci-failed", conflict, headChanged = "head-changed", baseChanged = "base-changed", other }
-
-    /// Why a PR left the train as one of a fixed set of kinds (plus the failed check's name for `ciFailed`). The comment's own words are never passed on.
-    public struct Removal: Equatable {
-        public var kind: RemovalKind
-        public var check: String
-        public init(kind: RemovalKind = .other, check: String = "") { self.kind = kind; self.check = check }
-    }
-
-    public static func classify(_ body: String) -> Removal {
-        let first = stripEmoji(body.split(whereSeparator: \.isNewline).first.map(String.init) ?? "")
-        var reason = first
-        let separators = CharacterSet(charactersIn: "：: ")
-        if reason.hasPrefix(englishDropPrefix) { reason = String(reason.dropFirst(englishDropPrefix.count)).trimmingCharacters(in: separators) }
-        else if let marker = reason.range(of: "移出"), reason.distance(from: reason.startIndex, to: marker.lowerBound) <= 12 { reason = String(reason[marker.upperBound...]).trimmingCharacters(in: separators) }
-        if conflictText(reason) != nil { return Removal(kind: .conflict) }
-        if let re = try? NSRegularExpression(pattern: "^Train\\s*#\\d+ CI failed\\s*\\(([^)]+)\\)", options: .caseInsensitive),
-           let m = re.firstMatch(in: reason, range: NSRange(reason.startIndex..., in: reason)), let r = Range(m.range(at: 1), in: reason) {
-            return Removal(kind: .ciFailed, check: String(reason[r]))
-        }
-        if let re = try? NSRegularExpression(pattern: "(?:合併)?列車\\s*#\\d+\\s*的\\s*(.+?)\\s*失敗"),
-           let m = re.firstMatch(in: reason, range: NSRange(reason.startIndex..., in: reason)), let r = Range(m.range(at: 1), in: reason) {
-            return Removal(kind: .ciFailed, check: String(reason[r]))
-        }
-        if baseText(reason) != nil { return Removal(kind: .baseChanged) }
-        let lower = reason.lowercased()
-        if lower.hasPrefix("head") || lower.contains("head changed") || lower.contains("new commit") || lower.contains("head sha") { return Removal(kind: .headChanged) }
-        return Removal()
-    }
-
     /// Older Chinese-language integrators: a conflict keyword preceded by the PR numbers -> "Conflicts with #130 #131"
     static func conflictText(_ reason: String) -> String? {
         if let english = englishConflictText(reason) { return english }

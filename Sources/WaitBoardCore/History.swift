@@ -25,7 +25,6 @@ public final class History {
         CREATE TABLE IF NOT EXISTS runner_counts(ts REAL, org TEXT, arch TEXT, online INTEGER, busy INTEGER);
         CREATE INDEX IF NOT EXISTS runner_counts_org_ts ON runner_counts(org, ts);
         CREATE TABLE IF NOT EXISTS backfill_runs(run_id INTEGER PRIMARY KEY, repo TEXT, created_at REAL);
-        CREATE TABLE IF NOT EXISTS session_notices(key TEXT PRIMARY KEY, at REAL);
         """)
         migrate()
     }
@@ -35,12 +34,8 @@ public final class History {
         ("runner_name", "TEXT"), ("job_name", "TEXT"), ("run_id", "INTEGER"), ("head_branch", "TEXT"), ("conclusion", "TEXT"),
     ]
 
-    /// Columns added to `session_notices` after it was created.
-    static let addedNoticeColumns: [(name: String, type: String)] = [("outcome", "TEXT")]
-
     private func migrate() {
         addMissingColumns(Self.addedJobColumns, to: "job_samples")
-        addMissingColumns(Self.addedNoticeColumns, to: "session_notices")
     }
 
     private func addMissingColumns(_ columns: [(name: String, type: String)], to table: String) {
@@ -181,18 +176,6 @@ public final class History {
         run("INSERT OR REPLACE INTO notified VALUES(?,?)", [key, at.timeIntervalSince1970])
     }
 
-    // MARK: messages sent to Claude sessions
-
-    public func hasNotice(_ key: String) -> Bool {
-        var found = false
-        run("SELECT 1 FROM session_notices WHERE key = ?", [key]) { _ in found = true }
-        return found
-    }
-
-    public func recordNotice(_ key: String, at: Date, outcome: String) {
-        run("INSERT OR REPLACE INTO session_notices(key, at, outcome) VALUES(?,?,?)", [key, at.timeIntervalSince1970, outcome])
-    }
-
     /// Forget job and run durations (everything except notification de-duplication). The `notified` keys stay: dropping them would re-announce every CI result still on the board.
     public func clearAll() {
         run("DELETE FROM job_samples", [])
@@ -206,7 +189,6 @@ public final class History {
         run("DELETE FROM job_samples WHERE seen_at < ?", [cutoff])
         run("DELETE FROM run_samples WHERE seen_at < ?", [cutoff])
         run("DELETE FROM notified WHERE at < ?", [cutoff])
-        run("DELETE FROM session_notices WHERE at < ?", [cutoff])
         run("DELETE FROM runner_counts WHERE ts < ?", [cutoff])
         run("DELETE FROM backfill_runs WHERE created_at < ?", [cutoff])
     }

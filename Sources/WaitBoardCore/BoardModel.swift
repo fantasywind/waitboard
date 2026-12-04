@@ -24,7 +24,6 @@ public struct CIRow: Identifiable, Equatable {
     public let tone: Tone
     public let segments: [CheckStatus]
     public let sessionText: String
-    public let sessionIDs: [String]
     public let checks: [CheckRow]
     public let etaText: String?
     public let prURL: String?
@@ -55,16 +54,6 @@ public struct TrainRow: Identifiable, Equatable {
     /// The latest train comment, verbatim
     public var note: String = ""
     public var sessionNames: [String] = []
-    public var sessionIDs: [String] = []
-    /// The PR's head commit and the train labels of its repo, for the message sent to the owning session
-    public var sha: String = ""
-    public var memberLabel: String = ""
-    public var failedLabel: String = ""
-    /// Why it was removed in fixed words, and the comment to read: only from a comment by the train's integrator (otherwise `.other`, no link)
-    public var removal = TrainNote.Removal()
-    public var removalURL: String? = nil
-    /// The repo's failed label is on the PR (only people with write access can put it there)
-    public var hasFailedLabel = false
     public var isOut: Bool { posText == Copy.trainRemoved }
     /// "Removed · Conflicts with #130 #131"
     public var statusText: String { Copy.status([posText, text == posText ? "" : text]) }
@@ -172,7 +161,6 @@ public struct CIResult: Equatable {
     public let label: String       // "widget #25"
     public let prURL: String?
     public let runURL: String?
-    public var sessionIDs: [String] = []
 }
 
 public struct BoardState: Equatable {

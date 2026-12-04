@@ -1,7 +1,6 @@
 // WaitBoard: menu bar monitor for what you are waiting on (Claude Code sessions, CI, runners).
 //   WaitBoard                                   run in the menu bar
 //   WaitBoard --snapshot <dir> [--demo] [--no-network]   render PNGs (real local data unless --demo) and exit
-//   WaitBoard --notify-test <session name>      send one made-up event to that Claude session and exit
 //   WaitBoard --selftest                        load real data, open the panel and a pop-up, print frames, exit
 import AppKit
 import WaitBoardCore
@@ -11,10 +10,6 @@ let args = CommandLine.arguments
 if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
     Snapshot.run(dir: URL(fileURLWithPath: args[i + 1]), demo: args.contains("--demo"), network: !args.contains("--no-network"))
     exit(0)
-}
-
-if let i = args.firstIndex(of: "--notify-test"), i + 1 < args.count {
-    SessionNotify.runTest(name: args[i + 1])
 }
 
 let app = NSApplication.shared

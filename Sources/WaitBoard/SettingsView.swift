@@ -16,7 +16,6 @@ final class SettingsModel: ObservableObject {
     var runnerCatalog: () -> [(org: String, archs: [String])] = { [] }
     var detectedTrains: () -> [String] = { [] }
     var queryNotifyPermission: (@escaping (NotifyPermission) -> Void) -> Void = { $0(.unsupported) }
-    var sessionNotifyInfo: () -> (path: String?, last: String) = { (nil, "") }
     var openNotificationSettings: () -> Void = {}
     var clearHistoryData: () -> Void = {}
     var fetchRepoCandidates: () -> Result<[RepoCandidate], GitHubFailure> = { .success([]) }

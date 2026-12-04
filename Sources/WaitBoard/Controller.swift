@@ -35,8 +35,6 @@ final class Controller: NSObject {
     let engine: Engine
     let notifyEngine: NotifyEngine
     let notifier = Notifier()
-    let sessionPlanner: SessionNotifyPlanner
-    let sessionDispatcher: SessionDispatcher
     let work = DispatchQueue(label: "waitboard.engine")
     var prefs: Prefs
     var watcher: DirectoryWatcher?
@@ -68,8 +66,6 @@ final class Controller: NSObject {
         prefs = PrefsStore.load()
         engine = Engine(history: history, prefs: prefs)
         notifyEngine = NotifyEngine(store: history)
-        sessionPlanner = SessionNotifyPlanner(store: history)
-        sessionDispatcher = SessionNotify.dispatcher(store: history)
         settingsModel = SettingsModel(prefs: prefs)
         super.init()
     }
@@ -111,7 +107,6 @@ final class Controller: NSObject {
             guard let self else { return [] }
             return self.work.sync { self.engine.detectedTrainRepos }
         }
-        settingsModel.sessionNotifyInfo = { [weak self] in SessionNotify.info(self?.sessionDispatcher) }
         settingsModel.queryNotifyPermission = { [weak self] done in self?.notifier.permission(done) ?? done(.unsupported) }
         settingsModel.openNotificationSettings = { [weak self] in self?.notifier.openSystemSettings() }
         settingsModel.clearHistoryData = { [weak self] in
@@ -158,9 +153,6 @@ final class Controller: NSObject {
         let now = Date()
         let board = engine.board(now: now)
         let notices = notifyEngine.evaluate(board: board, now: now, prefs: engine.prefs)
-        for batch in sessionPlanner.plan(board: board, now: now, prefs: engine.prefs, available: sessionDispatcher.isAvailable) {
-            sessionDispatcher.enqueue(batch)
-        }
         DispatchQueue.main.async { self.apply(board, notices) }
     }
 
