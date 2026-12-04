@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// merge-train kit v0.3.1
+// merge-train kit v0.3.2
 // tools/merge-train/train.mjs: merge train integrator.
 //
 // Why: when CI capacity is limited (few self-hosted runners, long queues), running CI once per PR mostly means waiting in line.
