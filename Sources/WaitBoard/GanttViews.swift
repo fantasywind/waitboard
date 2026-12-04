@@ -99,15 +99,17 @@ struct GanttChartView: View {
             ctx.draw(ctx.resolve(Text(L(g.arch)).font(.system(size: 10, weight: .semibold)).foregroundColor(.secondary)),
                      at: CGPoint(x: 0, y: top + GanttLayout.head + 1), anchor: .topLeading)
             // runners available: a pale staircase behind the lanes, its lower edge marks the capacity
+            // a guessed capacity (runner list not readable) is fainter and its edge dashed
             var edge = Path()
             for (k, cap) in g.capacity.enumerated() {
                 guard let cap, cap > 0 else { continue }
                 let x = GanttLayout.labelWidth + CGFloat(k) * stepW
                 let h = CGFloat(cap) * GanttLayout.lane
-                ctx.fill(Path(CGRect(x: x, y: top + GanttLayout.head, width: stepW + 0.3, height: h)), with: .color(Color.primary.opacity(0.05)))
+                ctx.fill(Path(CGRect(x: x, y: top + GanttLayout.head, width: stepW + 0.3, height: h)), with: .color(Color.primary.opacity(g.estimated ? 0.025 : 0.05)))
                 edge.move(to: CGPoint(x: x, y: top + GanttLayout.head + h)); edge.addLine(to: CGPoint(x: x + stepW, y: top + GanttLayout.head + h))
             }
-            ctx.stroke(edge, with: .color(Color.primary.opacity(0.3)), lineWidth: 1)
+            ctx.stroke(edge, with: .color(Color.primary.opacity(g.estimated ? 0.22 : 0.3)),
+                       style: StrokeStyle(lineWidth: 1, dash: g.estimated ? [3, 2] : []))
             // jobs waiting beyond what the runners could take
             for (k, q) in g.queue.enumerated() where q > 0 {
                 let h = min(GanttLayout.queueHeight, CGFloat(3 + q * 2))

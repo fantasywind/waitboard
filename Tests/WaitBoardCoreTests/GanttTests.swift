@@ -327,3 +327,81 @@ final class CompletedJobParsingTests: XCTestCase {
         XCTAssertNil(jobs[1].completedAt)
     }
 }
+
+final class GanttEstimatedCapacityTests: LocalizedTestCase {
+    private func hist(_ jobs: [GanttJob], counts: [RunnerCountSample] = [], estimated: Bool, now: Date = at(120)) -> RunnerHistory {
+        RunnerHistory(org: "Acme", jobs: jobs, counts: counts, now: now, capacityEstimated: estimated)
+    }
+
+    func testDistinctRunnerNamesWinWhenJobsRunOneAfterAnother() {
+        let jobs = [gjob(1, start: 0, end: 10, runner: "a"), gjob(2, start: 10, end: 20, runner: "b"), gjob(3, start: 20, end: 30, runner: "c")]
+        XCTAssertEqual(Gantt.estimateWindowCapacity(jobs: jobs, from: at(0), to: at(60), now: at(60)), 3)
+    }
+
+    func testPeakConcurrencyWinsWhenNamesAreFewer() {
+        let jobs = [gjob(1, start: 0, end: 30, runner: "a"), gjob(2, start: 5, end: 30, runner: "a"), gjob(3, start: 10, end: 30, runner: "b")]
+        XCTAssertEqual(Gantt.estimateWindowCapacity(jobs: jobs, from: at(0), to: at(60), now: at(60)), 3)
+    }
+
+    func testBackToBackJobsAreNotConcurrent() {
+        let jobs = [gjob(1, start: 0, end: 10, runner: "a"), gjob(2, start: 10, end: 20, runner: "a")]
+        XCTAssertEqual(Gantt.estimateWindowCapacity(jobs: jobs, from: at(0), to: at(60), now: at(60)), 1)
+    }
+
+    func testHostedRunnersAndWaitingJobsAreNotCounted() {
+        let hosted = gjob(1, start: 0, end: 10, runner: "GitHub Actions 7")
+        let waiting = GanttJob(id: 2, repo: "Acme/web", labels: ["self-hosted", "X64"], workflow: "CI", jobName: "t", branch: "main", runner: "", conclusion: nil,
+                               queuedAt: at(0), startedAt: nil, completedAt: nil)
+        let github = GanttJob(id: 3, repo: "Acme/web", labels: ["ubuntu-latest"], workflow: "CI", jobName: "t", branch: "main", runner: "x", conclusion: "success",
+                              queuedAt: at(0), startedAt: at(0), completedAt: at(5))
+        XCTAssertNil(Gantt.estimateWindowCapacity(jobs: [hosted, waiting, github], from: at(0), to: at(60), now: at(60)))
+        XCTAssertEqual(Gantt.estimateWindowCapacity(jobs: [hosted, gjob(4, start: 0, end: 10, runner: "mine")], from: at(0), to: at(60), now: at(60)), 1)
+    }
+
+    func testJobsOutsideTheWindowDoNotCount() {
+        XCTAssertNil(Gantt.estimateWindowCapacity(jobs: [gjob(1, start: 0, end: 10)], from: at(20), to: at(80), now: at(80)))
+    }
+
+    func testNoJobsMeansNoCapacityAtAll() {
+        let chart = Gantt.build(hist([], estimated: true), hours: 12)
+        XCTAssertTrue(chart.groups.isEmpty)
+        XCTAssertTrue(Gantt.estimatedNow(jobs: [], now: at(120)).isEmpty)
+        XCTAssertTrue(hist([], estimated: true).util.allSatisfy { $0 == nil })
+    }
+
+    func testEstimatedChartMarksItselfAndSaysSo() {
+        let jobs = [gjob(1, start: 70, end: 100, runner: "a"), gjob(2, start: 75, end: 100, runner: "b")]
+        let chart = Gantt.build(hist(jobs, estimated: true), hours: 12)
+        XCTAssertEqual(chart.groups.count, 1)
+        XCTAssertTrue(chart.groups[0].estimated)
+        XCTAssertEqual(chart.groups[0].maxCapacity, 2)
+        XCTAssertTrue(chart.rangeLine.contains("推估"), chart.rangeLine)
+        XCTAssertNil(chart.groups[0].capacity.first!, "no job in the hour before the first step")
+    }
+
+    func testRunnerListWinsOverTheEstimate() {
+        // the runner list is readable: 4 runners recorded, only 2 names ever seen
+        let jobs = [gjob(1, start: 70, end: 100, runner: "a"), gjob(2, start: 75, end: 100, runner: "b")]
+        let counts = [RunnerCountSample(ts: at(60), arch: "X64", online: 4, busy: 0), RunnerCountSample(ts: at(115), arch: "X64", online: 4, busy: 0)]
+        let h = hist(jobs, counts: counts, estimated: false)
+        let chart = Gantt.build(h, hours: 12)
+        XCTAssertFalse(chart.groups[0].estimated)
+        XCTAssertEqual(chart.groups[0].maxCapacity, 4)
+        XCTAssertFalse(chart.rangeLine.contains("推估"))
+        XCTAssertTrue(h.estimatedNow.isEmpty)
+    }
+
+    func testEstimatedNowCountsRunningJobsAsBusy() {
+        let jobs = [gjob(1, start: 70, end: 100, runner: "a"), gjob(2, start: 90, end: nil, runner: "b"), gjob(3, start: 95, end: nil, runner: "c")]
+        let now = Gantt.estimatedNow(jobs: jobs, now: at(120))
+        XCTAssertEqual(now, [EstimatedCapacity(arch: "x64", total: 3, busy: 2)])
+    }
+
+    func testUtilizationUsesTheEstimatedCapacity() {
+        // two runners seen (names a, b), one of them busy for the last hour
+        let jobs = [gjob(1, start: 60, end: 100, runner: "a"), gjob(2, start: 60, end: 70, runner: "b"), gjob(3, start: 100, end: nil, runner: "b")]
+        let util = hist(jobs, estimated: true).util
+        let last = util.last!   // 105-120: a is over, b runs the whole step against a capacity of 2
+        XCTAssertEqual(last!, 0.5, accuracy: 0.001)
+    }
+}

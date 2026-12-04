@@ -266,20 +266,30 @@ struct TrainSection: View {
 }
 
 /// One thin bar per architecture: one cell per runner, busy cells in the secondary colour, idle cells pale.
+/// With `estimated` (the runner list is not readable) the cells are a guess from recent jobs: paler, idle ones dashed, and the bar says so.
 struct CapacityBar: View {
     let label: String
     let busy: Int
     let total: Int
+    var estimated = false
     var body: some View {
         HStack(spacing: 6) {
             Text(label).font(.system(size: 11)).foregroundColor(Ink.secondary).frame(width: 40, alignment: .leading)
             HStack(spacing: 2) {
                 ForEach(0..<max(total, 1), id: \.self) { i in
-                    RoundedRectangle(cornerRadius: 2).fill(i < busy ? Ink.secondary : Ink.faint)
+                    if estimated {
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(i < busy ? Ink.secondary.opacity(0.5) : Color.clear)
+                            .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(Ink.tertiary, style: StrokeStyle(lineWidth: 0.75, dash: [2, 1.5])).opacity(i < busy ? 0 : 1))
+                    } else {
+                        RoundedRectangle(cornerRadius: 2).fill(i < busy ? Ink.secondary : Ink.faint)
+                    }
                 }
             }
             .frame(height: 4)
+            if estimated { Text(L("estimated")).font(.system(size: 10)).foregroundColor(Ink.tertiary).fixedSize() }
         }
+        .help(estimated ? L("Estimated from recent jobs: the larger of the runner names seen in the last hour and the most jobs running at once.") : "")
     }
 }
 
@@ -296,6 +306,12 @@ struct RunnerSection: View {
                 PanelRow(model: model, target: .runner(org), icon: "server.rack", iconColor: Ink.secondary, title: org,
                          badge: RunnerSummary.queueBadge(members), url: "https://github.com/organizations/\(org)/settings/actions/runners") {
                     VStack(spacing: 3) {
+                        if members.contains(where: \.accessDenied) {
+                            Text(L("No runner list access")).font(.system(size: 11)).foregroundColor(Ink.tertiary).frame(maxWidth: .infinity, alignment: .leading)
+                            ForEach(model.board.runnerHistory[org]?.estimatedNow ?? [], id: \.arch) { e in
+                                CapacityBar(label: e.arch, busy: e.busy, total: e.total, estimated: true)
+                            }
+                        }
                         ForEach(members.filter { $0.total > 0 }) { g in CapacityBar(label: g.arch, busy: g.busy, total: g.total) }
                         if let util = model.board.runnerHistory[org]?.util, util.contains(where: { $0 != nil }) {
                             UtilStrip(values: util).padding(.leading, 46)

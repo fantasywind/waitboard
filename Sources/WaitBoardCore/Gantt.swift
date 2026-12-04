@@ -49,11 +49,25 @@ public struct RunnerHistory: Equatable {
     public var now: Date
     /// Busy share of available capacity for each of the last 24 hours in 15 minute steps, oldest first; nil where nothing was recorded.
     public var util: [Double?]
+    /// The runner list is not readable (no organization admin access): capacity comes from the jobs seen, not from runner counts.
+    public var capacityEstimated: Bool
+    /// What the panel row shows in place of the capacity bars when `capacityEstimated`: one entry per architecture, empty without jobs.
+    public var estimatedNow: [EstimatedCapacity]
 
-    public init(org: String, jobs: [GanttJob], counts: [RunnerCountSample], hiddenArchs: Set<String> = [], now: Date, util: [Double?]? = nil) {
+    public init(org: String, jobs: [GanttJob], counts: [RunnerCountSample], hiddenArchs: Set<String> = [], now: Date, util: [Double?]? = nil,
+                capacityEstimated: Bool = false) {
         self.org = org; self.jobs = jobs; self.counts = counts; self.hiddenArchs = hiddenArchs; self.now = now
-        self.util = util ?? Gantt.utilization(jobs: jobs, counts: counts, hiddenArchs: hiddenArchs, now: now)
+        self.capacityEstimated = capacityEstimated
+        self.util = util ?? Gantt.utilization(jobs: jobs, counts: counts, hiddenArchs: hiddenArchs, now: now, estimated: capacityEstimated)
+        self.estimatedNow = capacityEstimated ? Gantt.estimatedNow(jobs: jobs, hiddenArchs: hiddenArchs, now: now) : []
     }
+}
+
+/// Runners guessed for one architecture from the jobs seen: how many seem to exist and how many are running a job right now.
+public struct EstimatedCapacity: Equatable {
+    public let arch: String
+    public let total: Int
+    public let busy: Int
 }
 
 /// Runner count over time for one architecture: the latest reading wins until the next one, unless readings stopped coming.
@@ -96,6 +110,8 @@ public struct GanttGroup: Equatable {
     /// Jobs waiting for a runner per step.
     public let queue: [Int]
     public let series: CapacitySeries
+    /// `capacity` is a guess from the jobs seen (the runner list is not readable), not a count of runners.
+    public var estimated = false
     public var minCapacity: Int? { capacity.compactMap { $0 }.min() }
     public var maxCapacity: Int? { capacity.compactMap { $0 }.max() }
 }
@@ -117,13 +133,15 @@ public struct GanttChart: Equatable {
 
     public var steps: Int { hours * 4 }
 
-    /// "Runner count: x64 2–6 · ARM64 1–2"
+    public var estimated: Bool { groups.contains(where: \.estimated) }
+
+    /// "Runner count: x64 2–6 · ARM64 1–2"; "Runner count (estimated): …" when the numbers are guessed from jobs.
     public var rangeLine: String {
         let items = groups.compactMap { g -> String? in
             guard let lo = g.minCapacity, let hi = g.maxCapacity else { return nil }
             return LF("runner.count", L(g.arch), lo == hi ? "\(lo)" : "\(lo)–\(hi)")
         }
-        return items.isEmpty ? "" : LF("Runner count: %@", items.joined(separator: " · "))
+        return items.isEmpty ? "" : LF(estimated ? "Runner count (estimated): %@" : "Runner count: %@", items.joined(separator: " · "))
     }
 }
 
@@ -221,14 +239,16 @@ public enum Gantt {
             let mine = spans.filter { $0.0.arch == arch }
             let lanes = assignLanes(mine.map { $0.1 })
             let segs = zip(mine, lanes).map { GanttSeg(job: $0.0.0, lane: $0.1, start: $0.0.1.start, end: $0.0.1.end, slot: slotOf[$0.0.0.repoName] ?? paletteSize) }
-            let capacity: [Int?] = (0..<steps).map { series.value(at: from.addingTimeInterval((Double($0) + 0.5) * step)) }
+            let capacity: [Int?] = h.capacityEstimated
+                ? estimateCapacity(jobs: h.jobs.filter { $0.arch == arch }, from: from, steps: steps, now: now)
+                : (0..<steps).map { series.value(at: from.addingTimeInterval((Double($0) + 0.5) * step)) }
             let waiting = h.jobs.filter { $0.arch == arch }
             let queue: [Int] = (0..<steps).map { k in
                 let t = from.addingTimeInterval((Double(k) + 0.5) * step)
                 return waiting.filter { j in t >= j.queuedAt.addingTimeInterval(queueNoise) && t < (j.startedAt ?? now) }.count
             }
             let group = GanttGroup(arch: arch, lanes: max(1, segs.map { $0.lane + 1 }.max() ?? 0, capacity.compactMap { $0 }.max() ?? 0),
-                                   segs: segs, capacity: capacity, queue: queue, series: series)
+                                   segs: segs, capacity: capacity, queue: queue, series: series, estimated: h.capacityEstimated)
             return segs.isEmpty && (group.maxCapacity ?? 0) == 0 ? nil : group
         }
 
@@ -237,16 +257,22 @@ public enum Gantt {
         let other = occupied.filter { (slotOf[$0.key] ?? paletteSize) >= paletteSize }.reduce(0) { $0 + $1.value }
         if other > 0 { legend.append(GanttLegendItem(name: L("Other"), slot: paletteSize, seconds: other)) }
 
-        let gaps = gaps(samples: h.counts.map(\.ts), from: from, to: now)
+        // gaps are spans without a runner reading; an organization with no readable runner list has none to miss
+        let gaps = h.capacityEstimated ? [] : gaps(samples: h.counts.map(\.ts), from: from, to: now)
         return GanttChart(hours: hours, from: from, to: now, groups: groups, gaps: gaps, legend: legend)
     }
 
     /// Busy share of the available runners per 15 minute step over `hours`; nil where no runner reading covers the step.
-    public static func utilization(jobs: [GanttJob], counts: [RunnerCountSample], hiddenArchs: Set<String> = [], now: Date, hours: Int = 24) -> [Double?] {
+    /// With `estimated` the capacity of each step is the guess from the jobs seen (`estimateCapacity`) instead of the recorded runner counts.
+    public static func utilization(jobs: [GanttJob], counts: [RunnerCountSample], hiddenArchs: Set<String> = [], now: Date, hours: Int = 24,
+                                   estimated: Bool = false) -> [Double?] {
         let hidden = Set(hiddenArchs.map(RunnerArch.normalize))
         let from = now.addingTimeInterval(-Double(hours) * 3600)
         let minutes = hours * 60
-        let series = Set(counts.map(\.arch)).filter { !hidden.contains(RunnerArch.normalize($0)) }.map { a in CapacitySeries(arch: a, samples: counts) }
+        let series = estimated ? [] : Set(counts.map(\.arch)).filter { !hidden.contains(RunnerArch.normalize($0)) }.map { a in CapacitySeries(arch: a, samples: counts) }
+        let guess: [Int?] = estimated
+            ? estimateCapacity(jobs: jobs.filter { !hidden.contains(RunnerArch.normalize($0.arch)) }, from: from, steps: hours * 4, now: now)
+            : []
         var busy = Array(repeating: 0, count: minutes)
         for j in jobs where !hidden.contains(RunnerArch.normalize(j.arch)) {
             guard let s = span(j, from: from, now: now) else { continue }
@@ -258,7 +284,7 @@ public enum Gantt {
             var cap = 0.0, used = 0.0, seen = false
             for m in (k * perStep)..<((k + 1) * perStep) {
                 let t = from.addingTimeInterval((Double(m) + 0.5) * 60)
-                let values = series.compactMap { $0.value(at: t) }
+                let values = estimated ? (guess[k].map { [$0] } ?? []) : series.compactMap { $0.value(at: t) }
                 guard !values.isEmpty else { continue }
                 seen = true
                 let c = Double(values.reduce(0, +))
@@ -266,6 +292,52 @@ public enum Gantt {
             }
             guard seen else { return nil }
             return cap > 0 ? used / cap : 0
+        }
+    }
+
+    // MARK: estimated capacity
+
+    /// How far back each step of an estimate looks: a step's capacity is what the hour before its end shows.
+    public static let estimateWindow: TimeInterval = 3600
+
+    /// A job that ran on one of the organization's own runners: GitHub-hosted runners ("GitHub Actions 12") are not capacity.
+    static func countsAsCapacity(_ j: GanttJob) -> Bool {
+        j.startedAt != nil && j.labels.contains { $0.lowercased() == "self-hosted" } && !j.runner.hasPrefix("GitHub Actions")
+    }
+
+    /// Runners guessed for one window: the larger of the distinct runner names that held a job in it and the most jobs running at once.
+    /// nil when no job ran in the window.
+    public static func estimateWindowCapacity(jobs: [GanttJob], from: Date, to: Date, now: Date) -> Int? {
+        let spans: [(job: GanttJob, start: Date, end: Date)] = jobs.compactMap { j in
+            guard countsAsCapacity(j), let s = j.startedAt else { return nil }
+            let start = max(s, from), end = min(j.completedAt ?? now, to)
+            return end > start ? (j, start, end) : nil
+        }
+        guard !spans.isEmpty else { return nil }
+        let names = Set(spans.map(\.job.runner).filter { !$0.isEmpty }).count
+        // peak overlap: sweep the span edges, ends before starts at the same instant
+        let edges = spans.flatMap { [($0.start, 1), ($0.end, -1)] }.sorted { ($0.0, $0.1) < ($1.0, $1.1) }
+        let peak = edges.reduce((now: 0, max: 0)) { acc, e in (acc.now + e.1, max(acc.max, acc.now + e.1)) }.max
+        return max(names, peak)
+    }
+
+    /// Estimated runner count per 15 minute step, oldest first, for a runner list that cannot be read; nil where no job ran in the hour before the step.
+    public static func estimateCapacity(jobs: [GanttJob], from: Date, steps: Int, now: Date) -> [Int?] {
+        (0..<steps).map { k in
+            let end = from.addingTimeInterval(Double(k + 1) * step)
+            return estimateWindowCapacity(jobs: jobs, from: end.addingTimeInterval(-estimateWindow), to: min(end, now), now: now)
+        }
+    }
+
+    /// The panel row's stand-in for capacity bars: per visible architecture the estimate over the last hour and the jobs running now.
+    public static func estimatedNow(jobs: [GanttJob], hiddenArchs: Set<String> = [], now: Date) -> [EstimatedCapacity] {
+        let hidden = Set(hiddenArchs.map(RunnerArch.normalize))
+        let archs = Set(jobs.filter(countsAsCapacity).map(\.arch)).filter { !hidden.contains(RunnerArch.normalize($0)) }
+        return archs.sorted { (RunnerSummary.archOrder($0), $0) < (RunnerSummary.archOrder($1), $1) }.compactMap { arch in
+            let mine = jobs.filter { $0.arch == arch }
+            guard let total = estimateWindowCapacity(jobs: mine, from: now.addingTimeInterval(-estimateWindow), to: now, now: now) else { return nil }
+            let busy = mine.filter { countsAsCapacity($0) && $0.isRunning }.count
+            return EstimatedCapacity(arch: arch, total: max(total, busy), busy: busy)
         }
     }
 

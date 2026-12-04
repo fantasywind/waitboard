@@ -114,7 +114,6 @@
 "No candidate repos" = "沒有候選 repo";
 "No matching repo; type the full owner/repo" = "沒有符合的 repo，可直接輸入完整的 owner/repo";
 "No matching session" = "沒有對應的 session";
-"No organization admin access: %@" = "沒有組織管理權限：%@";
 "No self-hosted runners" = "沒有 self-hosted runner";
 "Not asked yet" = "尚未詢問";
 "Not found or no access: %@" = "找不到或沒有權限：%@";
@@ -166,7 +165,6 @@
 "Session state files refresh on every change and are not counted" = "Session 狀態檔一變動就更新，不算在內";
 "Settings…" = "設定…";
 "System permission" = "系統權限";
-"The Runners section only shows queued jobs in watched repos." = "Runner 區塊只顯示監看 repo 裡的排隊 job。";
 "The format of ~/.claude/jobs may have changed. Session matching is paused; CI for watched repos is unaffected." = "可能改了 ~/.claude/jobs 的格式。Session 對應暫停；監看的 repo 的 CI 照常顯示。";
 "The gh account %@ cannot read this repo. Check the name, or run gh auth login in a terminal with an account that has access." = "gh 帳號 %@ 讀不到這個 repo。確認名稱，或在終端機用有權限的帳號執行 gh auth login。";
 "The list is the repos you watch; choose \"Other…\" to type an owner/repo." = "清單是你監看中的 repo；也可以選「其他…」輸入 owner/repo。";
@@ -213,6 +211,11 @@
 "…%d more" = "…另 %d 個";
 "No data" = "無資料";
 "Runner count: %@" = "Runner 台數：%@";
+"Runner count (estimated): %@" = "Runner 台數（推估）：%@";
+"No runner list access" = "無 runner 清單權限";
+"estimated" = "推估";
+"Listing this organization's runners needs organization admin access; CI checks and queued jobs are not affected." = "列出這個組織的 runner 需要組織管理權限；CI 檢查與排隊中的 job 不受影響。";
+"Estimated from recent jobs: the larger of the runner names seen in the last hour and the most jobs running at once." = "由近期 job 推估：取最近一小時出現過的 runner 名稱數與同時執行的最大 job 數，兩者較大者。";
 "runner.count" = "%1$@ %2$@ 台";
 "legend.hours" = "%@ 時";
 "tip.times" = "%1$@ 開始 · %2$@ · 等待 %3$@";

@@ -68,9 +68,14 @@ public enum Demo {
             RunnerGroupRow(id: "r3", name: "Globex · x64", busy: 0, total: 5, queued: 0, oldestWait: 0, text: RunnerSummary.archText(busy: 0, total: 5, arch: "x64"), tone: .neutral, running: [], queue: [], queueMore: 0, others: [], inferred: true, org: "Globex", arch: "x64",
                            members: (1...5).map { RunnerMember(name: "globex-\($0)", arch: "x64", status: $0 == 1 ? L("Busy") : L("Idle")) }),
         ]
+        // an organization whose runner list GitHub refuses: the row says so and the capacity is guessed from the jobs seen
+        b.runners.append(RunnerGroupRow(id: "denied|Initech", name: "Initech · \(L("No runner list access"))", busy: 0, total: 0, queued: 0, oldestWait: 0,
+                                        text: L("No runner list access"), tone: .neutral, running: [], queue: [], queueMore: 0, others: [], inferred: false,
+                                        org: "Initech", accessDenied: true))
         b.runnerFull = true
         b.runnerHistory = ["Acme": runnerHistory(org: "Acme", now: now, seed: 11, archs: [("x64", [(1440, 3), (1100, 4), (700, 3), (400, 4), (200, 2)], 0.13, 12), ("ARM64", [(1440, 1), (800, 2), (300, 1)], 0.05, 0)]),
-                           "Globex": runnerHistory(org: "Globex", now: now, seed: 23, archs: [("x64", [(1440, 3), (900, 5)], 0.2, 0)])]
+                           "Globex": runnerHistory(org: "Globex", now: now, seed: 23, archs: [("x64", [(1440, 3), (900, 5)], 0.2, 0)]),
+                           "Initech": estimatedHistory(org: "Initech", now: now)]
         b.menu = MenuStatus(running: 1, queued: 2, unseenFailure: true, offline: false)
         return b
     }
@@ -133,6 +138,12 @@ public enum Demo {
         }
         counts.append(contentsOf: archs.map { RunnerCountSample(ts: now, arch: $0.arch, online: $0.caps.last?.1 ?? 0, busy: 0) })
         return RunnerHistory(org: org, jobs: jobs, counts: counts.sorted { $0.ts < $1.ts }, now: now)
+    }
+
+    /// The history of an organization whose runner list is refused: only jobs, no runner counts, capacity estimated.
+    public static func estimatedHistory(org: String, now: Date) -> RunnerHistory {
+        let h = runnerHistory(org: org, now: now, seed: 31, archs: [("x64", [(1440, 3), (700, 4)], 0.14, 0)])
+        return RunnerHistory(org: org, jobs: h.jobs, counts: [], now: now, capacityEstimated: true)
     }
 
     public static func calm(now: Date = Date()) -> BoardState {

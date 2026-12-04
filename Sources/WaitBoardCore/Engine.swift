@@ -337,15 +337,19 @@ public final class Engine {
     private func refreshRunnerHistories(now: Date) {
         let from = now.addingTimeInterval(-24 * 3600)
         var out: [String: RunnerHistory] = [:]
-        for org in Set(queue.runners.map(\.org)).sorted() {
-            let hidden = Set(knownArchs[org, default: []].filter { prefs.isRunnerArchHidden(org: org, arch: $0) })
+        let refused = Set(queue.runnerOrgsDenied)
+        for org in Set(queue.runners.map(\.org)).union(refused).sorted() {
             var jobs = Dictionary(uniqueKeysWithValues: history.ganttJobs(org: org, since: from).map { ($0.id, $0) })
             for j in queue.jobs where j.isSelfHosted && j.repo.owner.lowercased() == org.lowercased() && !(j.runnerName ?? "").hasPrefix("GitHub Actions") {
                 jobs[j.id] = GanttJob(id: j.id, repo: j.repo.slug, labels: j.labels, workflow: j.workflow, jobName: j.name, branch: j.headBranch, runner: j.runnerName ?? "",
                                       conclusion: nil, queuedAt: j.createdAt, startedAt: j.isQueued ? nil : (j.startedAt ?? j.createdAt), completedAt: nil)
             }
+            // no runner list for a refused organization: the architectures come from its jobs
+            let archs = knownArchs[org, default: []].union(jobs.values.map(\.arch))
+            let hidden = Set(archs.filter { prefs.isRunnerArchHidden(org: org, arch: $0) })
             let counts = history.runnerCounts(org: org, since: from.addingTimeInterval(-Gantt.gapThreshold))
-            out[org] = RunnerHistory(org: org, jobs: jobs.values.sorted { ($0.queuedAt, $0.id) < ($1.queuedAt, $1.id) }, counts: counts, hiddenArchs: hidden, now: now)
+            out[org] = RunnerHistory(org: org, jobs: jobs.values.sorted { ($0.queuedAt, $0.id) < ($1.queuedAt, $1.id) }, counts: counts, hiddenArchs: hidden, now: now,
+                                      capacityEstimated: refused.contains(org))
         }
         runnerHistories = out
     }

@@ -242,7 +242,26 @@ final class BoardTests: LocalizedTestCase {
         let jobs = [makeJob(3, created: -600)]
         let board = build(input(sessions: [], queue: QueueSnapshot(jobs: jobs, runners: [], runnerOrgsDenied: ["Acme"], fetchedAt: t0)))
         XCTAssertEqual(board.runners.first?.name, "Acme · 排隊")
-        XCTAssertEqual(board.banners.first?.kind, .runnerAccess)
+        XCTAssertTrue(board.banners.isEmpty, "a refused runner list is not a banner")
+        XCTAssertEqual(board.runners.first?.accessDenied, true)
+        XCTAssertFalse(board.runners.first?.text.contains(L("runners unreadable")) ?? true)
+        XCTAssertEqual(board.runners.first?.tone, .neutral)
+    }
+
+    func testRefusedOrgWithNothingQueuedStillGetsAMarkedRow() {
+        let board = build(input(sessions: [], queue: QueueSnapshot(jobs: [], runners: [], runnerOrgsDenied: ["Acme"], fetchedAt: t0)))
+        XCTAssertTrue(board.banners.isEmpty)
+        XCTAssertEqual(board.runners.map(\.org), ["Acme"])
+        XCTAssertEqual(board.runners.first?.accessDenied, true)
+        XCTAssertEqual(board.runners.first?.text, L("No runner list access"))
+        XCTAssertTrue(board.isCalm)
+    }
+
+    func testReadableOrgIsNotMarked() {
+        let q = QueueSnapshot(jobs: [], runners: [makeRunner(1, name: "a", busy: false)], runnerOrgsDenied: ["Globex"], fetchedAt: t0)
+        let board = build(input(sessions: [], queue: q))
+        XCTAssertEqual(board.runners.first { $0.org == "Acme" }?.accessDenied, false)
+        XCTAssertEqual(board.runners.first { $0.org == "Globex" }?.accessDenied, true)
     }
 
     func testDegradedStates() {

@@ -144,6 +144,10 @@ struct RunnerDetail: View {
                 }
                 .pickerStyle(.segmented).labelsHidden().frame(width: 96)
             }
+            if groups.contains(where: \.accessDenied) {
+                Text(L("Listing this organization's runners needs organization admin access; CI checks and queued jobs are not affected."))
+                    .font(.system(size: 11)).foregroundColor(Ink.tertiary).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
+            }
             if let chart, !chart.groups.isEmpty {
                 GanttChartView(chart: chart, preview: previewPick).padding(.top, 12)
                 legend(chart).padding(.top, 10)

@@ -103,10 +103,11 @@ public struct RunnerGroupRow: Identifiable, Equatable {
     public var arch: String = ""  // empty for a queue-only row (runners not readable)
     public var members: [RunnerMember] = []  // every runner of the organization, for the pop-up table
     public var queuedJobIDs: Set<Int> = []  // so an organization's queue is not counted twice across architectures
+    public var accessDenied = false  // GitHub refused the runner list of this organization (needs organization admin access)
 }
 
 public struct Banner: Equatable, Identifiable {
-    public enum Kind: String { case githubLogin, rateLimited, offline, sessionFormat, runnerAccess }
+    public enum Kind: String { case githubLogin, rateLimited, offline, sessionFormat }
     public var id: String { kind.rawValue }
     public let kind: Kind
     public let title: String

@@ -111,6 +111,7 @@ enum Snapshot {
                 png(hovering(b, .ci(Demo.expandedID)), dark: dark, to: out("hover-ci", dark: dark))
                 if let t = b.train.first { png(hovering(b, .train(t.id)), dark: dark, to: out("hover-train", dark: dark)) }
                 png(hovering(b, .runner("Acme")), dark: dark, to: out("hover-runner", dark: dark))
+                png(hovering(b, .runner("Initech")), dark: dark, to: out("hover-runner-denied", dark: dark))
                 SettingsSnapshots.render(dark: dark) { name, view in png(view, dark: dark, to: out(name, dark: dark)) }
                 summary = "demo ci=\(b.ci.count)"
             } else {

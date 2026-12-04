@@ -366,15 +366,27 @@ public enum BoardBuilder {
         }
         // queued self-hosted jobs of orgs whose runners we cannot read: show the line only
         let rest = q.jobs.filter { $0.isQueued && $0.isSelfHosted && !claimed.contains($0.id) }
+        let denied = Set(q.runnerOrgsDenied.map { $0.lowercased() })
         for (org, jobs) in Dictionary(grouping: rest, by: { $0.repo.owner }).sorted(by: { $0.key < $1.key }) {
             let oldest = jobs.map { now.timeIntervalSince($0.createdAt) }.max() ?? 0
             let sorted = jobs.sorted { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) }
+            let refused = denied.contains(org.lowercased())
+            // a refused runner list is a permission fact, not a problem with the queue: no warning tone and no "unreadable"
             rows.append(RunnerGroupRow(
                 id: "queue|\(org)", name: "\(org) · \(Copy.queued)", busy: 0, total: 0, queued: jobs.count, oldestWait: oldest,
-                text: Copy.status([RunnerSummary.queueText(count: jobs.count, oldest: oldest), L("runners unreadable")]), tone: .warn, running: [],
+                text: refused ? RunnerSummary.queueText(count: jobs.count, oldest: oldest)
+                              : Copy.status([RunnerSummary.queueText(count: jobs.count, oldest: oldest), L("runners unreadable")]),
+                tone: refused ? .neutral : .warn, running: [],
                 queue: sorted.prefix(5).enumerated().map { i, j in
                     RunnerLine(left: "\(i + 1)  \(j.repo.name) #\(j.runNumber) · \(j.name)", right: Fmt.duration(now.timeIntervalSince(j.createdAt)))
-                }, queueMore: max(0, jobs.count - 5), others: [], inferred: true, org: org, queuedJobIDs: Set(jobs.map(\.id))))
+                }, queueMore: max(0, jobs.count - 5), others: [], inferred: true, org: org, queuedJobIDs: Set(jobs.map(\.id)), accessDenied: refused))
+        }
+        // a refused organization with nothing queued still gets its row, so the missing permission is visible where the runners would be
+        let shown = Set(rows.map { $0.org.lowercased() })
+        for org in q.runnerOrgsDenied.sorted() where !shown.contains(org.lowercased()) {
+            rows.append(RunnerGroupRow(
+                id: "denied|\(org)", name: "\(org) · \(L("No runner list access"))", busy: 0, total: 0, queued: 0, oldestWait: 0,
+                text: L("No runner list access"), tone: .neutral, running: [], queue: [], queueMore: 0, others: [], inferred: false, org: org, accessDenied: true))
         }
         let hiddenOrgs = Set(input.prefs.hiddenRunnerOrgs)
         return rows.filter { !hiddenOrgs.contains($0.org) && !input.prefs.isRunnerArchHidden(org: $0.org, arch: $0.arch) }
@@ -402,10 +414,6 @@ public enum BoardBuilder {
             let text = input.cliVersions.last.map { LF("Claude Code %@ may have changed the format of ~/.claude/jobs. Session matching is paused; CI for watched repos is unaffected.", $0) }
                 ?? L("The format of ~/.claude/jobs may have changed. Session matching is paused; CI for watched repos is unaffected.")
             out.append(Banner(kind: .sessionFormat, title: L("Can't read session status"), text: text, command: nil))
-        }
-        if !input.queue.runnerOrgsDenied.isEmpty {
-            out.append(Banner(kind: .runnerAccess, title: LF("No organization admin access: %@", input.queue.runnerOrgsDenied.localizedList()),
-                              text: L("The Runners section only shows queued jobs in watched repos."), command: nil))
         }
         return out
     }
