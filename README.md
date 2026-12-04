@@ -48,6 +48,7 @@ open dist/WaitBoard.app
 
 - macOS 13 or later.
 - [`gh`](https://cli.github.com) installed and logged in (`gh auth login`). WaitBoard asks it for a token and keeps the token in memory only.
+- Read access to the repos you watch is all CI needs. Organization admin access is optional: it only adds the exact runner list; without it WaitBoard estimates runner capacity from job history.
 - Claude Code, for the session side. Without sessions, add repos by hand in Settings and WaitBoard still shows their CI and runners.
 
 Open WaitBoard, allow notifications when macOS asks, and turn on **Settings → General → Open at login**.
@@ -56,7 +57,7 @@ Open WaitBoard, allow notifications when macOS asks, and turn on **Settings → 
 
 WaitBoard reads the session files Claude Code keeps in `~/.claude/jobs` and, for each session's working directory, the `origin` remote in `.git/config`. Every GitHub repo found that way is watched automatically; you can remove it, or add repos by hand. Then it asks GitHub for the checks of the PRs and branches those sessions work on, and for the Actions queue and runners of the watched repos.
 
-Polling is adaptive: every 15 seconds while CI runs, every minute when idle, and it stays under a self-imposed hourly API budget. Runner data needs admin access to the organization; without it the Runners section shows the queued jobs in watched repos only.
+Polling is adaptive: every 15 seconds while CI runs, every minute when idle, and it stays under a self-imposed hourly API budget. CI checks, the merge train and session notifications need only read access to the repos. Only the runner list (`orgs/{org}/actions/runners`: how many runners there are and which are busy) needs organization admin access; without it the organization's row says so, still shows its queued jobs, and the runner count is estimated from the jobs WaitBoard has seen (marked as estimated).
 
 ## Merge train plugin
 

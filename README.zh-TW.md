@@ -48,6 +48,7 @@ open dist/WaitBoard.app
 
 - macOS 13 以上。
 - 已安裝並登入 [`gh`](https://cli.github.com)（`gh auth login`）。WaitBoard 向它取得 token，且只放在記憶體。
+- CI 只需要監看 repo 的讀取權限。組織管理權限是選用的：它只用來取得精確的 runner 清單；沒有時 WaitBoard 以 job 歷史推估 runner 容量。
 - Claude Code，用於 session 這一側。沒有 session 時，在設定裡手動加入 repo，仍可看到它們的 CI 與 runner。
 
 開啟 WaitBoard，在 macOS 詢問時允許通知，並開啟 **設定 → 一般 → 登入時開啟**。
@@ -56,7 +57,7 @@ open dist/WaitBoard.app
 
 WaitBoard 讀取 Claude Code 存在 `~/.claude/jobs` 的 session 檔，並對每個 session 的工作目錄讀 `.git/config` 裡的 `origin`。這樣找到的 GitHub repo 會自動監看，你可以移除，也可以手動加入其他 repo。接著向 GitHub 查詢這些 session 正在處理的 PR 與分支的檢查結果，以及監看中 repo 的 Actions 佇列與 runner。
 
-輪詢會自動調整：CI 在跑時每 15 秒、閒置時每分鐘，並維持在自訂的每小時 API 額度之內。Runner 資料需要該組織的管理權限；沒有權限時，Runner 區塊只顯示監看 repo 裡的排隊 job。
+輪詢會自動調整：CI 在跑時每 15 秒、閒置時每分鐘，並維持在自訂的每小時 API 額度之內。CI 檢查、合併列車與 session 通知只需要 repo 的讀取權限。只有 runner 清單（`orgs/{org}/actions/runners`：有幾台、誰在忙）需要組織管理權限；沒有時，該組織的列會標示出來、仍顯示排隊中的 job，runner 台數改由 WaitBoard 看過的 job 推估（並標示為推估）。
 
 ## 合併列車 plugin
 

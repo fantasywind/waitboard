@@ -53,6 +53,8 @@ The section header shows the repo (`acme/widget`) on the right. Train comments a
 - One row per organization: `server.rack` icon, organization name, `›`. No text summary.
 - Under it one capacity bar per architecture with a fixed-width label (`x64`, `ARM64`, `Other` / `其他`): one cell per runner online right now (the count grows and shrinks with the runners), busy = secondary, idle = pale. A single architecture still shows its bar.
 - Below the bars, a greyscale usage line without text: the last 24 hours in 15 minute steps, each as tall as the share of available runners that were busy. A step with no runner reading (the app was closed) is a faint full-height bar.
+- An organization whose runner list GitHub refuses (HTTP 403: listing runners needs organization admin access) has no banner. Its row carries `No runner list access` / `無 runner 清單權限` in small tertiary grey (never orange or red), and its pop-up starts with one tertiary grey line: `Listing this organization's runners needs organization admin access; CI checks and queued jobs are not affected.` / `列出這個組織的 runner 需要組織管理權限；CI 檢查與排隊中的 job 不受影響。` CI checks, the merge train and session notifications need only read access to the repo.
+- Without a runner list the capacity is estimated from the jobs in `job_samples` and the running ones: in each window of one hour, the larger of the distinct runner names that held a job and the most jobs running at once; GitHub-hosted runners (`GitHub Actions N`) are left out and a window with no job has no capacity. The row's capacity bar then has dashed pale cells with `estimated` / `推估` after it (tooltip explains the rule), the usage line is computed against the estimate, the Gantt staircase is fainter with a dashed edge, and the legend line reads `Runner count (estimated): x64 2–3` (`Runner 台數（推估）：x64 2–3 台`). No jobs at all: no capacity is drawn. A readable runner list always wins over the estimate.
 - `Queued N` / `排隊 N` (orange) right after the organization name, only when its oldest queued job has waited longer than 10 minutes (`RunnerSummary.queueAttention`). Shorter queues show nothing.
 - Pop-up (460pt), top to bottom:
   - Organization name and a `12h` / `24h` switch (12h by default; the pop-up grows or shrinks with the choice).
@@ -89,7 +91,7 @@ Greyscale by default: primary text, secondary text, tertiary (time, `›`, secti
 | Orange | A PR moved out of the merge train (row icon); `Queued N` on a runner organization past the threshold |
 
 - CI progress (row bar and the pop-up check list) is the one place with more colour, so progress reads at a glance: passed = green, running = blue (bar segments fade slowly), failed = red, queued and cancelled = pale / secondary. Counts read `N/M passed` (passed checks, not finished ones).
-- Banners (gh not logged in, rate limit, unreadable sessions) use a neutral background.
+- Banners (gh not logged in, rate limit, unreadable sessions) use a neutral background. A missing organization permission is not a banner.
 - Stale rows (GitHub unreachable) are dimmed and lose red.
 
 ## Pop-ups / 浮窗
