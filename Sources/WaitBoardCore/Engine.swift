@@ -103,13 +103,14 @@ public final class Engine {
         pollChecks(sessions: sessions, contexts: ctx, now: now)
         guard failure != .notLoggedIn else { return }
         pollTrain(now: now)
-        pollTrainStatus(now: now)
         pollQueue(repos: watchedRepos(sessions: sessions, contexts: ctx), now: now)
         backfill(now: now)
         pollRuns(now: now)
         refreshRunnerHistories(now: now)
         // after everything on screen: a few lookups per poll, so the first poll is not held up
         discoverTrains(repos: watchedRepos(sessions: sessions, contexts: ctx), now: now)
+        // after the discovery, so a repo that just turned out to have a train is shown in the same round
+        pollTrainStatus(now: now)
         history.purge(olderThanDays: prefs.historyDays, now: now)
     }
 
@@ -204,7 +205,7 @@ public final class Engine {
     /// Look for `.github/merge-train.json` in each watched repo, at most once an hour per repo (ETag keeps repeats free).
     private func discoverTrains(repos: [RepoRef], now: Date) {
         let due = repos.filter { r in discoveredTrains[r.slug.lowercased()].map { now.timeIntervalSince($0.at) >= 3600 } ?? true }
-        let answers = Parallel.map(Array(due.prefix(4))) { repo in (repo, attempt { try self.client.rest("repos/\(repo.slug)/contents/.github/merge-train.json", category: .discovery) }) }
+        let answers = Parallel.map(Array(due.prefix(8))) { repo in (repo, attempt { try self.client.rest("repos/\(repo.slug)/contents/.github/merge-train.json", category: .discovery) }) }
         for (repo, answer) in answers {
             let key = repo.slug.lowercased()
             switch answer {
