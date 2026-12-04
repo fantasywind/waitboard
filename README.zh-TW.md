@@ -74,6 +74,36 @@ WaitBoard 讀取 Claude Code 存在 `~/.claude/jobs` 的 session 檔，並對每
 
 只有負責採用的人需要安裝 plugin。團隊成員與他們的 agent 進到 repo 就能參與：整合器腳本與協定 skill 都在 repo 裡。有 `.github/merge-train.json` 的 repo 會自動出現在 WaitBoard 的列車清單。
 
+## 讓 Claude session 改向 WaitBoard 問 CI
+
+每個 `gh run watch`、`gh pr checks --watch`、`until gh run view ...; sleep` 迴圈都在消耗 GitHub API 額度，而這個額度是你所有 session（以及同一個帳號上的其他工具）共用的；十幾個 session 同時等 CI 就能把一小時的額度用完。WaitBoard 本來就在輪詢同樣的 run，session 直接問它就好。`waitboard wait` 只讀本機檔案，不呼叫 API。
+
+安裝命令列工具（cask 會把 `waitboard` 連到 PATH；從原始碼建置的話在 `WaitBoard.app/Contents/Resources/bin/waitboard`）與 Claude Code plugin：
+
+```
+brew upgrade --cask waitboard
+/plugin marketplace add fantasywind/waitboard
+/plugin install waitboard@waitboard
+```
+
+```bash
+waitboard wait 123456789                      # run id；repo 從 `git remote get-url origin` 推得
+waitboard wait https://github.com/owner/name/actions/runs/123456789
+waitboard wait pr 42 --repo owner/name        # PR 目前 head 的所有 checks；有新的 push 會改跟新 head
+waitboard wait --sha HEAD [--workflow CI]     # 該 commit 觸發的 run：先等它出現，再等它跑完
+```
+
+- **輸出**：進行中最多每 2 分鐘一行進度；結束時一行結論、失敗的 job 名稱與網址。
+- **結束碼**：`0` 成功、`1` 失敗、`2` 用法錯誤、`3` 取消、`4` 逾時（`--timeout`，預設 `60m`；可寫 `90s`、`30m`、`2h`）。
+- **運作方式**：命令把請求檔寫到 `~/Library/Application Support/WaitBoard/wait-requests/` 並通知 App。App 把目標加入輪詢（計入同一份用量預算），完成或請求到期就移除，並在每次輪詢後把 `state.json` 寫在同一個資料夾：近期的 run（進行中，以及最近 2 小時內完成的）、正在等的 PR、帳號剩餘額度。兩種檔案都不含 token。命令每 5 秒重讀一次 `state.json`。
+- **App 沒開時**：WaitBoard 沒在跑，或 `state.json` 超過 3 分鐘沒更新（App 因額度偏低而放慢輪詢時，容許的時間會更長），命令會在 stderr 說明原因，改用 `gh api` 自己輪詢：最多每 30 秒一次請求，不會比 `gh run watch --interval 30` 更耗。
+- **Plugin**：hook 會把單純的 `gh run watch <id> [--repo X] [--exit-status] [-i N]`（後面可接 `2>&1 | tail -N`）與 `gh pr checks <n> --watch` 改寫成 `waitboard wait`。迴圈裡輪詢 `gh run view|list` 或 `gh pr checks` 的寫法不會被改，hook 只在事後提醒 session。無法確定的寫法一律不動；沒有安裝 `waitboard` 時 hook 什麼都不做。`waitboard hook-mode off|guide|wrap` 可調整（預設 `wrap`：改寫並提醒；`guide`：只提醒）。Plugin 的 skill 也會要求 Claude 等 CI 一律用 `waitboard wait`。
+- **用量紀錄**：WaitBoard 把自己最近 2 小時的請求數存在 `history.sqlite`，重開 App 不會歸零，並且每個整點在 `~/Library/Logs/WaitBoard/usage.log` 寫一行：上一小時自己用掉的 REST 次數與 GraphQL 點數，以及帳號剩餘的 REST 與 GraphQL 額度。帳號額度被用光時，看這個檔就能分辨是不是 WaitBoard 用的。剩餘額度低於 40% 時，WaitBoard 最多每分鐘輪詢一次；低於 10% 時每 5 分鐘一次。
+
+```
+2026-12-04T15:00:00+08:00 rest=212 graphql=96 account_rest=3120/5000 account_graphql=4890/5000
+```
+
 ## 設定
 
 **設定**（面板底部）有三頁：
@@ -88,7 +118,7 @@ WaitBoard 讀取 Claude Code 存在 `~/.claude/jobs` 的 session 檔，並對每
 
 ## 隱私
 
-所有資料都留在你的 Mac。WaitBoard 讀本機的 Claude Code session 檔與 git remote 來找出 repo，並以你的 `gh` token 呼叫 GitHub API（`api.github.com`）讀取檢查、佇列與 runner。它不會寫入 GitHub、不上傳任何資料，也沒有遙測或更新檢查。用來估算排隊與執行時間的歷史資料是 `~/Library/Application Support/WaitBoard/history.sqlite`，可在設定裡清除。
+所有資料都留在你的 Mac。WaitBoard 讀本機的 Claude Code session 檔與 git remote 來找出 repo，並以你的 `gh` token 呼叫 GitHub API（`api.github.com`）讀取檢查、佇列與 runner。它不會寫入 GitHub、不上傳任何資料，也沒有遙測或更新檢查。用來估算排隊與執行時間的歷史資料是 `~/Library/Application Support/WaitBoard/history.sqlite`，可在設定裡清除。`waitboard wait` 在同一個資料夾用 `state.json` 與請求檔和 App 交換資料，用量紀錄在 `~/Library/Logs/WaitBoard`；這些檔案都不含 token。
 
 WaitBoard 只呼叫 GitHub API，不會對外送出其他資料。
 
@@ -105,7 +135,8 @@ dist/WaitBoard.app/Contents/MacOS/WaitBoard --snapshot /tmp/shots --demo -AppleL
   - `Sources/WaitBoardCore/`：純邏輯（解析、repo 對應、GitHub 存取、面板資料、通知規劃）
   - `Sources/WaitBoard/`：AppKit 面板、SwiftUI 畫面、設定
   - `Resources/<lang>.lproj/`：字串；以英文原文為 key，`zh-Hant` 為翻譯
-  - `plugins/merge-train/` 與 `.claude-plugin/marketplace.json`：Claude Code plugin 與其 marketplace
+  - `Resources/bin/waitboard`：命令列入口（以 `--cli` 執行 App 的執行檔）
+  - `plugins/merge-train/`、`plugins/waitboard/` 與 `.claude-plugin/marketplace.json`：Claude Code plugin 與其 marketplace
   - `VERSION`：App 版本號的唯一來源
   - `Casks/`：Homebrew cask
 - **發版**：推送與 `VERSION` 相符的 tag `vX.Y.Z`，會建置 universal App、用 Developer ID 簽章、公證並 staple，發佈 zip 與校驗碼，並更新 cask。需要的 secrets 列在 [`.github/workflows/release.yml`](.github/workflows/release.yml) 檔頭。

@@ -74,6 +74,36 @@ Then, in the repo you want to adopt it in, run `/adopt-merge-train`. It checks t
 
 Only the person adopting needs the plugin. Teammates and their agents just work in the repo: the integrator script and the protocol skill live inside it. A repo with `.github/merge-train.json` shows up in WaitBoard's train list on its own.
 
+## Let Claude sessions ask WaitBoard about CI
+
+Every `gh run watch`, `gh pr checks --watch` and `until gh run view ...; sleep` loop spends the GitHub API quota that all your sessions (and every other tool on the same account) share; a dozen sessions waiting on CI can use up the hour. WaitBoard already polls the same runs once, so sessions can ask it instead. `waitboard wait` reads a local file and makes no API calls.
+
+Install the command line tool (the cask links `waitboard` into your PATH; a build from source has it at `WaitBoard.app/Contents/Resources/bin/waitboard`) and the Claude Code plugin:
+
+```
+brew upgrade --cask waitboard
+/plugin marketplace add fantasywind/waitboard
+/plugin install waitboard@waitboard
+```
+
+```bash
+waitboard wait 123456789                      # a run id; the repo comes from `git remote get-url origin`
+waitboard wait https://github.com/owner/name/actions/runs/123456789
+waitboard wait pr 42 --repo owner/name        # all checks of the PR's current head; follows a new push
+waitboard wait --sha HEAD [--workflow CI]     # the runs a push triggered: waits for them to appear, then to finish
+```
+
+- **Output**: one progress line at most every 2 minutes, then one line with the result, the failed job names and the URL.
+- **Exit code**: `0` success, `1` failure, `2` usage error, `3` cancelled, `4` timeout (`--timeout`, default `60m`; `90s`, `30m`, `2h`).
+- **How it works**: the command writes a request file to `~/Library/Application Support/WaitBoard/wait-requests/` and notifies the app. The app adds the target to its polling (inside the same usage budget) until it finishes or the request expires, and writes `state.json` next to the requests after every poll: recent runs (running, and finished in the last 2 hours), the PRs being waited on, and the account's remaining quota. No token goes into either file. The command re-reads `state.json` every 5 seconds.
+- **Without the app**: if WaitBoard is not running, or `state.json` has not been updated for 3 minutes (longer when the app itself is polling slower because quota is low), the command says why on stderr and polls with `gh api` itself: one request every 30 seconds at most, no more than `gh run watch --interval 30`.
+- **The plugin**: a hook rewrites a plain `gh run watch <id> [--repo X] [--exit-status] [-i N]` (optionally followed by `2>&1 | tail -N`) and `gh pr checks <n> --watch` into `waitboard wait`. Loops that poll `gh run view|list` or `gh pr checks` are not touched; the hook only reminds the session afterwards. Anything the hook cannot parse with certainty is left alone, and without `waitboard` installed it does nothing. `waitboard hook-mode off|guide|wrap` sets it (default `wrap`: rewrite and remind; `guide`: remind only). The plugin's skill tells Claude to wait for CI with `waitboard wait`.
+- **Usage log**: WaitBoard keeps its own request count for the last 2 hours in `history.sqlite`, so a restart does not reset it, and writes one line per whole hour to `~/Library/Logs/WaitBoard/usage.log`: its REST requests and GraphQL points of the hour that ended, and the account's remaining REST and GraphQL quota. If the account runs dry, that file tells you whether WaitBoard or something else spent it. When less than 40% of the quota is left, WaitBoard polls at most once a minute; under 10%, every 5 minutes.
+
+```
+2026-12-04T15:00:00+08:00 rest=212 graphql=96 account_rest=3120/5000 account_graphql=4890/5000
+```
+
 ## Configuration
 
 **Settings** (from the panel's footer) has three pages:
@@ -88,7 +118,7 @@ Preferences are stored in the app's defaults (`io.github.fantasywind.waitboard`)
 
 ## Privacy
 
-Everything stays on your Mac. WaitBoard reads local Claude Code session files and git remotes to find repos, and calls the GitHub API (`api.github.com`) with your `gh` token to read checks, queues and runners. It never writes to GitHub, never uploads anything, and has no telemetry or update check. The history it keeps to estimate queue and run times is a SQLite file at `~/Library/Application Support/WaitBoard/history.sqlite`, which you can clear in Settings.
+Everything stays on your Mac. WaitBoard reads local Claude Code session files and git remotes to find repos, and calls the GitHub API (`api.github.com`) with your `gh` token to read checks, queues and runners. It never writes to GitHub, never uploads anything, and has no telemetry or update check. The history it keeps to estimate queue and run times is a SQLite file at `~/Library/Application Support/WaitBoard/history.sqlite`, which you can clear in Settings. `waitboard wait` exchanges `state.json` and request files in the same folder, and the usage log is under `~/Library/Logs/WaitBoard`; none of them holds a token.
 
 WaitBoard only calls the GitHub API; nothing else is sent anywhere.
 
@@ -105,7 +135,8 @@ dist/WaitBoard.app/Contents/MacOS/WaitBoard --snapshot /tmp/shots --demo -AppleL
   - `Sources/WaitBoardCore/`: pure logic (parsing, repo mapping, GitHub access, board building, notification planning)
   - `Sources/WaitBoard/`: AppKit panel, SwiftUI views, settings
   - `Resources/<lang>.lproj/`: strings; English source text is the key, `zh-Hant` translates it
-  - `plugins/merge-train/` and `.claude-plugin/marketplace.json`: the Claude Code plugin and its marketplace
+  - `Resources/bin/waitboard`: the command line entry (runs the app executable with `--cli`)
+  - `plugins/merge-train/`, `plugins/waitboard/` and `.claude-plugin/marketplace.json`: the Claude Code plugins and their marketplace
   - `VERSION`: the single source of the app version
   - `Casks/`: the Homebrew cask
 - **Releases**: pushing a tag `vX.Y.Z` that matches `VERSION` builds a universal app, signs it with Developer ID, notarizes and staples it, publishes the zip and checksums, and bumps the cask. The required secrets are listed at the top of [`.github/workflows/release.yml`](.github/workflows/release.yml).

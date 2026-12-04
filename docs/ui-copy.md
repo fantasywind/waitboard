@@ -123,3 +123,21 @@ Tabs follow the macOS toolbar convention: General / 一般 (start-up, notificati
 | CI finished scope | All CI / Only the ones I marked "Notify me when done" | 全部 CI / 只有我勾選「完成時通知我」的 |
 | Runner queue threshold | More than N min (notifications only; the panel's orange mark uses its own fixed 10 minutes) | 超過 N 分鐘 |
 | Quiet hours | During quiet hours only "CI failed" gets through | 勿擾時段內只保留「CI 失敗」 |
+
+## Command line / 命令列
+
+`waitboard wait` is for agents, not people: plain English, one line per message, no colour, no emoji, not localized. Every message starts with `waitboard:`.
+
+| Case | Line |
+| --- | --- |
+| Progress (at most every 2 min) | `waitboard: acme/widget run 123 "CI": in_progress for 3m10s` |
+| Success | `waitboard: acme/widget run 123 "CI": success in 4m10s; <url>` |
+| Failure | `waitboard: acme/widget run 123 "CI": failure; failed jobs: build, test; <url>` |
+| PR checks | `waitboard: acme/widget#7 @abc1234: 3 of 5 checks done` / `all 5 checks passed; <url>` |
+| PR head moved | `waitboard: acme/widget#7 head changed abc1234 -> def5678; following the new head` |
+| Timeout | `waitboard: timed out after 60m waiting for ...` |
+| Without the app (stderr) | `waitboard: <reason>; polling GitHub with gh every 30 s instead` |
+
+Exit code: 0 success, 1 failure, 2 usage, 3 cancelled, 4 timeout.
+
+The hourly usage line in `~/Library/Logs/WaitBoard/usage.log`: `<hour start, local time> rest=<requests> graphql=<points> account_rest=<remaining>/<limit> account_graphql=<remaining>/<limit>` (`n/a` when the quota is not known yet).
