@@ -62,6 +62,8 @@ final class Controller: NSObject {
     var detailHost: NSHostingView<DetailView>?
     var settingsModel: SettingsModel
     var usageLogger: HourlyUsageLogger?
+    let requests = WaitRequestStore()
+    var waitObserver: NSObjectProtocol?
 
     override init() {
         prefs = PrefsStore.load()
@@ -146,6 +148,25 @@ final class Controller: NSObject {
         RunLoop.main.add(tick, forMode: .common)
         schedulePoll(after: 0)
         startUsageLog()
+        startWaitSupport()
+    }
+
+    /// `waitboard wait` hands targets over as files plus a notification.
+    func startWaitSupport() {
+        waitObserver = DistributedNotificationCenter.default().addObserver(forName: WaitFiles.notificationName, object: nil, queue: nil) { [weak self] _ in
+            self?.work.async { self?.serveWaiters() }
+        }
+    }
+
+    /// Engine queue: pick up new requests, look at their targets right away, publish state.json.
+    func serveWaiters() {
+        engine.waiters = requests.loadActive()
+        engine.pollWaiters()
+        writeState()
+    }
+
+    func writeState() {
+        try? engine.waitState().write()
     }
 
     /// One line per whole hour in ~/Library/Logs/WaitBoard/usage.log.
@@ -202,7 +223,9 @@ final class Controller: NSObject {
                     }
                 }
             }
+            self.engine.waiters = self.requests.loadActive()
             self.engine.poll()
+            self.writeState()
             self.lastPoll = Date()
             self.publish()
             if visible {

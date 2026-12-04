@@ -8,6 +8,9 @@ public final class Engine {
     public let loader: SessionLoader
     public var prefs: Prefs
     public var seenFailures = Set<String>()
+    /// `waitboard wait` requests that are still alive; the app refreshes this from the request files before each poll.
+    public var waiters: [WaitRequest] = []
+    private let tracker = RunTracker()
 
     private var load = SessionLoadResult(sessions: [], total: 0, failures: 0)
     /// `.github/merge-train.json` per watched repo (nil: the repo has none), and when each was last looked up
@@ -94,10 +97,34 @@ public final class Engine {
         pollTrain(now: now)
         pollQueue(repos: watchedRepos(sessions: sessions, contexts: ctx), now: now)
         backfill(now: now)
+        pollRuns(now: now)
         refreshRunnerHistories(now: now)
         // after everything on screen: a few lookups per poll, so the first poll is not held up
         discoverTrains(repos: watchedRepos(sessions: sessions, contexts: ctx), now: now)
         history.purge(olderThanDays: prefs.historyDays, now: now)
+    }
+
+    /// Recent workflow runs and the targets of `waitboard wait`. Their requests count against the same usage budget as everything else.
+    private func pollRuns(now: Date, repos: [RepoRef]? = nil) {
+        guard failure != .notLoggedIn else { return }
+        let sessions = tracked
+        let watched = repos ?? watchedRepos(sessions: sessions, contexts: contexts(for: sessions))
+        var hot = Set(queue.jobs.map { $0.repo.slug.lowercased() })
+        for s in snapshots.values where !s.unfinished.isEmpty { hot.insert(s.target.repo.slug.lowercased()) }
+        tracker.poll(client: client, repos: Array(watched.prefix(12)), hot: hot, waiters: waiters, now: now)
+    }
+
+    /// Only the wait targets: used when a new request arrives, so a waiter does not pay for a whole board refresh.
+    public func pollWaiters(now: Date = Date()) {
+        guard !waiters.isEmpty else { return }
+        pollRuns(now: now, repos: [])
+    }
+
+    /// What `waitboard wait` reads. Written after each poll.
+    public func waitState(now: Date = Date()) -> WaitState {
+        func quota(_ r: RateInfo?) -> WaitState.Quota? { r.map { WaitState.Quota(limit: $0.limit, remaining: $0.remaining, resetAt: $0.resetAt) } }
+        return WaitState(updatedAt: now, pollInterval: nextInterval(), pid: ProcessInfo.processInfo.processIdentifier, runs: tracker.runEntries(now: now), prs: tracker.prEntries(),
+                         rate: WaitState.Rate(rest: quota(client.restRate), graphql: quota(client.graphqlRate)), waits: tracker.waitAcks(for: waiters))
     }
 
     private func pollChecks(sessions: [Session], contexts: [String: GitContext], now: Date) {
@@ -357,7 +384,7 @@ public final class Engine {
     // MARK: output
 
     public var active: Bool {
-        snapshots.values.contains { !$0.unfinished.isEmpty } || !queue.jobs.isEmpty
+        snapshots.values.contains { !$0.unfinished.isEmpty } || !queue.jobs.isEmpty || tracker.hasPending(waiters)
     }
 
     public func nextInterval() -> TimeInterval {

@@ -1,0 +1,181 @@
+// Workflow runs for state.json: the recent runs of the watched repos plus whatever `waitboard wait` asked for.
+// Listing a repo's runs is an ETag request, so an unchanged list costs no quota. Not thread-safe: Engine drives it from its serial queue.
+import Foundation
+
+public final class RunTracker {
+    /// Finished runs stay in state.json this long.
+    public static let window: TimeInterval = 2 * 3600
+    /// A repo nobody is waiting on is listed at most this often unless something in it is running.
+    static let idleListEvery: TimeInterval = 120
+    static let failedJobLookupsPerPoll = 6
+    static let refreshLookupsPerPoll = 4
+
+    private var runs: [Int: WaitState.Run] = [:]
+    private var failedJobs: [Int: [String]] = [:]
+    private var prSnapshots: [String: CheckSnapshot] = [:]
+    private var acks: [String: String] = [:]
+    private var listedAt: [String: Date] = [:]
+    private var firstSeen: [Int: Date] = [:]
+
+    public init() {}
+
+    // MARK: parsing
+
+    static func parseRun(_ j: [String: Any], repo: String) -> WaitState.Run? {
+        guard let id = j["id"] as? Int, let status = j["status"] as? String else { return nil }
+        let prs = (j["pull_requests"] as? [[String: Any]]) ?? []
+        return WaitState.Run(
+            repo: repo, id: id, workflow: (j["name"] as? String) ?? "", headSha: (j["head_sha"] as? String) ?? "",
+            branch: (j["head_branch"] as? String) ?? "", event: (j["event"] as? String) ?? "", pr: prs.compactMap { $0["number"] as? Int }.first,
+            status: status, conclusion: j["conclusion"] as? String, failedJobs: [], url: (j["html_url"] as? String) ?? "",
+            createdAt: Date.parseISO(j["created_at"] as? String), updatedAt: Date.parseISO(j["updated_at"] as? String) ?? Date.parseISO(j["created_at"] as? String) ?? Date())
+    }
+
+    static func parseRuns(_ json: Any, repo: String) -> [WaitState.Run] {
+        (((json as? [String: Any])?["workflow_runs"]) as? [[String: Any]] ?? []).compactMap { parseRun($0, repo: repo) }
+    }
+
+    static func isFailure(_ conclusion: String?) -> Bool { ["failure", "timed_out", "startup_failure", "action_required"].contains(conclusion ?? "") }
+
+    static func prKey(_ repo: String, _ n: Int) -> String { "\(repo.lowercased())#\(n)" }
+
+    private func matches(_ r: WaitState.Run, _ w: WaitRequest) -> Bool {
+        guard r.repo.lowercased() == w.repo.lowercased(), let sha = w.sha?.lowercased(), !sha.isEmpty, r.headSha.lowercased().hasPrefix(sha) else { return false }
+        return w.workflow.map { r.workflow.lowercased() == $0.lowercased() } ?? true
+    }
+
+    /// True once the request needs no more polling: its run finished, its runs for the commit all finished, or its PR checks all finished.
+    public func satisfied(_ w: WaitRequest, now: Date) -> Bool {
+        switch w.kind {
+        case .run:
+            return w.run.flatMap { runs[$0] }?.isComplete ?? false
+        case .sha:
+            let mine = runs.values.filter { matches($0, w) }
+            guard !mine.isEmpty, mine.allSatisfy(\.isComplete) else { return false }
+            // sibling workflows of the same push appear a few seconds apart: give them 30 s unless one workflow was named
+            if w.workflow != nil { return true }
+            return mine.compactMap { firstSeen[$0.id] }.max().map { now.timeIntervalSince($0) >= 30 } ?? true
+        case .pr:
+            guard let n = w.pr, let s = prSnapshots[Self.prKey(w.repo, n)] else { return false }
+            return !s.prOpen || (!s.checks.isEmpty && s.unfinished.isEmpty)
+        }
+    }
+
+    public func hasPending(_ waiters: [WaitRequest], now: Date = Date()) -> Bool {
+        waiters.contains { !satisfied($0, now: now) && acks[$0.id] != "notFound" }
+    }
+
+    // MARK: polling
+
+    /// - repos: watched repos, listed when `hot` (something running there) or when their last listing is old.
+    public func poll(client: GitHubClient, repos: [RepoRef], hot: Set<String>, waiters: [WaitRequest], now: Date) {
+        let live = waiters.filter { $0.expiresAt > now }
+        acks = acks.filter { k, _ in live.contains { $0.id == k } }
+        let waitRepos = Set(live.compactMap(\.repoRef))
+
+        // 1. recent runs of each repo (one ETag request each)
+        let tracked = Set(runs.values.filter { !$0.isComplete }.map { $0.repo.lowercased() })
+        var toList = Set(waitRepos)
+        for r in repos {
+            let s = r.slug.lowercased()
+            if hot.contains(s) || tracked.contains(s) || listedAt[s].map({ now.timeIntervalSince($0) >= Self.idleListEvery }) ?? true { toList.insert(r) }
+        }
+        var paths: [(RepoRef, String)] = toList.sorted().map { ($0, "repos/\($0.slug)/actions/runs?per_page=30") }
+        for w in live where w.kind == .sha && !satisfied(w, now: now) {
+            if let r = w.repoRef, let sha = w.sha, sha.count == 40 { paths.append((r, "repos/\(r.slug)/actions/runs?head_sha=\(sha)&per_page=30")) }
+        }
+        let lists = Parallel.map(paths) { (repo, path) in (repo, attempt { try client.rest(path).json }) }
+        var listedNow = Set<Int>()
+        for (repo, answer) in lists {
+            guard case .success(let json) = answer else { continue }
+            listedAt[repo.slug.lowercased()] = now
+            for r in Self.parseRuns(json, repo: repo.slug) { absorb(r, now: now); listedNow.insert(r.id) }
+        }
+
+        // 2. runs that were unfinished and fell off the listing, and run ids somebody waits for that no listing showed
+        var lookups: [(String, Int)] = runs.values.filter { !$0.isComplete && !listedNow.contains($0.id) }.prefix(Self.refreshLookupsPerPoll).map { ($0.repo, $0.id) }
+        for w in live where w.kind == .run && !satisfied(w, now: now) && acks[w.id] != "notFound" {
+            if let id = w.run, !listedNow.contains(id), !lookups.contains(where: { $0.1 == id }) { lookups.append((w.repo, id)) }
+        }
+        let singles = Parallel.map(lookups) { (repo, id) in (repo, id, attempt { try client.rest("repos/\(repo)/actions/runs/\(id)").json }) }
+        for (repo, id, answer) in singles {
+            switch answer {
+            case .success(let json): if let o = json as? [String: Any], let r = Self.parseRun(o, repo: repo) { absorb(r, now: now) }
+            case .failure(.notFound):
+                if let w = live.first(where: { $0.kind == .run && $0.run == id }) { acks[w.id] = "notFound" }
+                runs[id] = nil
+            case .failure: continue
+            }
+        }
+
+        // 3. pull requests somebody waits for (one GraphQL request for all of them)
+        let prTargets: [(WaitRequest, RepoRef, Int)] = live.compactMap { w in
+            guard w.kind == .pr, let r = w.repoRef, let n = w.pr, !satisfied(w, now: now) else { return nil }
+            return (w, r, n)
+        }
+        if !prTargets.isEmpty {
+            let targets = prTargets.map { CheckTarget.pr($0.1, $0.2) }
+            if case .success(let data) = attempt({ try client.graphql(CheckQuery.build(targets)) }) {
+                let parsed = CheckQuery.parse(data, targets: targets, now: now)
+                for (w, r, n) in prTargets {
+                    if let s = parsed[.pr(r, n)] { prSnapshots[Self.prKey(r.slug, n)] = s } else { acks[w.id] = "notFound" }
+                }
+            }
+        }
+
+        // 4. names of the failed jobs of finished runs, looked up once per run
+        let needJobs = runs.values.filter { $0.isComplete && Self.isFailure($0.conclusion) && failedJobs[$0.id] == nil }
+            .sorted { $0.updatedAt > $1.updatedAt }.prefix(Self.failedJobLookupsPerPoll)
+        let jobAnswers = Parallel.map(Array(needJobs)) { r in (r, attempt { try client.rest("repos/\(r.repo)/actions/runs/\(r.id)/jobs?per_page=100").json }) }
+        for (r, answer) in jobAnswers {
+            switch answer {
+            case .success(let json):
+                let jobs = ((json as? [String: Any])?["jobs"] as? [[String: Any]]) ?? []
+                failedJobs[r.id] = jobs.filter { Self.isFailure($0["conclusion"] as? String) }.compactMap { $0["name"] as? String }
+            case .failure(.notFound), .failure(.forbidden): failedJobs[r.id] = []
+            case .failure: continue
+            }
+        }
+
+        // 5. forget what left the window
+        let cutoff = now.addingTimeInterval(-Self.window)
+        runs = runs.filter { !$0.value.isComplete || $0.value.updatedAt >= cutoff }
+        failedJobs = failedJobs.filter { runs[$0.key] != nil }
+        firstSeen = firstSeen.filter { runs[$0.key] != nil }
+        let keepPR = Set(live.compactMap { w in w.pr.map { Self.prKey(w.repo, $0) } })
+        prSnapshots = prSnapshots.filter { keepPR.contains($0.key) }
+    }
+
+    private func absorb(_ r: WaitState.Run, now: Date) {
+        if firstSeen[r.id] == nil { firstSeen[r.id] = now }
+        runs[r.id] = r
+    }
+
+    // MARK: output
+
+    public func runEntries(now: Date) -> [WaitState.Run] {
+        let cutoff = now.addingTimeInterval(-Self.window)
+        return runs.values.filter { !$0.isComplete || $0.updatedAt >= cutoff }
+            .map { r -> WaitState.Run in var c = r; c.failedJobs = failedJobs[r.id] ?? []; return c }
+            .sorted { ($0.updatedAt, $0.id) > ($1.updatedAt, $1.id) }
+    }
+
+    public func prEntries() -> [WaitState.PR] {
+        prSnapshots.values.compactMap(Self.prEntry).sorted { ($0.repo, $0.number) < ($1.repo, $1.number) }
+    }
+
+    /// A PR snapshot as state.json shows it: counts per check status and the names of the failed checks.
+    public static func prEntry(_ s: CheckSnapshot) -> WaitState.PR? {
+        guard case .pr(let r, let n) = s.target else { return nil }
+        var c = WaitState.Counts()
+        for k in s.checks {
+            switch k.status { case .pass: c.pass += 1; case .fail: c.fail += 1; case .run: c.run += 1; case .queue: c.queue += 1; case .cancelled: c.cancelled += 1 }
+        }
+        return WaitState.PR(repo: r.slug, number: n, headSha: s.sha, open: s.prOpen, url: s.prURL ?? "", checks: c,
+                            failedChecks: s.failed.map(\.name), updatedAt: s.fetchedAt)
+    }
+
+    public func waitAcks(for waiters: [WaitRequest]) -> [WaitState.Ack] {
+        waiters.map { WaitState.Ack(id: $0.id, status: acks[$0.id] ?? "tracking") }
+    }
+}

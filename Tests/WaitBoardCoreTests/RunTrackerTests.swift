@@ -1,0 +1,79 @@
+import XCTest
+@testable import WaitBoardCore
+
+final class RunTrackerTests: XCTestCase {
+    func testTrackerListsRunsAndNamesFailedJobs() {
+        let t = URLRouteTransport()
+        t.json("actions/runs?per_page=30", """
+        {"workflow_runs":[\(runJSON(1, status: "in_progress", pr: 7)),\(runJSON(2, status: "completed", conclusion: "failure")),
+        \(runJSON(3, status: "completed", conclusion: "success", updated: t0.addingTimeInterval(-3 * 3600)))]}
+        """)
+        t.json("runs/2/jobs", #"{"jobs":[{"name":"build","conclusion":"success"},{"name":"test","conclusion":"failure"}]}"#)
+        let gh = GitHubClient(transport: t, tokenSource: { "t" })
+        let tracker = RunTracker()
+        tracker.poll(client: gh, repos: [repoA], hot: [], waiters: [], now: t0)
+        let runs = tracker.runEntries(now: t0)
+        XCTAssertEqual(runs.map(\.id).sorted(), [1, 2], "a run finished three hours ago is outside the window")
+        XCTAssertEqual(runs.first { $0.id == 2 }?.failedJobs, ["test"])
+        XCTAssertEqual(runs.first { $0.id == 1 }?.pr, 7)
+        XCTAssertEqual(runs.first { $0.id == 1 }?.branch, "feat")
+        XCTAssertEqual(runs.first { $0.id == 1 }?.event, "push")
+    }
+
+    func testTrackerFollowsARunNobodyListed() {
+        let t = URLRouteTransport()
+        t.json("actions/runs?per_page=30", #"{"workflow_runs":[]}"#)
+        t.json("actions/runs/77", runJSON(77, status: "completed", conclusion: "success"))
+        let tracker = RunTracker()
+        let w = waitReq(.run, run: 77)
+        XCTAssertTrue(tracker.hasPending([w], now: t0))
+        tracker.poll(client: GitHubClient(transport: t, tokenSource: { "t" }), repos: [], hot: [], waiters: [w], now: t0)
+        XCTAssertTrue(tracker.satisfied(w, now: t0))
+        XCTAssertFalse(tracker.hasPending([w], now: t0), "a finished target is not polled again")
+        XCTAssertEqual(tracker.waitAcks(for: [w]), [WaitState.Ack(id: w.id, status: "tracking")])
+    }
+
+    func testTrackerMarksAMissingRun() {
+        let t = URLRouteTransport()
+        t.json("actions/runs?per_page=30", #"{"workflow_runs":[]}"#)
+        let tracker = RunTracker()
+        let w = waitReq(.run, run: 404)
+        tracker.poll(client: GitHubClient(transport: t, tokenSource: { "t" }), repos: [], hot: [], waiters: [w], now: t0)
+        XCTAssertEqual(tracker.waitAcks(for: [w]).first?.status, "notFound")
+        XCTAssertFalse(tracker.hasPending([w], now: t0))
+    }
+
+    func testTrackerIdleRepoIsListedAtMostEveryTwoMinutes() {
+        let t = URLRouteTransport()
+        t.json("actions/runs?per_page=30", #"{"workflow_runs":[]}"#)
+        let tracker = RunTracker()
+        let gh = GitHubClient(transport: t, tokenSource: { "t" })
+        tracker.poll(client: gh, repos: [repoA], hot: [], waiters: [], now: t0)
+        tracker.poll(client: gh, repos: [repoA], hot: [], waiters: [], now: t0.addingTimeInterval(15))
+        XCTAssertEqual(t.urls.count, 1)
+        tracker.poll(client: gh, repos: [repoA], hot: [repoA.slug.lowercased()], waiters: [], now: t0.addingTimeInterval(30))
+        XCTAssertEqual(t.urls.count, 2, "a repo with something running is listed every turn")
+        tracker.poll(client: gh, repos: [repoA], hot: [], waiters: [], now: t0.addingTimeInterval(200))
+        XCTAssertEqual(t.urls.count, 3)
+    }
+
+    func testTrackerPRSummary() {
+        let t = URLRouteTransport()
+        t.json("actions/runs?per_page=30", #"{"workflow_runs":[]}"#)
+        t.json("graphql", """
+        {"data":{"t0":{"pullRequest":{"title":"x","url":"https://github.com/Acme/Widget/pull/7","state":"OPEN","isDraft":false,"headRefName":"feat",
+        "commits":{"nodes":[{"commit":{"oid":"abc1234def","messageHeadline":"m","committedDate":"2026-01-01T00:00:00Z","statusCheckRollup":{"state":"PENDING","contexts":{"nodes":[
+        {"__typename":"CheckRun","name":"build","status":"COMPLETED","conclusion":"SUCCESS"},
+        {"__typename":"CheckRun","name":"test","status":"COMPLETED","conclusion":"FAILURE"},
+        {"__typename":"CheckRun","name":"e2e","status":"IN_PROGRESS","conclusion":null}]}}}}]}}}}}
+        """)
+        let tracker = RunTracker()
+        let w = waitReq(.pr, pr: 7)
+        tracker.poll(client: GitHubClient(transport: t, tokenSource: { "t" }), repos: [], hot: [], waiters: [w], now: t0)
+        let p = tracker.prEntries().first
+        XCTAssertEqual(p?.checks, WaitState.Counts(pass: 1, fail: 1, run: 1))
+        XCTAssertEqual(p?.failedChecks, ["test"])
+        XCTAssertEqual(p?.headSha, "abc1234def")
+        XCTAssertFalse(tracker.satisfied(w, now: t0), "one check is still running")
+    }
+}
