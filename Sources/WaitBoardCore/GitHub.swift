@@ -242,11 +242,13 @@ public enum Shell {
     }
 }
 
-/// Polling cadence: follows whether anything is running, and backs off when quota gets scarce.
+/// Polling cadence: follows whether anything is running, and backs off when our own spending or the account's quota gets high.
 public enum PollPolicy {
+    /// `rateFraction` is the lower of the REST and GraphQL remaining/limit ratios of the account (shared with every other tool using the token).
     public static func interval(active: Bool, rateFraction: Double?, usedThisHour: Int, activeSeconds: Int = 15, idleSeconds: Int = 60) -> TimeInterval {
         if let f = rateFraction, f <= 0.10 { return 300 }
         if usedThisHour > 650 { return 300 }
+        if let f = rateFraction, f < 0.40 { return TimeInterval(max(active ? activeSeconds : idleSeconds, 60)) }
         return TimeInterval(active ? activeSeconds : idleSeconds)
     }
 }
