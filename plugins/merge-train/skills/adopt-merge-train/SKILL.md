@@ -13,12 +13,13 @@ Files copied into the target repo (so teammates need no plugin; only the person 
 
 | Kit file | Target path | Version stamp line (first line after any frontmatter) |
 | --- | --- | --- |
-| `<kit>/train.mjs` | `tools/merge-train/train.mjs` | `// merge-train kit v<version>` (after the shebang line) |
+| `<kit>/train.mjs` | `tools/merge-train/train.mjs` | `// merge-train kit v<version>` (after the shebang line; the kit file already carries it, copy it verbatim) |
 | `<kit>/lib.mjs` | `tools/merge-train/lib.mjs` | `// merge-train kit v<version>` |
+| `<kit>/assemble.mjs` | `tools/merge-train/assemble.mjs` | `// merge-train kit v<version>` |
 | `<kit>/member-skill.md` | `.claude/skills/merge-train/SKILL.md` | `<!-- merge-train kit v<version> -->` (right after the closing `---` of the frontmatter) |
 | `<kit>/integrator-brief.md` | `.claude/skills/merge-train/integrator-brief.md` | `<!-- merge-train kit v<version> -->` (first line) |
 
-Do not copy `lib.test.mjs`. Add the stamp only on the copy, never in the kit.
+Do not copy `lib.test.mjs` or `assemble.test.mjs`. Add the stamp only on the copy, never in the kit (`train.mjs` is the one exception: its stamp lives in the kit and is bumped with each release).
 
 ## Mode detection
 
@@ -32,9 +33,13 @@ If `tools/merge-train/train.mjs` or `.github/merge-train.json` already exists in
    - Is the bottleneck real? Estimate queue and run time with `gh run list --workflow <ci> --limit 30 --json createdAt,startedAt,updatedAt` (queue = startedAt - createdAt). It is worth it when runners are few or queue time clearly exceeds run time. If not, show the numbers and recommend not adopting (see "When it is not a fit" in `<kit>/ADOPTING.md`).
    - Default branch name (`gh repo view --json defaultBranchRef`) and whether there is a deploy branch or deploy workflow.
 2. **Ask the user to confirm the settings** (must ask): base, label names, `maxMembers`, whether to deploy (branch, workflow file name, healthcheckUrl). Offer recommended values; write only after they agree.
+   Also ask about the two optional hooks (both may stay empty; empty means the same behaviour as v0.2.x):
+   - `assembleChecks`: fast commands (seconds, not minutes) the integrator runs after merging each member into the train branch, to catch what only breaks in combination or what a PR broke on its own before the full CI runs (for example migration timestamp order, a frozen-file allowlist, a type check of the touched scope). Look for existing scripts or CI steps that are fast and read-only and propose them; each command runs without a shell (no pipes or `&&`; wrap those in a script file), so tell the user to read "Trust boundary" in the plugin README. Also ask for `assembleCheckTimeoutSeconds` (default 60) and `maxDeferrals` (default 3) only if the user wants non-default values.
+   - `preBoardChecks`: commands member agents run locally before adding the label (often the same fast checks, plus whatever the repo's CI would catch that a quick local run can too). Ordinary shell syntax is fine here.
+   Any check script that does not exist yet is a separate task for the repo's maintainers; do not invent one without being asked.
 3. **Create a feature branch** (local, no need to ask), for example `chore/merge-train`.
 4. **Copy the files** per the table above, with the version stamp. If a target path already exists, ask before overwriting.
-5. **Generate `.github/merge-train.json`**: writing only non-default fields is fine, but the full form is easier to read. If it already exists, ask first.
+5. **Generate `.github/merge-train.json`**: writing only non-default fields is fine, but the full form is easier to read. Include `assembleChecks` and `preBoardChecks` only when the user chose some (an empty array is also fine). If it already exists, ask first.
 6. **Change CI** following `<kit>/ci-snippet.md`: add `types`, `if:` and concurrency to every PR-triggered workflow. List every workflow and job you will change and let the user review; do not miss jobs that occupy runners. Validate YAML with `actionlint` (if available) or `yq`.
 7. **Offline verification**: `node --check tools/merge-train/train.mjs`; `node tools/merge-train/train.mjs status` (read-only GitHub API calls).
    **Never** run `run` (it writes to GitHub).
@@ -46,6 +51,7 @@ If `tools/merge-train/train.mjs` or `.github/merge-train.json` already exists in
 
 1. Read the `<version>` stamp from each installed file (see the table). Missing stamp means "unknown (pre-stamp install)".
 2. For each file, compare the installed copy with the kit file after removing the stamp line from the installed copy. Show the user a summary: per file, same / different, and the diff for the different ones. Read `.github/merge-train.json` and report any field missing from it that the new kit supports (compare with the defaults in the plugin README); do not change the config without asking.
+   When upgrading from before v0.3.0 to v0.3.0 or later, `assemble.mjs` is a new file to copy, and the config has two new optional hooks, `assembleChecks` and `preBoardChecks`, plus `assembleCheckTimeoutSeconds` and `maxDeferrals`: explain them in two sentences, ask whether to set them (adopt step 2 wording), and leave them out if the user declines (behaviour then equals the old version). The installed `integrator-brief.md` and member skill changed too, so the integrator session and member agents must reread them.
 3. If everything is identical except stamps, say so and stop (offer to refresh the stamps only).
 4. Ask for approval before writing (must ask; list which files will be overwritten). Local edits the user made to installed files show up in the diff; point them out and let the user decide per file.
 5. On approval: create a branch, overwrite the approved files with the new kit content plus the new stamp, run the offline verification (adopt step 7), re-check `ci-snippet.md` against the repo's workflows for new requirements (report only), then follow adopt steps 9-10 for commit and PR.
