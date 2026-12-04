@@ -12,13 +12,16 @@
 //   - Green => confirm base and member heads did not move => squash-merge each member => verify base equals the train tip => (with deploy) push the deploy branch once.
 //   - Optional `assembleChecks` (fast repo commands) run after each member is merged into the train branch: a member that fails them alone is dropped,
 //     one that only fails together with earlier members is deferred to the next train (dropped after `maxDeferrals` in a row).
+//   - A PR that was dropped and gets the member label again with the same head (or only unrelated new commits) is not boarded blindly: see the drop marker below.
 //   - Red => print the failed jobs; the integrator decides who is at fault (`drop <PR>`), or `run --bisect` rebuilds with only the first half.
 //   - At most one train is open at a time, so `run` is idempotent and safe to schedule.
 //
 // Usage:
 //   node tools/merge-train/train.mjs status
 //   node tools/merge-train/train.mjs run [--dry-run [--simulate 12,34]] [--no-deploy] [--bisect]
-//   node tools/merge-train/train.mjs drop <PR> --reason "<reason>"
+//   node tools/merge-train/train.mjs drop <PR> --reason "<reason>" [--files a,b]
+//
+// Drop comments end with a machine-readable line `<!-- merge-train-drop {"v":1,"sha":"<head sha>","files":[...]} -->` (only comments by the integrator's own gh account are trusted).
 //
 // Exit codes: 0 ok (including "nothing to do" and "CI still running"); 1 error; 2 train CI is red and needs the integrator's judgement (drop or --bisect).
 import { execFileSync } from 'node:child_process';
@@ -26,11 +29,15 @@ import { existsSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node
 import path from 'node:path';
 import { assembleMembers, NO_HOOKS } from './assemble.mjs';
 import {
+  latestDropMarker,
   mustDropDeferred,
+  neutralizeMarkup,
   nextDeferCount,
   parseDeferCounts,
   pruneDeferCounts,
   renderDeferredLine,
+  renderDropMarker,
+  reboardVerdict,
   changedMembers,
   memberStillValid,
   splitForks,
@@ -213,17 +220,31 @@ function notifySession(number, reason) {
   process.stdout.write(formatNotifyLine(number, parseSession(body), reason));
 }
 
-/** @param {number} number @param {string} reason @returns {void} */
-function dropMember(number, reason) {
+/** @param {number} number @returns {{author?: {login?: string} | null, body?: string}[]} comments of a PR, oldest first */
+function prComments(number) {
+  const out = /** @type {{comments?: any[]} | null} */ (ghJson(['pr', 'view', String(number), '--repo', ctx.repo, '--json', 'comments']));
+  return out?.comments ?? [];
+}
+
+/**
+ * Remove a member from the train and tell it why. The comment ends with a machine-readable marker (head SHA at drop time, optional culprit files)
+ * that `run` reads back when the PR is labelled again.
+ * @param {number} number @param {string} reason @param {{sha?: string, files?: readonly string[]}} [opts] sha defaults to the PR's current head
+ * @returns {void}
+ */
+function dropMember(number, reason, opts = {}) {
   const { memberLabel, failedLabel } = ctx.config;
+  const sha = opts.sha ?? /** @type {string | undefined} */ (viewPr(number)?.headRefOid);
   run('gh', ['pr', 'edit', String(number), '--repo', ctx.repo, '--remove-label', memberLabel, '--add-label', failedLabel]);
   comment(
     number,
     [
-      `🚂 Merge train removed this PR: ${reason}`,
+      `🚂 Merge train removed this PR: ${neutralizeMarkup(reason)}`,
       '',
       `Removed \`${memberLabel}\` and added \`${failedLabel}\` (removing the label triggers this PR's own CI).`,
-      `After fixing it, remove \`${failedLabel}\` and add \`${memberLabel}\` again to ride the next train.`,
+      `Fix every related error (not only the one named above), push a new commit, then remove \`${failedLabel}\` and add \`${memberLabel}\` again to ride the next train.`,
+      `Re-labelling without a new commit removes this PR again at once.`,
+      ...(sha && /^[0-9a-f]{40,64}$/.test(sha) ? ['', renderDropMarker(sha, opts.files ?? [])] : []),
     ].join('\n'),
   );
   notifySession(number, reason);
@@ -352,6 +373,13 @@ function status() {
   log(`CI: ${summarizeChecks(checks)} — ${checks.map(c => `${c.name}=${c.bucket}`).join(', ')}`);
 }
 
+/** Files changed between a dropped head and the current head; null when the old head is no longer available locally. @param {string} fromSha @param {string} toSha @returns {string[] | null} */
+function changedSince(fromSha, toSha) {
+  if (fromSha === toSha) return [];
+  if (!succeeds('git', ['cat-file', '-e', `${fromSha}^{commit}`])) return null;
+  return run('git', ['diff', '--name-only', fromSha, toSha], { allowFail: true }).split('\n').filter(Boolean);
+}
+
 /**
  * @param {{dryRun: boolean, simulate: readonly number[]}} opts
  * @param {readonly number[] | null} only use only these members (for --bisect)
@@ -382,18 +410,37 @@ function buildTrain(opts, only) {
   for (const pr of stacked) {
     log(`#${pr.number} base is ${pr.baseRefName}, not ${baseBranch}; removing`);
     if (!opts.dryRun)
-      dropMember(pr.number, `Base is \`${pr.baseRefName}\`, not \`${baseBranch}\` (for stacked PRs, retarget the base or wait for the upstream merge)`);
+      dropMember(pr.number, `Base is \`${pr.baseRefName}\`, not \`${baseBranch}\` (for stacked PRs, retarget the base or wait for the upstream merge)`, { sha: pr.headRefOid });
   }
 
   const heads = new Map(onBase.map(pr => [pr.number, fetchPrHead(pr)]));
   const stale = onBase.filter(pr => heads.get(pr.number) === null);
   for (const pr of stale) log(`#${pr.number}: cannot fetch a head matching GitHub headRefOid; excluded from this train. Push again or close/reopen, then re-add the label`);
   const fresh = onBase.filter(pr => heads.get(pr.number) !== null);
+  // Re-board guard: a PR the integrator dropped earlier must have a new commit before it may ride again.
+  const reboardNotes = new Map();
+  const refused = new Set();
+  for (const pr of fresh) {
+    const marker = latestDropMarker(prComments(pr.number), ctx.selfLogin);
+    if (!marker) continue;
+    const head = /** @type {string} */ (heads.get(pr.number));
+    const verdict = reboardVerdict(marker, head, marker.files.length > 0 ? changedSince(marker.sha, head) : null);
+    if (verdict.action === 'refuse') {
+      refused.add(pr.number);
+      log(`#${pr.number} was removed at this same head ${head.slice(0, 9)} and has no new commit; removing it again`);
+      if (!opts.dryRun)
+        dropMember(pr.number, `No new commit since it was removed (head ${head.slice(0, 9)} is unchanged). Fix the problem and push before riding again.`, { sha: head, files: marker.files });
+    } else if (verdict.action === 'board-with-note') {
+      reboardNotes.set(pr.number, verdict.note);
+      log(`#${pr.number}: new commits touch none of the files it was removed for; boarding with a note`);
+    }
+  }
+  const boardable = fresh.filter(pr => !refused.has(pr.number));
   // Ancestry pre-check: if A's head is an ancestor of B's => A is covered by B, board only B.
-  const covered = computeCovered(fresh, heads, (a, b) => succeeds('git', ['merge-base', '--is-ancestor', a, b]));
+  const covered = computeCovered(boardable, heads, (a, b) => succeeds('git', ['merge-base', '--is-ancestor', a, b]));
   for (const [a, b] of covered) log(`#${a} is covered by #${b}; boarding only #${b}. The integrator closes #${a} after #${b} merges`);
 
-  const { riders, deferred } = splitRiders(fresh, covered, maxMembers);
+  const { riders, deferred } = splitRiders(boardable, covered, maxMembers);
   if (deferred.length > 0) log(`More than ${maxMembers} members; the rest ride the next train: ${deferred.map(pr => `#${pr.number}`).join(' ')}`);
 
   prepareWorkTree(base);
@@ -406,6 +453,7 @@ function buildTrain(opts, only) {
     log,
   });
   const { boarded, baseBroken } = assembled;
+  const headOf = number => /** @type {string} */ (heads.get(number));
   for (const { number, files } of assembled.conflicted) {
     const earlier = boarded.filter(m => m.number < number);
     log(`#${number} conflicts with ${baseBranch} or earlier members: ${files.join(', ')}`);
@@ -413,6 +461,7 @@ function buildTrain(opts, only) {
       dropMember(
         number,
         `Conflicts with ${baseBranch} or train members (${earlier.map(m => `#${m.number}`).join(' ') || 'none'}):\n\n\`\`\`\n${files.join('\n')}\n\`\`\`\n\nRebase onto the latest ${baseBranch}, resolve the conflicts, then ride again.`,
+        { sha: headOf(number), files },
       );
     }
   }
@@ -422,6 +471,7 @@ function buildTrain(opts, only) {
       dropMember(
         item.number,
         `Assemble check \`${item.command}\` fails on ${baseBranch} plus this PR alone:\n\n\`\`\`\n${item.output}\n\`\`\`\n\nFix it (run the same check locally), then ride again.`,
+        { sha: item.sha },
       );
   }
   if (baseBroken) log(`The assemble check \`${baseBroken.command}\` already fails on ${baseBranch}; checks were skipped for this train`);
@@ -435,7 +485,8 @@ function buildTrain(opts, only) {
         dropMember(
           item.number,
           `Passes the assemble check \`${item.command}\` alone but failed it together with other members on ${count} trains in a row, so it is removed instead of waiting forever. Rebase onto the latest ${baseBranch} (the other members may have merged since) and ride again.`,
-          );
+          { sha: item.sha },
+        );
       continue;
     }
     log(`#${item.number} deferred to the next train (passes \`${item.command}\` alone, fails together with ${item.blockedBy.map(n => `#${n}`).join(' ')}; ${count}/${config.maxDeferrals})`);
@@ -479,7 +530,10 @@ function buildTrain(opts, only) {
   for (const member of boarded)
     comment(
       member.number,
-      `🚂 Boarded merge train #${url.split('/').pop()} (${url}). When CI is green the integrator squash-merges this PR${deployHint}; do not push in the meantime (a push voids this train and it is reassembled).`,
+      [
+        `🚂 Boarded merge train #${url.split('/').pop()} (${url}). When CI is green the integrator squash-merges this PR${deployHint}; do not push in the meantime (a push voids this train and it is reassembled).`,
+        ...(reboardNotes.has(member.number) ? ['', reboardNotes.get(member.number)] : []),
+      ].join('\n'),
     );
   for (const item of waiting)
     comment(
@@ -707,7 +761,7 @@ async function tick(opts) {
   log(`Failed jobs:\n${failed.map(c => `  - ${c.name}: ${c.link}`).join('\n')}`);
   if (meta.members.length === 1) {
     if (!opts.dryRun) {
-      dropMember(meta.members[0].number, `Train #${train.number} CI failed (${failed.map(c => c.name).join(', ')}); this was the only member on the train.`);
+      dropMember(meta.members[0].number, `Train #${train.number} CI failed (${failed.map(c => c.name).join(', ')}); this was the only member on the train.`, { sha: meta.members[0].sha });
       closeTrain(train, 'CI failed; the only member was removed.');
     }
     return 0;
@@ -725,15 +779,17 @@ async function tick(opts) {
   return 2;
 }
 
-/** @param {number} number @param {string} reason @returns {void} */
-function drop(number, reason) {
-  dropMember(number, reason);
+/** @param {number} number @param {string} reason @param {readonly string[]} files culprit files for the drop marker (optional) @returns {void} */
+function drop(number, reason, files) {
   const train = findOpenTrain();
   const trusted = train ? trustedMeta(train) : null;
   const meta = trusted && 'meta' in trusted ? trusted.meta : null;
+  // The head the train verified is the one that failed; use it for the marker (a later push is a new head).
+  const sha = meta?.members.find(m => m.number === number)?.sha;
+  dropMember(number, reason, { sha, files });
   if (train && !meta && trusted && 'problem' in trusted) closeTrain(train, `#${number} was removed (${reason}) and this train's meta is not trustworthy (${trusted.problem}); the next tick reassembles.`);
   else if (train && meta && meta.members.some(m => m.number === number)) {
-    closeTrain(train, `#${number} was removed (${reason}); the next tick reassembles with the remaining members.`);
+    closeTrain(train, `#${number} was removed (${neutralizeMarkup(reason)}); the next tick reassembles with the remaining members.`);
   }
   log(`#${number} removed`);
 }
@@ -772,9 +828,9 @@ async function main() {
     }
   }
   if (args.command === 'drop') {
-    if (!isPrNumber(args.dropNumber) || !args.reason) throw new Error('Usage: drop <PR> --reason "<reason>"');
+    if (!isPrNumber(args.dropNumber) || !args.reason) throw new Error('Usage: drop <PR> --reason "<reason>" [--files a,b]');
     init();
-    drop(args.dropNumber, args.reason);
+    drop(args.dropNumber, args.reason, args.files);
     return 0;
   }
   process.stdout.write(

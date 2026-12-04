@@ -14,6 +14,9 @@ The train merges several PRs into one and runs full CI once.
 ## You are a member (default role for a normal development session)
 
 1. **Self-check locally first**: run the tests, lint and type checks for the affected scope. A red train CI drags down every PR on the same train.
+   **Pre-board checks**: if `.github/merge-train.json` has a non-empty `preBoardChecks` array, read it and run every command in it, in order, from the repo root in your own checkout (your branch, rebased on the latest `<base>`).
+   Add the label only when all of them pass; if one fails, fix it first and do not board. An empty or missing `preBoardChecks` means there is nothing extra to run.
+   These checks are fast stand-ins for the full CI (type check, frozen-file allowlist, migration order, ...); passing them does not replace the self-check above.
 2. **Open as draft and add the label**: `gh pr create --draft --label <memberLabel> ...` (for an existing PR: `gh pr edit <N> --add-label <memberLabel>`).
    With the label, the PR's own CI is skipped (workflow job conditions, see `ci-snippet.md`), so it does not occupy a runner.
    Use `--draft`: `gh` creates the PR first and adds the label afterwards, so the `opened` event fires without the label and a non-draft PR would run CI once for nothing.
@@ -27,8 +30,13 @@ The train merges several PRs into one and runs full CI once.
      -q '{state, labels: [.labels[].name], last: .comments[-1].body}'
    ```
    - `state == MERGED`: the comment reports the deploy result (when deploy is configured); verify your feature in the target environment and retire the branch.
-   - `<failedLabel>` appears: read the integrator's comment (conflicting files or failed job), fix it, push, then
+   - `<failedLabel>` appears: read the integrator's comment (conflicting files, failed assemble check or failed job) and **fix every related error, not only the one it names**:
+     run the pre-board checks and the self-check again, and look for the same kind of mistake elsewhere in your diff.
+     Then **push a new commit** and only after that
      `gh pr edit <N> --remove-label <failedLabel> --add-label <memberLabel>` to board the next train.
+     Re-labelling without a new commit is refused: the integrator remembers the head it removed (a hidden marker in its comment) and removes the PR again at once.
+   - A comment says the PR was **deferred**: nothing is wrong with the PR itself; it passes the integrator's assemble checks alone but not together with the members already on the train.
+     Do nothing, keep the label, and do not push; it rides the next train. Only after repeated deferrals does it get removed with an explanation.
 6. Draft PRs may carry the label too; the integrator marks them ready before merging. Stacked PRs (base is not `<base>`) cannot board.
 
 ## Emergency exception (hotfix)
@@ -44,7 +52,7 @@ There is one integrator at a time (a session the user designates, running on a s
 node tools/merge-train/train.mjs status            # members, open train, CI state
 node tools/merge-train/train.mjs run               # one tick (idempotent)
 node tools/merge-train/train.mjs run --bisect      # train is red and the culprit is unclear: rebuild with the first half only
-node tools/merge-train/train.mjs drop <PR> --reason "<reason>"   # remove one member and invalidate the train
+node tools/merge-train/train.mjs drop <PR> --reason "<reason>" [--files a,b]   # remove one member and invalidate the train; --files names the culprit files
 node tools/merge-train/train.mjs run --dry-run --simulate 12,34  # try a build without labels, preview conflicts
 ```
 
@@ -52,13 +60,24 @@ What `run` does:
 
 | State | Action |
 | --- | --- |
-| No open train, members exist | Merge members into the train branch in PR-number order (ancestry pre-check: a covered subset rides with its superset; conflicting members are dropped with a comment; anything beyond `maxMembers` waits for the next train), open the train PR |
+| No open train, members exist | Merge members into the train branch in PR-number order (ancestry pre-check: a covered subset rides with its superset; conflicting members are dropped with a comment; anything beyond `maxMembers` waits for the next train). A PR re-labelled with the same head it was removed at is removed again; with `assembleChecks`, each merge is followed by the checks (see below). Then open the train PR |
 | Train CI running | Do nothing; invalidate early if a member pushed |
 | Train CI green | Confirm `<base>` and member heads did not move, then `gh pr merge --squash --match-head-commit` each member, verify `<base>` equals the train tip in content, push the deploy branch and wait for workflow and healthcheck (when deploy is configured), comment on every member, close the train |
 | Train CI red | Exit code 2 with the failed jobs printed. **Read the logs to decide which member caused it** and `drop` it; use `--bisect` only when you cannot tell |
 
 To attribute a red run: check which member's diff (`gh pr diff <N> --name-only`) owns the failing test/lint file paths.
-If each member is fine alone but they fail together (schema files, migration number clashes), drop the higher-numbered PR and say so in the comment.
+If each member is fine alone but they fail together (schema files, migration number clashes), drop the higher-numbered PR and say so in the comment; when this keeps happening, add an `assembleChecks` command for that class of clash so the next train defers the latecomer automatically.
+When you drop, pass `--files` with the files you blame (from the failed log or `gh pr diff <N> --name-only`) so the re-board guard can tell whether the fix touched them.
+
+**Assemble checks** (`assembleChecks` in `.github/merge-train.json`, optional): after each member is merged into the train branch the integrator runs the listed commands in its work tree.
+On failure it resets to the state before that member and tests `<base>` plus that member alone:
+fails alone => the PR is at fault and is dropped (first lines of the output in the comment); passes alone => it is **deferred** to the next train (no `<failedLabel>`, one explanatory comment, listed in the train PR body).
+`maxDeferrals` (default 3) deferrals in a row for the same head turn into a drop, so a PR cannot wait forever.
+If the checks already fail on `<base>` itself they cannot judge anyone and are skipped for that train (noted in the train PR body).
+
+**Drop marker**: every drop comment ends with `<!-- merge-train-drop {"v":1,"sha":"<head at drop>","files":[...]} -->`.
+When a PR carries the member label again, `run` reads the newest such marker from comments by the integrator's own gh account (nobody else's are trusted):
+same head => removed again ("no new commit"); the marker lists files and none of them changed since => boards with a reminder; otherwise boards normally.
 
 When the deploy result is not success or the healthcheck is abnormal, the script marks the comment with a warning; the integrator reports to the user and does not re-push.
 

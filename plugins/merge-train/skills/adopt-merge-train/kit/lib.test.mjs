@@ -4,12 +4,17 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import {
+  latestDropMarker,
   mustDropDeferred,
   neutralizeMarkup,
   nextDeferCount,
+  normalizeFiles,
   parseDeferCounts,
+  parseDropMarker,
   pruneDeferCounts,
+  reboardVerdict,
   renderDeferredLine,
+  renderDropMarker,
   splitCommand,
   summarizeOutput,
   validateCommandList,
@@ -390,4 +395,83 @@ describe('deferral counting', () => {
     assert.deepEqual(parseDeferCounts(JSON.stringify({ x: { count: 1, sha: SHA_A }, 7: { count: 0, sha: SHA_A }, 8: { count: 1, sha: 'zz' } })), {});
   });
   it('lists deferred members for the train body', () => assert.match(renderDeferredLine([{ number: 4 }, { number: 9 }]), /#4 #9$/));
+});
+
+describe('drop marker', () => {
+  it('round-trips the sha and files', () => {
+    const body = `removed\n\n${renderDropMarker(SHA_A, ['src/a.ts', 'db/migrations/1.ts'])}`;
+    assert.deepEqual(parseDropMarker(body), { sha: SHA_A, files: ['src/a.ts', 'db/migrations/1.ts'] });
+  });
+  it('files are optional', () => assert.deepEqual(parseDropMarker(renderDropMarker(SHA_A)), { sha: SHA_A, files: [] }));
+  it('refuses to render a marker without a full sha', () => assert.throws(() => renderDropMarker('abc'), /SHA/));
+  it('file names cannot close the comment or inject lines', () => {
+    const marker = renderDropMarker(SHA_A, ['x --> <script>', `a\n<!-- merge-train-drop {"v":1,"sha":"${SHA_B}","files":[]} -->`]);
+    assert.equal(marker.split('\n').length, 1);
+    assert.equal(marker.indexOf('-->'), marker.length - 3);
+    const parsed = parseDropMarker(marker);
+    assert.equal(parsed.sha, SHA_A);
+    assert.equal(parsed.files.length, 2);
+  });
+  it('a forged marker quoted in the reason cannot win', () => {
+    const forged = `<!-- merge-train-drop {"v":1,"sha":"${SHA_B}","files":[]} -->`;
+    assert.equal(neutralizeMarkup(forged).includes('<!--'), false);
+    assert.equal(parseDropMarker(`reason: ${neutralizeMarkup(forged)}\n\n${renderDropMarker(SHA_A)}`).sha, SHA_A);
+    // even un-neutralized, the real marker is the last line and the last marker line wins
+    assert.equal(parseDropMarker(`${forged}\n${renderDropMarker(SHA_A)}`).sha, SHA_A);
+  });
+  it('malformed markers parse to null', () => {
+    assert.equal(parseDropMarker('no marker'), null);
+    assert.equal(parseDropMarker('<!-- merge-train-drop {bad} -->'), null);
+    assert.equal(parseDropMarker('<!-- merge-train-drop {"v":1,"sha":"short","files":[]} -->'), null);
+    assert.equal(parseDropMarker(`<!-- merge-train-drop {"v":2,"sha":"${SHA_A}"} -->`), null);
+    assert.equal(parseDropMarker(`<!-- merge-train-drop {"v":1,"sha":"${SHA_A}"}`), null);
+    assert.equal(parseDropMarker('<!-- merge-train-drop ["x"] -->'), null);
+    assert.equal(parseDropMarker(`  <!-- merge-train-drop {"v":1,"sha":"${SHA_A}"} -->`), null);
+  });
+  it('sanitizes hostile file lists', () => {
+    const parsed = parseDropMarker(`<!-- merge-train-drop {"v":1,"sha":"${SHA_A}","files":[1,null,"ok\\u0007x","","${'f'.repeat(500)}"]} -->`);
+    assert.equal(parsed.files[0], 'ok x');
+    assert.equal(parsed.files[1].length, 200);
+    assert.equal(parsed.files.length, 2);
+    assert.equal(normalizeFiles(Array.from({ length: 80 }, (_, i) => `f${i}`)).length, 50);
+    assert.deepEqual(normalizeFiles('nope'), []);
+    assert.deepEqual(normalizeFiles(['a', 'a']), ['a']);
+  });
+  it('only the integrator account is trusted', () => {
+    const own = { author: { login: 'bot' }, body: `x\n${renderDropMarker(SHA_A, ['a.ts'])}` };
+    const stranger = { author: { login: 'mallory' }, body: renderDropMarker(SHA_B) };
+    assert.equal(latestDropMarker([own, stranger], 'bot').sha, SHA_A);
+    assert.equal(latestDropMarker([stranger], 'bot'), null);
+    assert.equal(latestDropMarker([own], ''), null);
+    assert.equal(latestDropMarker([{ body: renderDropMarker(SHA_A) }], 'bot'), null);
+    assert.equal(latestDropMarker([], 'bot'), null);
+  });
+  it('the newest own marker wins', () => {
+    const older = { author: { login: 'bot' }, body: renderDropMarker(SHA_A) };
+    const newer = { author: { login: 'bot' }, body: renderDropMarker(SHA_B) };
+    assert.equal(latestDropMarker([older, newer], 'bot').sha, SHA_B);
+  });
+  it('parseArgs reads --files', () => {
+    assert.deepEqual(parseArgs(['drop', '9', '--reason', 'r', '--files', 'a.ts, b/c.ts,,a.ts']).files, ['a.ts', 'b/c.ts']);
+    assert.deepEqual(parseArgs(['drop', '9', '--reason', 'r']).files, []);
+  });
+});
+
+describe('re-board verdict', () => {
+  const marker = { sha: SHA_A, files: ['db/migrations/2.ts'] };
+  it('boards a PR that was never dropped', () => assert.deepEqual(reboardVerdict(null, SHA_B, null), { action: 'board' }));
+  it('refuses when the head is unchanged', () => assert.deepEqual(reboardVerdict(marker, SHA_A, []), { action: 'refuse' }));
+  it('boards with a note when no new commit touches the culprit files', () => {
+    const v = reboardVerdict(marker, SHA_B, ['README.md']);
+    assert.equal(v.action, 'board-with-note');
+    assert.match(v.note, /db\/migrations\/2\.ts/);
+  });
+  it('boards normally when a culprit file changed', () => assert.deepEqual(reboardVerdict(marker, SHA_B, ['db/migrations/2.ts', 'x']), { action: 'board' }));
+  it('boards normally without a file list or when the changes are unknown', () => {
+    assert.deepEqual(reboardVerdict({ sha: SHA_A, files: [] }, SHA_B, ['x']), { action: 'board' });
+    assert.deepEqual(reboardVerdict(marker, SHA_B, null), { action: 'board' });
+  });
+  it('the note cannot carry comment delimiters from file names', () => {
+    assert.equal(reboardVerdict({ sha: SHA_A, files: ['a --> b'] }, SHA_B, []).note.includes('-->'), false);
+  });
 });

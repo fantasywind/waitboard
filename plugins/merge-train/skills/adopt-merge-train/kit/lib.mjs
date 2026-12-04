@@ -443,7 +443,7 @@ export function mergedPrefixOf(states) {
 
 /**
  * @param {readonly string[]} argv args after the script name
- * @returns {{command: string | undefined, dryRun: boolean, deploy: boolean, bisect: boolean, simulate: number[], dropNumber: number, reason: string}}
+ * @returns {{command: string | undefined, dryRun: boolean, deploy: boolean, bisect: boolean, simulate: number[], dropNumber: number, reason: string, files: string[]}}
  */
 export function parseArgs(argv) {
   const [command, ...rest] = argv;
@@ -451,6 +451,7 @@ export function parseArgs(argv) {
   const simIndex = rest.indexOf('--simulate');
   const simulate = simIndex >= 0 ? (rest[simIndex + 1] ?? '').split(',').map(Number).filter(isPrNumber) : [];
   const reasonIndex = rest.indexOf('--reason');
+  const filesIndex = rest.indexOf('--files');
   return {
     command,
     dryRun: flag('--dry-run'),
@@ -459,6 +460,7 @@ export function parseArgs(argv) {
     simulate,
     dropNumber: Number(rest[0]),
     reason: reasonIndex >= 0 ? (rest[reasonIndex + 1] ?? '') : '',
+    files: filesIndex >= 0 ? normalizeFiles((rest[filesIndex + 1] ?? '').split(',')) : [],
   };
 }
 
@@ -521,4 +523,88 @@ export function parseDeferCounts(text) {
 /** @param {readonly {number: number}[]} deferred @returns {string} line for the train PR body */
 export function renderDeferredLine(deferred) {
   return `Deferred to the next train (each passes the assemble checks alone but not together with the members above): ${deferred.map(d => `#${d.number}`).join(' ')}`;
+}
+
+// ---------- drop marker (re-board guard) ----------
+
+export const DROP_MARKER_PREFIX = '<!-- merge-train-drop ';
+export const MAX_MARKER_FILES = 50;
+export const MAX_MARKER_FILE_LENGTH = 200;
+
+/** Clean a culprit-file list: strings only, control characters removed, capped length and count, de-duplicated. @param {unknown} list @returns {string[]} */
+export function normalizeFiles(list) {
+  if (!Array.isArray(list)) return [];
+  const cleaned = list
+    .filter(item => typeof item === 'string')
+    .map(item => sanitizeText(item, MAX_MARKER_FILE_LENGTH))
+    .filter(item => item !== '');
+  return [...new Set(cleaned)].slice(0, MAX_MARKER_FILES);
+}
+
+/**
+ * The machine-readable line the integrator appends (as the last line) to its drop comment: the head SHA at drop time and the optional culprit files.
+ * `<`, `>` and `&` are written as unicode escapes so file names can never close the HTML comment.
+ * @param {string} sha @param {readonly string[]} [files] @returns {string}
+ */
+export function renderDropMarker(sha, files = []) {
+  if (!/^[0-9a-f]{40,64}$/.test(sha)) throw new Error('drop marker needs a full commit SHA');
+  const json = JSON.stringify({ v: 1, sha, files: normalizeFiles(files) }).replace(/[<>&]/g, c => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+  return `${DROP_MARKER_PREFIX}${json} -->`;
+}
+
+/**
+ * Read the drop marker of one comment body: the last line that starts as a marker wins; anything malformed is null.
+ * @param {string} body @returns {{sha: string, files: string[]} | null}
+ */
+export function parseDropMarker(body) {
+  const lines = String(body).split('\n');
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i].replace(/\r$/, '');
+    if (!line.startsWith(DROP_MARKER_PREFIX)) continue;
+    if (!line.endsWith(' -->')) return null;
+    try {
+      const parsed = JSON.parse(line.slice(DROP_MARKER_PREFIX.length, -' -->'.length));
+      if (!isPlainObject(parsed) || parsed.v !== 1 || typeof parsed.sha !== 'string' || !/^[0-9a-f]{40,64}$/.test(parsed.sha)) return null;
+      return { sha: parsed.sha, files: normalizeFiles(parsed.files) };
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/**
+ * The newest drop marker among comments written by the integrator's own account; comments by anyone else are ignored.
+ * @param {readonly {author?: {login?: string} | null, body?: string}[]} comments oldest first @param {string} selfLogin
+ * @returns {{sha: string, files: string[]} | null}
+ */
+export function latestDropMarker(comments, selfLogin) {
+  if (!selfLogin) return null;
+  for (let i = comments.length - 1; i >= 0; i--) {
+    const c = comments[i];
+    if (c?.author?.login !== selfLogin || typeof c.body !== 'string') continue;
+    const marker = parseDropMarker(c.body);
+    if (marker) return marker;
+  }
+  return null;
+}
+
+/**
+ * Decide what to do with a PR that carries the member label again.
+ * @param {{sha: string, files: string[]} | null} marker the integrator's last drop marker on this PR
+ * @param {string} headSha current head
+ * @param {readonly string[] | null} changedFiles files changed between the dropped head and the current head; null when unknown
+ * @returns {{action: 'board'} | {action: 'refuse'} | {action: 'board-with-note', note: string}}
+ */
+export function reboardVerdict(marker, headSha, changedFiles) {
+  if (!marker) return { action: 'board' };
+  if (marker.sha === headSha) return { action: 'refuse' };
+  if (marker.files.length > 0 && changedFiles && !marker.files.some(f => changedFiles.includes(f))) {
+    const named = marker.files.slice(0, 10).map(f => `\`${neutralizeMarkup(f)}\``).join(', ');
+    return {
+      action: 'board-with-note',
+      note: `Note: this PR was removed earlier because of ${named}, and none of those files changed in the new commits. Boarding anyway; if the same error comes back it is removed again.`,
+    };
+  }
+  return { action: 'board' };
 }

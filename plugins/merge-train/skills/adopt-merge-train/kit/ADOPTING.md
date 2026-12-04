@@ -4,7 +4,7 @@ For engineers who know GitHub. Prerequisites: GitHub Actions, CI is a bottleneck
 (The `/adopt-merge-train` skill automates these steps; this file is the manual version.)
 
 1. **Copy the files** (no edits needed)
-   - `kit/train.mjs`, `kit/lib.mjs` to `tools/merge-train/`
+   - `kit/train.mjs`, `kit/lib.mjs`, `kit/assemble.mjs` to `tools/merge-train/`
    - `kit/member-skill.md` to `.claude/skills/merge-train/SKILL.md`
    - `kit/integrator-brief.md` anywhere (for example `.claude/skills/merge-train/integrator-brief.md`); fill in the worktree paths
 2. **Create `.github/merge-train.json`** (every field is optional; `deploy: null` means no deploy)
@@ -16,9 +16,17 @@ For engineers who know GitHub. Prerequisites: GitHub Actions, CI is a bottleneck
      "trainTitlePrefix": "train:",
      "trainBranchPrefix": "train/",
      "maxMembers": 8,
-     "deploy": { "branch": "staging", "workflow": null, "healthcheckUrl": null, "timeoutMinutes": 45 }
+     "deploy": { "branch": "staging", "workflow": null, "healthcheckUrl": null, "timeoutMinutes": 45 },
+     "assembleChecks": [],
+     "assembleCheckTimeoutSeconds": 60,
+     "maxDeferrals": 3,
+     "preBoardChecks": []
    }
    ```
+   `assembleChecks` and `preBoardChecks` are optional; leave them empty and the train behaves exactly as v0.2.x.
+   - `assembleChecks`: fast repo commands the integrator runs after merging each member into the train branch (for example `["node tools/merge-train-checks/migration-order.mjs"]`). A member that fails alone is dropped; one that only fails together with earlier members is deferred to the next train.
+     Each command is split into arguments and run without a shell (no pipes, `&&` or `$VAR`; put that in a script), in the integrator's work tree, with a scrubbed environment and a timeout. Read "Trust boundary" in the plugin README before enabling it.
+   - `preBoardChecks`: commands member agents run locally and must pass before adding the label (the member protocol tells them to). Same string rules, but they run in the member's own shell, so ordinary shell syntax is fine.
    Set `deploy.workflow` to the deploy workflow file name (for example `deploy.yml`) to track only that workflow; the healthcheck runs only when `healthcheckUrl` is set (it passes on a response of `OK`).
 3. **Change the CI conditions**: follow `ci-snippet.md`; add `if:` to every job, add `labeled` / `unlabeled` to `on.pull_request.types`, and adjust concurrency.
 4. **Create the labels**
