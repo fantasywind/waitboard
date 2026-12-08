@@ -218,7 +218,8 @@ public final class PhoneModel: ObservableObject {
         standaloneWarm = nil
         var prefs = Prefs(); prefs.extraRepos = extraRepos; prefs.markedTargets = Array(marked)
         Task { [weak self] in
-            let result = await Result { try await engine.round(now: now, inputs: RoundInputs(prefs: prefs), warmStart: warm) }
+            let result: Result<PhoneRound, Error>
+            do { result = .success(try await engine.round(now: now, inputs: RoundInputs(prefs: prefs), warmStart: warm)) } catch { result = .failure(error) }
             self?.queue.async {
                 guard let self else { return }
                 self.standalonePolling = false

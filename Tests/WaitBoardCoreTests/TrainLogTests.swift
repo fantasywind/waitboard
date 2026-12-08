@@ -268,7 +268,12 @@ final class TrainLogPagingTests: XCTestCase {
 
     private func fullPage(_ page: Int) -> String {
         // 100 ordinary PRs per page, all newer than the cutoff
-        "[" + (0..<100).map { pull(10_000 - page * 100 - $0, "feat", created: t0.addingTimeInterval(-Double(page * 100 + $0) * 60), closed: t0) }.joined(separator: ",") + "]"
+        let items: [String] = (0..<100).map { (i: Int) -> String in
+            let n: Int = 10_000 - page * 100 - i
+            let created: Date = t0.addingTimeInterval(-Double(page * 100 + i) * 60)
+            return pull(n, "feat", created: created, closed: t0)
+        }
+        return "[" + items.joined(separator: ",") + "]"
     }
 
     func testBackfillAsksForThirtyPagesAtMost() {

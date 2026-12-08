@@ -246,7 +246,8 @@ public final class PhoneRuntime {
         let inputs = RoundInputs(prefs: roundPrefs, manifest: ManifestMerge.union(manifests.values.compactMap { $0.sessions }, now: now), waiters: [], demand: viewers)
         let engine = self.engine
         Task { [weak self] in
-            let result = await Result { try await engine.round(now: now, inputs: inputs, warmStart: warm) }
+            let result: Result<PhoneRound, Error>
+            do { result = .success(try await engine.round(now: now, inputs: inputs, warmStart: warm)) } catch { result = .failure(error) }
             self?.queue.async { self?.finished(result, generation: gen, at: now) }
         }
     }
