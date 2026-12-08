@@ -104,9 +104,13 @@ final class LiveSealTests: XCTestCase {
         let key = LiveSeal.newKey()
         try files.write(key: key, deviceId: "phonephonephonephonephone")
         XCTAssertEqual(files.readKey(), key); XCTAssertEqual(files.readDeviceId(), "phonephonephonephonephone")
+        #if canImport(Darwin)   // backup exclusion is an Apple file attribute; Linux has no backup to stay out of
         XCTAssertTrue(files.isExcludedFromBackup(), "the key is not copied into an iCloud or computer backup")
+        #endif
         try files.write(key: LiveSeal.newKey(), deviceId: "phonephonephonephonephone")   // an atomic rewrite makes a new file: still excluded
+        #if canImport(Darwin)
         XCTAssertTrue(files.isExcludedFromBackup())
+        #endif
         try files.write(key: key, deviceId: "phonephonephonephonephone")
         XCTAssertThrowsError(try files.write(key: Data(count: 16), deviceId: "x"))
         // a file that is not exactly 32 bytes, or an empty or enormous id, is not a key: the widget draws the placeholder
