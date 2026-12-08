@@ -1,0 +1,1344 @@
+{
+  "handoff" : {
+    "backfilledAt" : "2027-01-15T08:01:00Z",
+    "deadRepos" : [
+      {
+        "name" : "Widget",
+        "owner" : "Acme"
+      }
+    ],
+    "knownJobs" : [
+
+    ],
+    "listedAt" : {
+
+    },
+    "liveSummary" : {
+
+    },
+    "queueAskedAt" : {
+      "Acme/Widget" : "2027-01-15T08:00:00Z"
+    },
+    "runnerOrgsGone" : [
+      "Acme"
+    ],
+    "runnersAskedAt" : {
+      "Acme" : "2027-01-15T08:00:00Z"
+    },
+    "tracker" : {
+      "acks" : {
+
+      },
+      "failedJobs" : {
+
+      },
+      "firstSeen" : {
+
+      },
+      "listedAt" : {
+
+      },
+      "prSnapshots" : [
+
+      ],
+      "runs" : [
+
+      ]
+    },
+    "trainAskedAt" : {
+
+    },
+    "view" : {
+      "closedPRs" : [
+        {
+          "pr" : {
+            "_0" : {
+              "name" : "Widget",
+              "owner" : "Acme"
+            },
+            "_1" : 12
+          }
+        }
+      ],
+      "discoveredTrains" : [
+
+      ],
+      "graphqlRate" : {
+        "limit" : 5000,
+        "remaining" : 4900,
+        "resetAt" : "2027-01-15T08:30:00Z"
+      },
+      "knownArchs" : {
+
+      },
+      "lastOK" : "2027-01-15T08:01:15Z",
+      "nextInterval" : 60,
+      "polledAt" : "2027-01-15T08:01:15Z",
+      "queue" : {
+        "fetchedAt" : "2027-01-15T08:01:15Z",
+        "jobs" : [
+
+        ],
+        "runnerOrgsDenied" : [
+
+        ],
+        "runners" : [
+
+        ]
+      },
+      "quota" : {
+        "limit" : 5000,
+        "remaining" : 4900,
+        "resetAt" : "2027-01-15T08:30:00Z",
+        "usedThisHour" : 6
+      },
+      "quotaLow" : false,
+      "runnerHistories" : [
+
+      ],
+      "snapshots" : [
+        {
+          "checks" : [
+            {
+              "completedAt" : "2027-01-15T07:59:30Z",
+              "name" : "build",
+              "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+              "startedAt" : "2027-01-15T07:58:00Z",
+              "status" : "pass",
+              "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+              "workflow" : "CI"
+            },
+            {
+              "completedAt" : "2027-01-15T07:59:40Z",
+              "name" : "test",
+              "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+              "startedAt" : "2027-01-15T07:58:00Z",
+              "status" : "pass",
+              "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+              "workflow" : "CI"
+            }
+          ],
+          "comments" : [
+
+          ],
+          "committedAt" : "2027-01-15T07:50:00Z",
+          "fetchedAt" : "2027-01-15T08:01:15Z",
+          "headline" : "Fix the login redirect",
+          "isDraft" : false,
+          "labels" : [
+
+          ],
+          "prOpen" : true,
+          "sha" : "sha2",
+          "target" : {
+            "branch" : {
+              "_0" : {
+                "name" : "Widget",
+                "owner" : "Acme"
+              },
+              "_1" : "feat-login"
+            }
+          }
+        }
+      ],
+      "trainData" : [
+
+      ],
+      "trainSnapshots" : [
+
+      ],
+      "waitState" : {
+        "pollInterval" : 60,
+        "prs" : [
+
+        ],
+        "rate" : {
+          "graphql" : {
+            "limit" : 5000,
+            "remaining" : 4900,
+            "resetAt" : "2027-01-15T08:30:00Z"
+          }
+        },
+        "runs" : [
+
+        ],
+        "trains" : [
+
+        ],
+        "updatedAt" : "2027-01-15T08:01:15Z",
+        "version" : 1,
+        "waits" : [
+
+        ]
+      }
+    },
+    "waiterPolledAt" : "2027-01-15T08:01:15Z",
+    "waiters" : [
+
+    ]
+  },
+  "rounds" : [
+    {
+      "at" : "2027-01-15T08:00:00Z",
+      "events" : [
+
+      ],
+      "nextInterval" : 15,
+      "requests" : [
+        "GET /orgs/Acme/actions/runners?per_page=100",
+        "GET /repos/Acme/Widget/actions/runs?per_page=30",
+        "GET /repos/Acme/Widget/actions/runs?status=in_progress&per_page=30",
+        "GET /repos/Acme/Widget/actions/runs?status=queued&per_page=30",
+        "GET /repos/Acme/Widget/contents/.github/merge-train.json",
+        "POST /graphql\nquery { t0: repository(owner: \"Acme\", name: \"Widget\") { pullRequest(number: 12) {\n  title url state isDraft headRefName labels(first: 10) { nodes { name } }\n  comments(last: 5) { nodes { body createdAt } }\n  commits(last: 1) { nodes { commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } }\nt1: repository(owner: \"Acme\", name: \"Widget\") { ref(qualifiedName: \"refs/heads/feat-login\") { target { ... on Commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } rateLimit { cost remaining limit resetAt } }"
+      ],
+      "usage" : {
+        "graphqlPointsHour" : 1,
+        "restCallsHour" : 0
+      },
+      "view" : {
+        "closedPRs" : [
+
+        ],
+        "discoveredTrains" : [
+
+        ],
+        "graphqlRate" : {
+          "limit" : 5000,
+          "remaining" : 4900,
+          "resetAt" : "2027-01-15T08:30:00Z"
+        },
+        "knownArchs" : {
+
+        },
+        "lastOK" : "2027-01-15T08:00:00Z",
+        "nextInterval" : 15,
+        "polledAt" : "2027-01-15T08:00:00Z",
+        "queue" : {
+          "fetchedAt" : "2027-01-15T08:00:00Z",
+          "jobs" : [
+
+          ],
+          "runnerOrgsDenied" : [
+
+          ],
+          "runners" : [
+
+          ]
+        },
+        "quota" : {
+          "limit" : 5000,
+          "remaining" : 4900,
+          "resetAt" : "2027-01-15T08:30:00Z",
+          "usedThisHour" : 1
+        },
+        "quotaLow" : false,
+        "runnerHistories" : [
+
+        ],
+        "snapshots" : [
+          {
+            "checks" : [
+              {
+                "name" : "build",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "startedAt" : "2027-01-15T07:58:00Z",
+                "status" : "run",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              },
+              {
+                "name" : "test",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "status" : "queue",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              }
+            ],
+            "comments" : [
+
+            ],
+            "committedAt" : "2027-01-15T07:50:00Z",
+            "fetchedAt" : "2027-01-15T08:00:00Z",
+            "headline" : "Fix the login redirect",
+            "headRef" : "feat-login",
+            "isDraft" : false,
+            "labels" : [
+
+            ],
+            "prOpen" : true,
+            "prTitle" : "Fix the login redirect",
+            "prURL" : "https://github.com/Acme/Widget/pull/12",
+            "sha" : "sha1",
+            "target" : {
+              "pr" : {
+                "_0" : {
+                  "name" : "Widget",
+                  "owner" : "Acme"
+                },
+                "_1" : 12
+              }
+            }
+          },
+          {
+            "checks" : [
+              {
+                "name" : "build",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "startedAt" : "2027-01-15T07:58:00Z",
+                "status" : "run",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              },
+              {
+                "name" : "test",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "status" : "queue",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              }
+            ],
+            "comments" : [
+
+            ],
+            "committedAt" : "2027-01-15T07:50:00Z",
+            "fetchedAt" : "2027-01-15T08:00:00Z",
+            "headline" : "Fix the login redirect",
+            "isDraft" : false,
+            "labels" : [
+
+            ],
+            "prOpen" : true,
+            "sha" : "sha1",
+            "target" : {
+              "branch" : {
+                "_0" : {
+                  "name" : "Widget",
+                  "owner" : "Acme"
+                },
+                "_1" : "feat-login"
+              }
+            }
+          }
+        ],
+        "trainData" : [
+
+        ],
+        "trainSnapshots" : [
+
+        ],
+        "waitState" : {
+          "pollInterval" : 15,
+          "prs" : [
+
+          ],
+          "rate" : {
+            "graphql" : {
+              "limit" : 5000,
+              "remaining" : 4900,
+              "resetAt" : "2027-01-15T08:30:00Z"
+            }
+          },
+          "runs" : [
+
+          ],
+          "trains" : [
+
+          ],
+          "updatedAt" : "2027-01-15T08:00:00Z",
+          "version" : 1,
+          "waits" : [
+
+          ]
+        }
+      }
+    },
+    {
+      "at" : "2027-01-15T08:00:15Z",
+      "events" : [
+        {
+          "dedupeKeys" : [
+            "Acme/Widget#12:sha1:fail"
+          ],
+          "entries" : [
+            {
+              "checkCount" : 2,
+              "dedupeKey" : "Acme/Widget#12:sha1:fail",
+              "duration" : 100,
+              "failed" : true,
+              "failedNames" : [
+                "build"
+              ],
+              "key" : "Acme/Widget#12",
+              "label" : "Widget #12",
+              "prURL" : "https://github.com/Acme/Widget/pull/12",
+              "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+              "session" : "Fix login",
+              "short" : "#12"
+            }
+          ],
+          "failCount" : 1,
+          "groupName" : "",
+          "id" : "ci-Fix login-1800000015",
+          "kind" : "ciFailed",
+          "oldestWait" : 0,
+          "passCount" : 0,
+          "queued" : 0,
+          "rowKey" : "Acme/Widget#12",
+          "sessionKey" : "Fix login",
+          "stallText" : "",
+          "thresholdMinutes" : 0,
+          "trainName" : ""
+        }
+      ],
+      "nextInterval" : 60,
+      "requests" : [
+        "GET /repos/Acme/Widget/actions/runs?per_page=30",
+        "POST /graphql\nquery { t0: repository(owner: \"Acme\", name: \"Widget\") { pullRequest(number: 12) {\n  title url state isDraft headRefName labels(first: 10) { nodes { name } }\n  comments(last: 5) { nodes { body createdAt } }\n  commits(last: 1) { nodes { commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } }\nt1: repository(owner: \"Acme\", name: \"Widget\") { ref(qualifiedName: \"refs/heads/feat-login\") { target { ... on Commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } rateLimit { cost remaining limit resetAt } }"
+      ],
+      "usage" : {
+        "graphqlPointsHour" : 2,
+        "restCallsHour" : 0
+      },
+      "view" : {
+        "closedPRs" : [
+
+        ],
+        "discoveredTrains" : [
+
+        ],
+        "graphqlRate" : {
+          "limit" : 5000,
+          "remaining" : 4900,
+          "resetAt" : "2027-01-15T08:30:00Z"
+        },
+        "knownArchs" : {
+
+        },
+        "lastOK" : "2027-01-15T08:00:15Z",
+        "nextInterval" : 60,
+        "polledAt" : "2027-01-15T08:00:15Z",
+        "queue" : {
+          "fetchedAt" : "2027-01-15T08:00:15Z",
+          "jobs" : [
+
+          ],
+          "runnerOrgsDenied" : [
+
+          ],
+          "runners" : [
+
+          ]
+        },
+        "quota" : {
+          "limit" : 5000,
+          "remaining" : 4900,
+          "resetAt" : "2027-01-15T08:30:00Z",
+          "usedThisHour" : 2
+        },
+        "quotaLow" : false,
+        "runnerHistories" : [
+
+        ],
+        "snapshots" : [
+          {
+            "checks" : [
+              {
+                "completedAt" : "2027-01-15T07:59:30Z",
+                "name" : "build",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "startedAt" : "2027-01-15T07:58:00Z",
+                "status" : "fail",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              },
+              {
+                "completedAt" : "2027-01-15T07:59:40Z",
+                "name" : "test",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "startedAt" : "2027-01-15T07:58:00Z",
+                "status" : "pass",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              }
+            ],
+            "comments" : [
+
+            ],
+            "committedAt" : "2027-01-15T07:50:00Z",
+            "fetchedAt" : "2027-01-15T08:00:15Z",
+            "headline" : "Fix the login redirect",
+            "headRef" : "feat-login",
+            "isDraft" : false,
+            "labels" : [
+
+            ],
+            "prOpen" : true,
+            "prTitle" : "Fix the login redirect",
+            "prURL" : "https://github.com/Acme/Widget/pull/12",
+            "sha" : "sha1",
+            "target" : {
+              "pr" : {
+                "_0" : {
+                  "name" : "Widget",
+                  "owner" : "Acme"
+                },
+                "_1" : 12
+              }
+            }
+          },
+          {
+            "checks" : [
+              {
+                "completedAt" : "2027-01-15T07:59:30Z",
+                "name" : "build",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "startedAt" : "2027-01-15T07:58:00Z",
+                "status" : "fail",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              },
+              {
+                "completedAt" : "2027-01-15T07:59:40Z",
+                "name" : "test",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "startedAt" : "2027-01-15T07:58:00Z",
+                "status" : "pass",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              }
+            ],
+            "comments" : [
+
+            ],
+            "committedAt" : "2027-01-15T07:50:00Z",
+            "fetchedAt" : "2027-01-15T08:00:15Z",
+            "headline" : "Fix the login redirect",
+            "isDraft" : false,
+            "labels" : [
+
+            ],
+            "prOpen" : true,
+            "sha" : "sha1",
+            "target" : {
+              "branch" : {
+                "_0" : {
+                  "name" : "Widget",
+                  "owner" : "Acme"
+                },
+                "_1" : "feat-login"
+              }
+            }
+          }
+        ],
+        "trainData" : [
+
+        ],
+        "trainSnapshots" : [
+
+        ],
+        "waitState" : {
+          "pollInterval" : 60,
+          "prs" : [
+
+          ],
+          "rate" : {
+            "graphql" : {
+              "limit" : 5000,
+              "remaining" : 4900,
+              "resetAt" : "2027-01-15T08:30:00Z"
+            }
+          },
+          "runs" : [
+
+          ],
+          "trains" : [
+
+          ],
+          "updatedAt" : "2027-01-15T08:00:15Z",
+          "version" : 1,
+          "waits" : [
+
+          ]
+        }
+      }
+    },
+    {
+      "at" : "2027-01-15T08:00:30Z",
+      "events" : [
+
+      ],
+      "nextInterval" : 60,
+      "requests" : [
+        "GET /repos/Acme/Widget/actions/runs?per_page=30",
+        "POST /graphql\nquery { t0: repository(owner: \"Acme\", name: \"Widget\") { pullRequest(number: 12) {\n  title url state isDraft headRefName labels(first: 10) { nodes { name } }\n  comments(last: 5) { nodes { body createdAt } }\n  commits(last: 1) { nodes { commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } }\nt1: repository(owner: \"Acme\", name: \"Widget\") { ref(qualifiedName: \"refs/heads/feat-login\") { target { ... on Commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } rateLimit { cost remaining limit resetAt } }"
+      ],
+      "usage" : {
+        "graphqlPointsHour" : 3,
+        "restCallsHour" : 0
+      },
+      "view" : {
+        "closedPRs" : [
+
+        ],
+        "discoveredTrains" : [
+
+        ],
+        "graphqlRate" : {
+          "limit" : 5000,
+          "remaining" : 4900,
+          "resetAt" : "2027-01-15T08:30:00Z"
+        },
+        "knownArchs" : {
+
+        },
+        "lastOK" : "2027-01-15T08:00:30Z",
+        "nextInterval" : 60,
+        "polledAt" : "2027-01-15T08:00:30Z",
+        "queue" : {
+          "fetchedAt" : "2027-01-15T08:00:30Z",
+          "jobs" : [
+
+          ],
+          "runnerOrgsDenied" : [
+
+          ],
+          "runners" : [
+
+          ]
+        },
+        "quota" : {
+          "limit" : 5000,
+          "remaining" : 4900,
+          "resetAt" : "2027-01-15T08:30:00Z",
+          "usedThisHour" : 3
+        },
+        "quotaLow" : false,
+        "runnerHistories" : [
+
+        ],
+        "snapshots" : [
+          {
+            "checks" : [
+              {
+                "completedAt" : "2027-01-15T07:59:30Z",
+                "name" : "build",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "startedAt" : "2027-01-15T07:58:00Z",
+                "status" : "fail",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              },
+              {
+                "completedAt" : "2027-01-15T07:59:40Z",
+                "name" : "test",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "startedAt" : "2027-01-15T07:58:00Z",
+                "status" : "pass",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              }
+            ],
+            "comments" : [
+
+            ],
+            "committedAt" : "2027-01-15T07:50:00Z",
+            "fetchedAt" : "2027-01-15T08:00:30Z",
+            "headline" : "Fix the login redirect",
+            "headRef" : "feat-login",
+            "isDraft" : false,
+            "labels" : [
+
+            ],
+            "prOpen" : true,
+            "prTitle" : "Fix the login redirect",
+            "prURL" : "https://github.com/Acme/Widget/pull/12",
+            "sha" : "sha1",
+            "target" : {
+              "pr" : {
+                "_0" : {
+                  "name" : "Widget",
+                  "owner" : "Acme"
+                },
+                "_1" : 12
+              }
+            }
+          },
+          {
+            "checks" : [
+              {
+                "completedAt" : "2027-01-15T07:59:30Z",
+                "name" : "build",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "startedAt" : "2027-01-15T07:58:00Z",
+                "status" : "fail",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              },
+              {
+                "completedAt" : "2027-01-15T07:59:40Z",
+                "name" : "test",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "startedAt" : "2027-01-15T07:58:00Z",
+                "status" : "pass",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              }
+            ],
+            "comments" : [
+
+            ],
+            "committedAt" : "2027-01-15T07:50:00Z",
+            "fetchedAt" : "2027-01-15T08:00:30Z",
+            "headline" : "Fix the login redirect",
+            "isDraft" : false,
+            "labels" : [
+
+            ],
+            "prOpen" : true,
+            "sha" : "sha1",
+            "target" : {
+              "branch" : {
+                "_0" : {
+                  "name" : "Widget",
+                  "owner" : "Acme"
+                },
+                "_1" : "feat-login"
+              }
+            }
+          }
+        ],
+        "trainData" : [
+
+        ],
+        "trainSnapshots" : [
+
+        ],
+        "waitState" : {
+          "pollInterval" : 60,
+          "prs" : [
+
+          ],
+          "rate" : {
+            "graphql" : {
+              "limit" : 5000,
+              "remaining" : 4900,
+              "resetAt" : "2027-01-15T08:30:00Z"
+            }
+          },
+          "runs" : [
+
+          ],
+          "trains" : [
+
+          ],
+          "updatedAt" : "2027-01-15T08:00:30Z",
+          "version" : 1,
+          "waits" : [
+
+          ]
+        }
+      }
+    },
+    {
+      "at" : "2027-01-15T08:00:45Z",
+      "events" : [
+
+      ],
+      "nextInterval" : 15,
+      "requests" : [
+        "GET /repos/Acme/Widget/actions/runs?per_page=30",
+        "POST /graphql\nquery { t0: repository(owner: \"Acme\", name: \"Widget\") { pullRequest(number: 12) {\n  title url state isDraft headRefName labels(first: 10) { nodes { name } }\n  comments(last: 5) { nodes { body createdAt } }\n  commits(last: 1) { nodes { commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } }\nt1: repository(owner: \"Acme\", name: \"Widget\") { ref(qualifiedName: \"refs/heads/feat-login\") { target { ... on Commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } rateLimit { cost remaining limit resetAt } }"
+      ],
+      "usage" : {
+        "graphqlPointsHour" : 4,
+        "restCallsHour" : 0
+      },
+      "view" : {
+        "closedPRs" : [
+
+        ],
+        "discoveredTrains" : [
+
+        ],
+        "graphqlRate" : {
+          "limit" : 5000,
+          "remaining" : 4900,
+          "resetAt" : "2027-01-15T08:30:00Z"
+        },
+        "knownArchs" : {
+
+        },
+        "lastOK" : "2027-01-15T08:00:45Z",
+        "nextInterval" : 15,
+        "polledAt" : "2027-01-15T08:00:45Z",
+        "queue" : {
+          "fetchedAt" : "2027-01-15T08:00:45Z",
+          "jobs" : [
+
+          ],
+          "runnerOrgsDenied" : [
+
+          ],
+          "runners" : [
+
+          ]
+        },
+        "quota" : {
+          "limit" : 5000,
+          "remaining" : 4900,
+          "resetAt" : "2027-01-15T08:30:00Z",
+          "usedThisHour" : 4
+        },
+        "quotaLow" : false,
+        "runnerHistories" : [
+
+        ],
+        "snapshots" : [
+          {
+            "checks" : [
+              {
+                "name" : "build",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "startedAt" : "2027-01-15T07:58:00Z",
+                "status" : "run",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              },
+              {
+                "name" : "test",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "status" : "queue",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              }
+            ],
+            "comments" : [
+
+            ],
+            "committedAt" : "2027-01-15T07:50:00Z",
+            "fetchedAt" : "2027-01-15T08:00:45Z",
+            "headline" : "Fix the login redirect",
+            "headRef" : "feat-login",
+            "isDraft" : false,
+            "labels" : [
+
+            ],
+            "prOpen" : true,
+            "prTitle" : "Fix the login redirect",
+            "prURL" : "https://github.com/Acme/Widget/pull/12",
+            "sha" : "sha2",
+            "target" : {
+              "pr" : {
+                "_0" : {
+                  "name" : "Widget",
+                  "owner" : "Acme"
+                },
+                "_1" : 12
+              }
+            }
+          },
+          {
+            "checks" : [
+              {
+                "name" : "build",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "startedAt" : "2027-01-15T07:58:00Z",
+                "status" : "run",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              },
+              {
+                "name" : "test",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "status" : "queue",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              }
+            ],
+            "comments" : [
+
+            ],
+            "committedAt" : "2027-01-15T07:50:00Z",
+            "fetchedAt" : "2027-01-15T08:00:45Z",
+            "headline" : "Fix the login redirect",
+            "isDraft" : false,
+            "labels" : [
+
+            ],
+            "prOpen" : true,
+            "sha" : "sha2",
+            "target" : {
+              "branch" : {
+                "_0" : {
+                  "name" : "Widget",
+                  "owner" : "Acme"
+                },
+                "_1" : "feat-login"
+              }
+            }
+          }
+        ],
+        "trainData" : [
+
+        ],
+        "trainSnapshots" : [
+
+        ],
+        "waitState" : {
+          "pollInterval" : 15,
+          "prs" : [
+
+          ],
+          "rate" : {
+            "graphql" : {
+              "limit" : 5000,
+              "remaining" : 4900,
+              "resetAt" : "2027-01-15T08:30:00Z"
+            }
+          },
+          "runs" : [
+
+          ],
+          "trains" : [
+
+          ],
+          "updatedAt" : "2027-01-15T08:00:45Z",
+          "version" : 1,
+          "waits" : [
+
+          ]
+        }
+      }
+    },
+    {
+      "at" : "2027-01-15T08:01:00Z",
+      "events" : [
+        {
+          "dedupeKeys" : [
+            "Acme/Widget#12:sha1:fail",
+            "Acme/Widget#12:sha2:fail"
+          ],
+          "entries" : [
+            {
+              "checkCount" : 2,
+              "dedupeKey" : "Acme/Widget#12:sha1:fail",
+              "duration" : 100,
+              "failed" : true,
+              "failedNames" : [
+                "build"
+              ],
+              "key" : "Acme/Widget#12",
+              "label" : "Widget #12",
+              "prURL" : "https://github.com/Acme/Widget/pull/12",
+              "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+              "session" : "Fix login",
+              "short" : "#12"
+            },
+            {
+              "checkCount" : 2,
+              "dedupeKey" : "Acme/Widget#12:sha2:fail",
+              "duration" : 100,
+              "failed" : true,
+              "failedNames" : [
+                "build"
+              ],
+              "key" : "Acme/Widget#12",
+              "label" : "Widget #12",
+              "prURL" : "https://github.com/Acme/Widget/pull/12",
+              "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+              "session" : "Fix login",
+              "short" : "#12"
+            }
+          ],
+          "failCount" : 2,
+          "groupName" : "",
+          "id" : "ci-Fix login-1800000015",
+          "kind" : "ciMixed",
+          "oldestWait" : 0,
+          "passCount" : 0,
+          "queued" : 0,
+          "sessionKey" : "Fix login",
+          "stallText" : "",
+          "thresholdMinutes" : 0,
+          "trainName" : ""
+        }
+      ],
+      "nextInterval" : 60,
+      "requests" : [
+        "GET /repos/Acme/Widget/actions/runs?per_page=30",
+        "POST /graphql\nquery { t0: repository(owner: \"Acme\", name: \"Widget\") { pullRequest(number: 12) {\n  title url state isDraft headRefName labels(first: 10) { nodes { name } }\n  comments(last: 5) { nodes { body createdAt } }\n  commits(last: 1) { nodes { commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } }\nt1: repository(owner: \"Acme\", name: \"Widget\") { ref(qualifiedName: \"refs/heads/feat-login\") { target { ... on Commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } rateLimit { cost remaining limit resetAt } }"
+      ],
+      "usage" : {
+        "graphqlPointsHour" : 5,
+        "restCallsHour" : 0
+      },
+      "view" : {
+        "closedPRs" : [
+
+        ],
+        "discoveredTrains" : [
+
+        ],
+        "graphqlRate" : {
+          "limit" : 5000,
+          "remaining" : 4900,
+          "resetAt" : "2027-01-15T08:30:00Z"
+        },
+        "knownArchs" : {
+
+        },
+        "lastOK" : "2027-01-15T08:01:00Z",
+        "nextInterval" : 60,
+        "polledAt" : "2027-01-15T08:01:00Z",
+        "queue" : {
+          "fetchedAt" : "2027-01-15T08:01:00Z",
+          "jobs" : [
+
+          ],
+          "runnerOrgsDenied" : [
+
+          ],
+          "runners" : [
+
+          ]
+        },
+        "quota" : {
+          "limit" : 5000,
+          "remaining" : 4900,
+          "resetAt" : "2027-01-15T08:30:00Z",
+          "usedThisHour" : 5
+        },
+        "quotaLow" : false,
+        "runnerHistories" : [
+
+        ],
+        "snapshots" : [
+          {
+            "checks" : [
+              {
+                "completedAt" : "2027-01-15T07:59:30Z",
+                "name" : "build",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "startedAt" : "2027-01-15T07:58:00Z",
+                "status" : "fail",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              },
+              {
+                "completedAt" : "2027-01-15T07:59:40Z",
+                "name" : "test",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "startedAt" : "2027-01-15T07:58:00Z",
+                "status" : "pass",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              }
+            ],
+            "comments" : [
+
+            ],
+            "committedAt" : "2027-01-15T07:50:00Z",
+            "fetchedAt" : "2027-01-15T08:01:00Z",
+            "headline" : "Fix the login redirect",
+            "headRef" : "feat-login",
+            "isDraft" : false,
+            "labels" : [
+
+            ],
+            "prOpen" : true,
+            "prTitle" : "Fix the login redirect",
+            "prURL" : "https://github.com/Acme/Widget/pull/12",
+            "sha" : "sha2",
+            "target" : {
+              "pr" : {
+                "_0" : {
+                  "name" : "Widget",
+                  "owner" : "Acme"
+                },
+                "_1" : 12
+              }
+            }
+          },
+          {
+            "checks" : [
+              {
+                "completedAt" : "2027-01-15T07:59:30Z",
+                "name" : "build",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "startedAt" : "2027-01-15T07:58:00Z",
+                "status" : "fail",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              },
+              {
+                "completedAt" : "2027-01-15T07:59:40Z",
+                "name" : "test",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "startedAt" : "2027-01-15T07:58:00Z",
+                "status" : "pass",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              }
+            ],
+            "comments" : [
+
+            ],
+            "committedAt" : "2027-01-15T07:50:00Z",
+            "fetchedAt" : "2027-01-15T08:01:00Z",
+            "headline" : "Fix the login redirect",
+            "isDraft" : false,
+            "labels" : [
+
+            ],
+            "prOpen" : true,
+            "sha" : "sha2",
+            "target" : {
+              "branch" : {
+                "_0" : {
+                  "name" : "Widget",
+                  "owner" : "Acme"
+                },
+                "_1" : "feat-login"
+              }
+            }
+          }
+        ],
+        "trainData" : [
+
+        ],
+        "trainSnapshots" : [
+
+        ],
+        "waitState" : {
+          "pollInterval" : 60,
+          "prs" : [
+
+          ],
+          "rate" : {
+            "graphql" : {
+              "limit" : 5000,
+              "remaining" : 4900,
+              "resetAt" : "2027-01-15T08:30:00Z"
+            }
+          },
+          "runs" : [
+
+          ],
+          "trains" : [
+
+          ],
+          "updatedAt" : "2027-01-15T08:01:00Z",
+          "version" : 1,
+          "waits" : [
+
+          ]
+        }
+      }
+    },
+    {
+      "at" : "2027-01-15T08:01:15Z",
+      "events" : [
+        {
+          "dedupeKeys" : [
+            "Acme/Widget#12:sha1:fail",
+            "Acme/Widget#12:sha2:fail",
+            "Acme/Widget@feat-login:sha2:pass"
+          ],
+          "entries" : [
+            {
+              "checkCount" : 2,
+              "dedupeKey" : "Acme/Widget#12:sha1:fail",
+              "duration" : 100,
+              "failed" : true,
+              "failedNames" : [
+                "build"
+              ],
+              "key" : "Acme/Widget#12",
+              "label" : "Widget #12",
+              "prURL" : "https://github.com/Acme/Widget/pull/12",
+              "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+              "session" : "Fix login",
+              "short" : "#12"
+            },
+            {
+              "checkCount" : 2,
+              "dedupeKey" : "Acme/Widget#12:sha2:fail",
+              "duration" : 100,
+              "failed" : true,
+              "failedNames" : [
+                "build"
+              ],
+              "key" : "Acme/Widget#12",
+              "label" : "Widget #12",
+              "prURL" : "https://github.com/Acme/Widget/pull/12",
+              "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+              "session" : "Fix login",
+              "short" : "#12"
+            },
+            {
+              "checkCount" : 2,
+              "dedupeKey" : "Acme/Widget@feat-login:sha2:pass",
+              "duration" : 100,
+              "failed" : false,
+              "failedNames" : [
+
+              ],
+              "key" : "Acme/Widget@feat-login",
+              "label" : "Widget feat-login",
+              "prURL" : "https://github.com/Acme/Widget/commit/sha2",
+              "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+              "session" : "Fix login",
+              "short" : "feat-login"
+            }
+          ],
+          "failCount" : 2,
+          "groupName" : "",
+          "id" : "ci-Fix login-1800000015",
+          "kind" : "ciMixed",
+          "oldestWait" : 0,
+          "passCount" : 1,
+          "queued" : 0,
+          "sessionKey" : "Fix login",
+          "stallText" : "",
+          "thresholdMinutes" : 0,
+          "trainName" : ""
+        }
+      ],
+      "nextInterval" : 60,
+      "requests" : [
+        "GET /repos/Acme/Widget/actions/runs?per_page=30",
+        "POST /graphql\nquery { t0: repository(owner: \"Acme\", name: \"Widget\") { pullRequest(number: 12) {\n  title url state isDraft headRefName labels(first: 10) { nodes { name } }\n  comments(last: 5) { nodes { body createdAt } }\n  commits(last: 1) { nodes { commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } }\nt1: repository(owner: \"Acme\", name: \"Widget\") { ref(qualifiedName: \"refs/heads/feat-login\") { target { ... on Commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } rateLimit { cost remaining limit resetAt } }"
+      ],
+      "usage" : {
+        "graphqlPointsHour" : 6,
+        "restCallsHour" : 0
+      },
+      "view" : {
+        "closedPRs" : [
+          {
+            "pr" : {
+              "_0" : {
+                "name" : "Widget",
+                "owner" : "Acme"
+              },
+              "_1" : 12
+            }
+          }
+        ],
+        "discoveredTrains" : [
+
+        ],
+        "graphqlRate" : {
+          "limit" : 5000,
+          "remaining" : 4900,
+          "resetAt" : "2027-01-15T08:30:00Z"
+        },
+        "knownArchs" : {
+
+        },
+        "lastOK" : "2027-01-15T08:01:15Z",
+        "nextInterval" : 60,
+        "polledAt" : "2027-01-15T08:01:15Z",
+        "queue" : {
+          "fetchedAt" : "2027-01-15T08:01:15Z",
+          "jobs" : [
+
+          ],
+          "runnerOrgsDenied" : [
+
+          ],
+          "runners" : [
+
+          ]
+        },
+        "quota" : {
+          "limit" : 5000,
+          "remaining" : 4900,
+          "resetAt" : "2027-01-15T08:30:00Z",
+          "usedThisHour" : 6
+        },
+        "quotaLow" : false,
+        "runnerHistories" : [
+
+        ],
+        "snapshots" : [
+          {
+            "checks" : [
+              {
+                "completedAt" : "2027-01-15T07:59:30Z",
+                "name" : "build",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "startedAt" : "2027-01-15T07:58:00Z",
+                "status" : "pass",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              },
+              {
+                "completedAt" : "2027-01-15T07:59:40Z",
+                "name" : "test",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "startedAt" : "2027-01-15T07:58:00Z",
+                "status" : "pass",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              }
+            ],
+            "comments" : [
+
+            ],
+            "committedAt" : "2027-01-15T07:50:00Z",
+            "fetchedAt" : "2027-01-15T08:01:15Z",
+            "headline" : "Fix the login redirect",
+            "isDraft" : false,
+            "labels" : [
+
+            ],
+            "prOpen" : true,
+            "sha" : "sha2",
+            "target" : {
+              "branch" : {
+                "_0" : {
+                  "name" : "Widget",
+                  "owner" : "Acme"
+                },
+                "_1" : "feat-login"
+              }
+            }
+          }
+        ],
+        "trainData" : [
+
+        ],
+        "trainSnapshots" : [
+
+        ],
+        "waitState" : {
+          "pollInterval" : 60,
+          "prs" : [
+
+          ],
+          "rate" : {
+            "graphql" : {
+              "limit" : 5000,
+              "remaining" : 4900,
+              "resetAt" : "2027-01-15T08:30:00Z"
+            }
+          },
+          "runs" : [
+
+          ],
+          "trains" : [
+
+          ],
+          "updatedAt" : "2027-01-15T08:01:15Z",
+          "version" : 1,
+          "waits" : [
+
+          ]
+        }
+      }
+    }
+  ],
+  "scenario" : "notify-dedupe"
+}

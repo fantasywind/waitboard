@@ -32,6 +32,13 @@ public struct CIRow: Identifiable, Equatable {
     public let notifyOn: Bool
     public let failureKey: String?
     public let elapsedSort: Double
+    /// Structured hints for the Live Activity summary card; nil when the board has no number to give (nothing is guessed).
+    /// Seconds until a running CI is expected to be done (median of the workflow's recent runs).
+    public var etaSeconds: TimeInterval? = nil
+    /// Architecture of the runner a queued job waits for ("ARM64", "x64"); nil when its labels name none.
+    public var runnerLabel: String? = nil
+    /// How long the oldest queued job of this CI has waited.
+    public var waitedSeconds: TimeInterval? = nil
 
     /// The PR link only when the run belongs to a PR; a direct push to a branch has none.
     public var prLinkURL: String? { prURL.flatMap { $0.contains("/pull/") ? $0 : nil } }
@@ -190,6 +197,8 @@ public struct BoardState: Equatable {
     public var runnerHistory: [String: RunnerHistory] = [:]
     public var menu: MenuStatus = .idle
     public var failureKeys: [String] = []
+    /// The account quota behind the "quota left" line; nil until GitHub has answered. A follower shows the holder's.
+    public var quota: QuotaInfo? = nil
 
     /// A train PR is riding; false when every listed PR has been dropped
     public var trainRunning: Bool { train.contains { $0.posText == Copy.trainBoarded } }

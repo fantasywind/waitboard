@@ -1,0 +1,253 @@
+{
+  "description": "TrainLogStats over a snapshot. Range filter: startedAt in [now - days, now + 60 s]. averageInterval = mean gap between consecutive departures; medianDuration over runs that ended; carriedPRs = distinct member numbers. dailyCounts: calendar days of `timeZone`, oldest first, `days` entries ending with the day of now.",
+  "now": "2027-01-15T12:00:00Z",
+  "timeZone": "UTC",
+  "repo": "acme/widget",
+  "snapshot": {
+    "schema": 1,
+    "generatedAt": "2027-01-15T12:00:00Z",
+    "repos": [
+      {
+        "repo": "acme/widget",
+        "runs": [
+          {
+            "number": 10,
+            "title": "train: #5",
+            "startedAt": "2027-01-15T11:00:00Z",
+            "outcome": "onTheRoad",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 5,
+                "title": "e",
+                "merged": false
+              }
+            ],
+            "resolved": false
+          },
+          {
+            "number": 9,
+            "title": "train: #1 #2",
+            "startedAt": "2027-01-15T09:00:00Z",
+            "outcome": "landed",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 1,
+                "title": "a",
+                "merged": true,
+                "author": "a"
+              },
+              {
+                "number": 2,
+                "title": "b",
+                "merged": true,
+                "author": "b"
+              }
+            ],
+            "resolved": true,
+            "endedAt": "2027-01-15T09:20:00Z"
+          },
+          {
+            "number": 8,
+            "title": "train: #2 #3",
+            "startedAt": "2027-01-15T05:00:00Z",
+            "outcome": "failed",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 2,
+                "title": "b",
+                "merged": false,
+                "author": "b"
+              },
+              {
+                "number": 3,
+                "title": "c",
+                "merged": false,
+                "author": "c"
+              }
+            ],
+            "resolved": true,
+            "endedAt": "2027-01-15T05:40:00Z",
+            "removed": [
+              3
+            ],
+            "reason": "lint"
+          },
+          {
+            "number": 7,
+            "title": "train: #3",
+            "startedAt": "2027-01-15T01:00:00Z",
+            "outcome": "voided",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 3,
+                "title": "c",
+                "merged": false,
+                "author": "c"
+              }
+            ],
+            "resolved": true,
+            "endedAt": "2027-01-15T01:10:00Z",
+            "reason": "changed"
+          },
+          {
+            "number": 6,
+            "title": "train: #4",
+            "startedAt": "2027-01-14T10:00:00Z",
+            "outcome": "landed",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 4,
+                "title": "d",
+                "merged": true,
+                "author": "d"
+              }
+            ],
+            "resolved": true,
+            "endedAt": "2027-01-14T10:30:00Z"
+          },
+          {
+            "number": 5,
+            "title": "train: #6",
+            "startedAt": "2027-01-12T12:00:00Z",
+            "outcome": "landed",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 6,
+                "title": "f",
+                "merged": true,
+                "author": "f"
+              }
+            ],
+            "resolved": true,
+            "endedAt": "2027-01-12T12:25:00Z"
+          },
+          {
+            "number": 4,
+            "title": "train: #7",
+            "startedAt": "2026-12-26T12:00:00Z",
+            "outcome": "landed",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 7,
+                "title": "g",
+                "merged": true,
+                "author": "g"
+              }
+            ],
+            "resolved": true,
+            "endedAt": "2026-12-26T12:15:00Z"
+          },
+          {
+            "number": 3,
+            "title": "train: #8",
+            "startedAt": "2026-12-06T12:00:00Z",
+            "outcome": "landed",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 8,
+                "title": "h",
+                "merged": true,
+                "author": "h"
+              }
+            ],
+            "resolved": true,
+            "endedAt": "2026-12-06T12:15:00Z"
+          }
+        ]
+      }
+    ]
+  },
+  "ranges": {
+    "day": {
+      "days": 1,
+      "summary": {
+        "departures": 4,
+        "landed": 1,
+        "failed": 1,
+        "voided": 1,
+        "onTheRoad": 1,
+        "averageInterval": 12000.0,
+        "medianDuration": 1200.0,
+        "carriedPRs": 4
+      },
+      "dailyCounts": [
+        4
+      ]
+    },
+    "week": {
+      "days": 7,
+      "summary": {
+        "departures": 6,
+        "landed": 3,
+        "failed": 1,
+        "voided": 1,
+        "onTheRoad": 1,
+        "averageInterval": 51120.0,
+        "medianDuration": 1500.0,
+        "carriedPRs": 6
+      },
+      "dailyCounts": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        4
+      ]
+    },
+    "month": {
+      "days": 30,
+      "summary": {
+        "departures": 7,
+        "landed": 4,
+        "failed": 1,
+        "voided": 1,
+        "onTheRoad": 1,
+        "averageInterval": 287400.0,
+        "medianDuration": 1350.0,
+        "carriedPRs": 7
+      },
+      "dailyCounts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        4
+      ]
+    }
+  }
+}

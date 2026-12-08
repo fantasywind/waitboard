@@ -1,6 +1,11 @@
 import XCTest
+#if canImport(SQLite3)
 import SQLite3
+#else
+import CSQLite
+#endif
 @testable import WaitBoardCore
+@testable import WaitBoardHost
 
 final class UsageTests: XCTestCase {
     var path = ""
@@ -38,6 +43,16 @@ final class UsageTests: XCTestCase {
         XCTAssertEqual(h.usageEvents(since: t0.addingTimeInterval(-UsageMeter.retention)).count, 2)
         h.purge(olderThanDays: 7, now: t0)
         XCTAssertEqual(h.usageEvents(since: .distantPast).count, 2, "the two hour old row is purged")
+    }
+
+    /// Shadow mode seeds the JS engine's series from `seedRows`; without the usage rows its `usedThisHour` starts at zero while the Swift meter carries the spend.
+    func testSeedRowsCarryTheUsageEvents() {
+        let h = History(path: path)
+        h.recordUsage(kind: .graphql, points: 5, category: "prGraphql", at: t0.addingTimeInterval(-60))
+        h.recordUsage(kind: .rest, points: 0, category: "runs-list", at: t0.addingTimeInterval(-30))
+        let rows = h.seedRows(since: t0.addingTimeInterval(-7200)).filter { $0.table == "usage" }
+        XCTAssertEqual(rows.count, 2)
+        XCTAssertTrue(rows.contains { $0.key == "prGraphql" && $0.data.contains("\"points\":5") && $0.data.contains("\"graphql\"") })
     }
 
     func testClearingHistoryKeepsUsage() {

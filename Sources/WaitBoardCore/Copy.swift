@@ -25,7 +25,8 @@ public enum Copy {
 
     /// "Related sessions: A, B, 1 more"; more than two names collapse into a count.
     public static func related(_ names: [String]) -> String {
-        let unique = Array(NSOrderedSet(array: names)) as? [String] ?? names
+        var seen = Set<String>()
+        let unique = names.filter { seen.insert($0).inserted }   // NSOrderedSet does not de-duplicate Swift strings on Linux
         guard !unique.isEmpty else { return "" }
         let shown = unique.count > 2 ? Array(unique.prefix(2)) + [LF("%d more", unique.count - 2)] : unique
         return LF("Related sessions: %@", shown.localizedList())

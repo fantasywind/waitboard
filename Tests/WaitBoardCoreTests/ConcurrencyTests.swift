@@ -1,4 +1,8 @@
 import XCTest
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 @testable import WaitBoardCore
 
 /// Answers by URL path, can be slow or failing per path, and records how many requests were in flight at once.

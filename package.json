@@ -1,0 +1,23 @@
+{
+  "name": "waitboard",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "packages/engine",
+    "packages/relay-crypto",
+    "packages/agent",
+    "packages/conformance",
+    "relay"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm test --workspaces --if-present",
+    "bundle:engine": "npm -w @waitboard/engine run bundle",
+    "check:bundle": "npm -w @waitboard/engine run bundle -- --check"
+  }
+}

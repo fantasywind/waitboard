@@ -1,0 +1,1096 @@
+{
+  "suite": "v1",
+  "cases": [
+    {
+      "name": "views are strictly increasing in (vaultEpoch, leaseEpoch, seq), one record per type",
+      "requirements": [
+        11
+      ],
+      "description": "equal and lower marks are stale; a handoff has its own record",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "steps": [
+            {
+              "op": "check",
+              "header": {
+                "type": 1,
+                "vaultEpoch": 1,
+                "leaseEpoch": 2,
+                "seq": 5,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "applied",
+              "header": {
+                "type": 1,
+                "vaultEpoch": 1,
+                "leaseEpoch": 2,
+                "seq": 5,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              }
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 1,
+                "vaultEpoch": 1,
+                "leaseEpoch": 2,
+                "seq": 5,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 1,
+                "vaultEpoch": 1,
+                "leaseEpoch": 2,
+                "seq": 4,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 1,
+                "vaultEpoch": 1,
+                "leaseEpoch": 1,
+                "seq": 99,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 1,
+                "vaultEpoch": 1,
+                "leaseEpoch": 2,
+                "seq": 6,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 1,
+                "vaultEpoch": 1,
+                "leaseEpoch": 3,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 2,
+                "vaultEpoch": 1,
+                "leaseEpoch": 1,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true
+              },
+              {
+                "ok": true
+              },
+              {
+                "ok": false,
+                "error": "staleSequence"
+              },
+              {
+                "ok": false,
+                "error": "staleSequence"
+              },
+              {
+                "ok": false,
+                "error": "staleSequence"
+              },
+              {
+                "ok": true
+              },
+              {
+                "ok": true
+              },
+              {
+                "ok": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "clock based seq: refused more than one day ahead before anything is recorded, never below the persisted floor",
+      "requirements": [
+        11
+      ],
+      "description": "manifest (4) and deviceMeta (7) keep a floor per (epoch, type, sender)",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "steps": [
+            {
+              "op": "acceptNotOlder",
+              "header": {
+                "type": 4,
+                "vaultEpoch": 1,
+                "leaseEpoch": 1,
+                "seq": 1800086400001,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "epoch": 1
+            },
+            {
+              "op": "report",
+              "report": [
+                "receiverRecord"
+              ]
+            },
+            {
+              "op": "acceptNotOlder",
+              "header": {
+                "type": 4,
+                "vaultEpoch": 1,
+                "leaseEpoch": 1,
+                "seq": 1800086400000,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "epoch": 1
+            },
+            {
+              "op": "acceptNotOlder",
+              "header": {
+                "type": 4,
+                "vaultEpoch": 1,
+                "leaseEpoch": 1,
+                "seq": 1800086399999,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "epoch": 1
+            },
+            {
+              "op": "acceptNotOlder",
+              "header": {
+                "type": 4,
+                "vaultEpoch": 1,
+                "leaseEpoch": 1,
+                "seq": 1800086400000,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "epoch": 1
+            },
+            {
+              "op": "acceptNotOlder",
+              "header": {
+                "type": 7,
+                "vaultEpoch": 1,
+                "leaseEpoch": 1,
+                "seq": 1800000000000,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "epoch": 1
+            },
+            {
+              "op": "report",
+              "report": [
+                "receiverRecord"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": false,
+                "error": "futureDated"
+              },
+              {
+                "ok": true,
+                "receiverRecord": null
+              },
+              {
+                "ok": true
+              },
+              {
+                "ok": false,
+                "error": "staleSequence"
+              },
+              {
+                "ok": true
+              },
+              {
+                "ok": true
+              },
+              {
+                "ok": true,
+                "receiverRecord": {
+                  "version": 3,
+                  "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                  "last": {},
+                  "floor": {
+                    "1:4:2tei6gypxc7gdeehpngbuzzi6a": 1800086400000,
+                    "1:7:2tei6gypxc7gdeehpngbuzzi6a": 1800000000000
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "every type must carry the vault epoch the device holds",
+      "requirements": [
+        9
+      ],
+      "description": "both an older and a newer epoch are refused, for every object type",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "steps": [
+            {
+              "op": "check",
+              "header": {
+                "type": 1,
+                "vaultEpoch": 2,
+                "leaseEpoch": 1,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 1,
+                "vaultEpoch": 0,
+                "leaseEpoch": 1,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 2,
+                "vaultEpoch": 2,
+                "leaseEpoch": 1,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 2,
+                "vaultEpoch": 0,
+                "leaseEpoch": 1,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 3,
+                "vaultEpoch": 2,
+                "leaseEpoch": 1,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 3,
+                "vaultEpoch": 0,
+                "leaseEpoch": 1,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 4,
+                "vaultEpoch": 2,
+                "leaseEpoch": 1,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 4,
+                "vaultEpoch": 0,
+                "leaseEpoch": 1,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 5,
+                "vaultEpoch": 2,
+                "leaseEpoch": 1,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 5,
+                "vaultEpoch": 0,
+                "leaseEpoch": 1,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 6,
+                "vaultEpoch": 2,
+                "leaseEpoch": 1,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 6,
+                "vaultEpoch": 0,
+                "leaseEpoch": 1,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 7,
+                "vaultEpoch": 2,
+                "leaseEpoch": 1,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 7,
+                "vaultEpoch": 0,
+                "leaseEpoch": 1,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": false,
+                "error": "unknownVaultEpoch"
+              },
+              {
+                "ok": false,
+                "error": "unknownVaultEpoch"
+              },
+              {
+                "ok": false,
+                "error": "unknownVaultEpoch"
+              },
+              {
+                "ok": false,
+                "error": "unknownVaultEpoch"
+              },
+              {
+                "ok": false,
+                "error": "unknownVaultEpoch"
+              },
+              {
+                "ok": false,
+                "error": "unknownVaultEpoch"
+              },
+              {
+                "ok": false,
+                "error": "unknownVaultEpoch"
+              },
+              {
+                "ok": false,
+                "error": "unknownVaultEpoch"
+              },
+              {
+                "ok": false,
+                "error": "unknownVaultEpoch"
+              },
+              {
+                "ok": false,
+                "error": "unknownVaultEpoch"
+              },
+              {
+                "ok": false,
+                "error": "unknownVaultEpoch"
+              },
+              {
+                "ok": false,
+                "error": "unknownVaultEpoch"
+              },
+              {
+                "ok": false,
+                "error": "unknownVaultEpoch"
+              },
+              {
+                "ok": false,
+                "error": "unknownVaultEpoch"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "sender rules: trusted sender, current holder for views and handoffs, any trusted sender for events",
+      "requirements": [
+        10
+      ],
+      "description": "the check order is sender, holder, epoch",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "steps": [
+            {
+              "op": "check",
+              "header": {
+                "type": 1,
+                "vaultEpoch": 1,
+                "leaseEpoch": 1,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 1,
+                "vaultEpoch": 1,
+                "leaseEpoch": 1,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "kxv7oiqvfyl74jolh4a7olac2y",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 1,
+                "vaultEpoch": 1,
+                "leaseEpoch": 1,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": null,
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 2,
+                "vaultEpoch": 1,
+                "leaseEpoch": 1,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "kxv7oiqvfyl74jolh4a7olac2y",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 3,
+                "vaultEpoch": 1,
+                "leaseEpoch": 1,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": null,
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 3,
+                "vaultEpoch": 1,
+                "leaseEpoch": 1,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "kxv7oiqvfyl74jolh4a7olac2y",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 3,
+                "vaultEpoch": 1,
+                "leaseEpoch": 1,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 1,
+                "vaultEpoch": 1,
+                "leaseEpoch": 1,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": false,
+                "error": "untrustedSender"
+              },
+              {
+                "ok": false,
+                "error": "notHolder"
+              },
+              {
+                "ok": false,
+                "error": "notHolder"
+              },
+              {
+                "ok": false,
+                "error": "notHolder"
+              },
+              {
+                "ok": true
+              },
+              {
+                "ok": true
+              },
+              {
+                "ok": false,
+                "error": "untrustedSender"
+              },
+              {
+                "ok": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "counter ceiling: a leaseEpoch or counter seq above 2^40 is refused and never written",
+      "requirements": [
+        12
+      ],
+      "description": "exactly 2^40 is still accepted",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "steps": [
+            {
+              "op": "check",
+              "header": {
+                "type": 1,
+                "vaultEpoch": 1,
+                "leaseEpoch": 1099511627777,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 1,
+                "vaultEpoch": 1,
+                "leaseEpoch": 1,
+                "seq": 1099511627777,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "applied",
+              "header": {
+                "type": 1,
+                "vaultEpoch": 1,
+                "leaseEpoch": 1099511627777,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              }
+            },
+            {
+              "op": "applied",
+              "header": {
+                "type": 2,
+                "vaultEpoch": 1,
+                "leaseEpoch": 1,
+                "seq": 1099511627777,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              }
+            },
+            {
+              "op": "report",
+              "report": [
+                "receiverRecord"
+              ]
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 1,
+                "vaultEpoch": 1,
+                "leaseEpoch": 1099511627776,
+                "seq": 1099511627776,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": false,
+                "error": "outOfRange"
+              },
+              {
+                "ok": false,
+                "error": "outOfRange"
+              },
+              {
+                "ok": false,
+                "error": "outOfRange"
+              },
+              {
+                "ok": false,
+                "error": "outOfRange"
+              },
+              {
+                "ok": true,
+                "receiverRecord": null
+              },
+              {
+                "ok": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "the receiver record is version 3, bound to the relay, and survives a restart",
+      "requirements": [
+        13
+      ],
+      "description": "the wire form is compared, which pins storage compatibility",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "steps": [
+            {
+              "op": "applied",
+              "header": {
+                "type": 1,
+                "vaultEpoch": 1,
+                "leaseEpoch": 2,
+                "seq": 5,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              }
+            },
+            {
+              "op": "report",
+              "report": [
+                "receiverRecord"
+              ]
+            },
+            {
+              "op": "restart"
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 1,
+                "vaultEpoch": 1,
+                "leaseEpoch": 2,
+                "seq": 5,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "check",
+              "header": {
+                "type": 1,
+                "vaultEpoch": 1,
+                "leaseEpoch": 2,
+                "seq": 6,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            },
+            {
+              "op": "applied",
+              "header": {
+                "type": 2,
+                "vaultEpoch": 1,
+                "leaseEpoch": 3,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              }
+            },
+            {
+              "op": "report",
+              "report": [
+                "receiverRecord"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true
+              },
+              {
+                "ok": true,
+                "receiverRecord": {
+                  "version": 3,
+                  "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                  "last": {
+                    "1": [
+                      1,
+                      2,
+                      5
+                    ]
+                  },
+                  "floor": {}
+                }
+              },
+              {
+                "ok": true
+              },
+              {
+                "ok": false,
+                "error": "staleSequence"
+              },
+              {
+                "ok": true
+              },
+              {
+                "ok": true
+              },
+              {
+                "ok": true,
+                "receiverRecord": {
+                  "version": 3,
+                  "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                  "last": {
+                    "1": [
+                      1,
+                      2,
+                      5
+                    ],
+                    "2": [
+                      1,
+                      3,
+                      1
+                    ]
+                  },
+                  "floor": {}
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

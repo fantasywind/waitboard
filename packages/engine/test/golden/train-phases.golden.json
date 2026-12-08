@@ -1,0 +1,768 @@
+{
+  "handoff" : {
+    "backfilledAt" : "2027-01-15T08:40:00Z",
+    "deadRepos" : [
+
+    ],
+    "knownJobs" : [
+
+    ],
+    "listedAt" : {
+
+    },
+    "liveSummary" : {
+
+    },
+    "queueAskedAt" : {
+
+    },
+    "runnerOrgsGone" : [
+
+    ],
+    "runnersAskedAt" : {
+
+    },
+    "tracker" : {
+      "acks" : {
+
+      },
+      "failedJobs" : {
+
+      },
+      "firstSeen" : {
+
+      },
+      "listedAt" : {
+
+      },
+      "prSnapshots" : [
+
+      ],
+      "runs" : [
+
+      ]
+    },
+    "trainAskedAt" : {
+      "acme/widget" : "2027-01-15T08:40:00Z"
+    },
+    "view" : {
+      "closedPRs" : [
+
+      ],
+      "discoveredTrains" : [
+
+      ],
+      "knownArchs" : {
+
+      },
+      "lastOK" : "2027-01-15T08:40:00Z",
+      "nextInterval" : 60,
+      "polledAt" : "2027-01-15T08:40:00Z",
+      "queue" : {
+        "fetchedAt" : "2027-01-15T08:40:00Z",
+        "jobs" : [
+
+        ],
+        "runnerOrgsDenied" : [
+
+        ],
+        "runners" : [
+
+        ]
+      },
+      "quotaLow" : false,
+      "runnerHistories" : [
+
+      ],
+      "snapshots" : [
+
+      ],
+      "trainData" : [
+        {
+          "closedFetchedAt" : "2027-01-15T08:00:00Z",
+          "commentAuthor" : "train-bot",
+          "configInvalid" : false,
+          "driver" : "train-bot",
+          "fetchedAt" : "2027-01-15T08:40:00Z",
+          "lastRelease" : "2027-01-15T08:02:30Z",
+          "passengers" : [
+            {
+              "author" : "dev",
+              "number" : 9,
+              "title" : "Change 9",
+              "updatedAt" : "2027-01-15T07:55:00Z",
+              "url" : "https://github.com/Acme/Widget/pull/9"
+            }
+          ],
+          "readable" : true,
+          "releaseIsDeploy" : true,
+          "removed" : [
+
+          ],
+          "repo" : "Acme/Widget"
+        }
+      ],
+      "trainSnapshots" : [
+
+      ],
+      "waitState" : {
+        "pollInterval" : 60,
+        "prs" : [
+
+        ],
+        "rate" : {
+
+        },
+        "runs" : [
+
+        ],
+        "trains" : [
+          {
+            "driver" : "train-bot",
+            "lastActivityAt" : "2027-01-15T08:02:30Z",
+            "lastReleaseAt" : "2027-01-15T08:02:30Z",
+            "phase" : "waiting",
+            "readable" : true,
+            "releaseIsDeploy" : true,
+            "removed" : 0,
+            "repo" : "Acme/Widget",
+            "stalled" : true,
+            "waiting" : 1
+          }
+        ],
+        "updatedAt" : "2027-01-15T08:40:00Z",
+        "version" : 1,
+        "waits" : [
+
+        ]
+      }
+    },
+    "waiterPolledAt" : "2027-01-15T08:40:00Z",
+    "waiters" : [
+
+    ]
+  },
+  "rounds" : [
+    {
+      "at" : "2027-01-15T08:00:00Z",
+      "events" : [
+
+      ],
+      "nextInterval" : 60,
+      "requests" : [
+        "GET /repos/Acme/Widget/branches/staging",
+        "GET /repos/Acme/Widget/issues/comments?sort=created&direction=desc&per_page=30",
+        "GET /repos/Acme/Widget/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=30",
+        "GET /repos/Acme/Widget/pulls?state=open&base=main&per_page=100&page=1"
+      ],
+      "usage" : {
+        "graphqlPointsHour" : 0,
+        "restCallsHour" : 3
+      },
+      "view" : {
+        "closedPRs" : [
+
+        ],
+        "discoveredTrains" : [
+
+        ],
+        "knownArchs" : {
+
+        },
+        "lastOK" : "2027-01-15T08:00:00Z",
+        "nextInterval" : 60,
+        "polledAt" : "2027-01-15T08:00:00Z",
+        "queue" : {
+          "fetchedAt" : "2027-01-15T08:00:00Z",
+          "jobs" : [
+
+          ],
+          "runnerOrgsDenied" : [
+
+          ],
+          "runners" : [
+
+          ]
+        },
+        "quotaLow" : false,
+        "runnerHistories" : [
+
+        ],
+        "snapshots" : [
+
+        ],
+        "trainData" : [
+          {
+            "closedFetchedAt" : "2027-01-15T08:00:00Z",
+            "commentAuthor" : "train-bot",
+            "configInvalid" : false,
+            "driver" : "train-bot",
+            "fetchedAt" : "2027-01-15T08:00:00Z",
+            "lastComment" : "2027-01-15T07:59:00Z",
+            "passengers" : [
+              {
+                "author" : "dev",
+                "number" : 7,
+                "title" : "Change 7",
+                "updatedAt" : "2027-01-15T07:55:00Z",
+                "url" : "https://github.com/Acme/Widget/pull/7"
+              },
+              {
+                "author" : "dev",
+                "number" : 8,
+                "title" : "Change 8",
+                "updatedAt" : "2027-01-15T07:55:00Z",
+                "url" : "https://github.com/Acme/Widget/pull/8"
+              }
+            ],
+            "readable" : true,
+            "releaseIsDeploy" : false,
+            "removed" : [
+
+            ],
+            "repo" : "Acme/Widget"
+          }
+        ],
+        "trainSnapshots" : [
+
+        ],
+        "waitState" : {
+          "pollInterval" : 60,
+          "prs" : [
+
+          ],
+          "rate" : {
+
+          },
+          "runs" : [
+
+          ],
+          "trains" : [
+            {
+              "driver" : "train-bot",
+              "lastActivityAt" : "2027-01-15T07:59:00Z",
+              "phase" : "waiting",
+              "readable" : true,
+              "releaseIsDeploy" : false,
+              "removed" : 0,
+              "repo" : "Acme/Widget",
+              "stalled" : false,
+              "waiting" : 2
+            }
+          ],
+          "updatedAt" : "2027-01-15T08:00:00Z",
+          "version" : 1,
+          "waits" : [
+
+          ]
+        }
+      }
+    },
+    {
+      "at" : "2027-01-15T08:01:00Z",
+      "events" : [
+
+      ],
+      "nextInterval" : 60,
+      "requests" : [
+        "GET /repos/Acme/Widget/branches/staging",
+        "GET /repos/Acme/Widget/commits/train-sha-200/check-runs?per_page=100",
+        "GET /repos/Acme/Widget/issues/comments?sort=created&direction=desc&per_page=30",
+        "GET /repos/Acme/Widget/pulls?state=open&base=main&per_page=100&page=1"
+      ],
+      "usage" : {
+        "graphqlPointsHour" : 0,
+        "restCallsHour" : 6
+      },
+      "view" : {
+        "closedPRs" : [
+
+        ],
+        "discoveredTrains" : [
+
+        ],
+        "knownArchs" : {
+
+        },
+        "lastOK" : "2027-01-15T08:01:00Z",
+        "nextInterval" : 60,
+        "polledAt" : "2027-01-15T08:01:00Z",
+        "queue" : {
+          "fetchedAt" : "2027-01-15T08:01:00Z",
+          "jobs" : [
+
+          ],
+          "runnerOrgsDenied" : [
+
+          ],
+          "runners" : [
+
+          ]
+        },
+        "quotaLow" : false,
+        "runnerHistories" : [
+
+        ],
+        "snapshots" : [
+
+        ],
+        "trainData" : [
+          {
+            "ci" : {
+              "done" : 1,
+              "failed" : 0,
+              "total" : 2
+            },
+            "closedFetchedAt" : "2027-01-15T08:00:00Z",
+            "commentAuthor" : "train-bot",
+            "configInvalid" : false,
+            "driver" : "train-bot",
+            "fetchedAt" : "2027-01-15T08:01:00Z",
+            "lastComment" : "2027-01-15T07:59:00Z",
+            "passengers" : [
+              {
+                "author" : "dev",
+                "number" : 7,
+                "title" : "Change 7",
+                "updatedAt" : "2027-01-15T07:55:00Z",
+                "url" : "https://github.com/Acme/Widget/pull/7"
+              },
+              {
+                "author" : "dev",
+                "number" : 8,
+                "title" : "Change 8",
+                "updatedAt" : "2027-01-15T07:55:00Z",
+                "url" : "https://github.com/Acme/Widget/pull/8"
+              }
+            ],
+            "readable" : true,
+            "releaseIsDeploy" : false,
+            "removed" : [
+
+            ],
+            "repo" : "Acme/Widget",
+            "train" : {
+              "author" : "train-bot",
+              "headSha" : "train-sha-200",
+              "members" : [
+                7,
+                8
+              ],
+              "number" : 200,
+              "title" : "train: 2 changes",
+              "updatedAt" : "2027-01-15T07:55:00Z",
+              "url" : "https://github.com/Acme/Widget/pull/200"
+            }
+          }
+        ],
+        "trainSnapshots" : [
+
+        ],
+        "waitState" : {
+          "pollInterval" : 60,
+          "prs" : [
+
+          ],
+          "rate" : {
+
+          },
+          "runs" : [
+
+          ],
+          "trains" : [
+            {
+              "ciDone" : 1,
+              "ciTotal" : 2,
+              "driver" : "train-bot",
+              "lastActivityAt" : "2027-01-15T07:59:00Z",
+              "membersMerged" : 0,
+              "membersTotal" : 2,
+              "phase" : "ci",
+              "readable" : true,
+              "releaseIsDeploy" : false,
+              "removed" : 0,
+              "repo" : "Acme/Widget",
+              "stalled" : false,
+              "trainPR" : 200,
+              "trainURL" : "https://github.com/Acme/Widget/pull/200",
+              "waiting" : 2
+            }
+          ],
+          "updatedAt" : "2027-01-15T08:01:00Z",
+          "version" : 1,
+          "waits" : [
+
+          ]
+        }
+      }
+    },
+    {
+      "at" : "2027-01-15T08:02:00Z",
+      "events" : [
+
+      ],
+      "nextInterval" : 60,
+      "requests" : [
+        "GET /repos/Acme/Widget/branches/staging",
+        "GET /repos/Acme/Widget/commits/train-sha-200/check-runs?per_page=100",
+        "GET /repos/Acme/Widget/issues/comments?sort=created&direction=desc&per_page=30",
+        "GET /repos/Acme/Widget/pulls?state=open&base=main&per_page=100&page=1"
+      ],
+      "usage" : {
+        "graphqlPointsHour" : 0,
+        "restCallsHour" : 9
+      },
+      "view" : {
+        "closedPRs" : [
+
+        ],
+        "discoveredTrains" : [
+
+        ],
+        "knownArchs" : {
+
+        },
+        "lastOK" : "2027-01-15T08:02:00Z",
+        "nextInterval" : 60,
+        "polledAt" : "2027-01-15T08:02:00Z",
+        "queue" : {
+          "fetchedAt" : "2027-01-15T08:02:00Z",
+          "jobs" : [
+
+          ],
+          "runnerOrgsDenied" : [
+
+          ],
+          "runners" : [
+
+          ]
+        },
+        "quotaLow" : false,
+        "runnerHistories" : [
+
+        ],
+        "snapshots" : [
+
+        ],
+        "trainData" : [
+          {
+            "ci" : {
+              "done" : 2,
+              "failed" : 0,
+              "finishedAt" : "2027-01-15T08:01:00Z",
+              "total" : 2
+            },
+            "closedFetchedAt" : "2027-01-15T08:00:00Z",
+            "commentAuthor" : "train-bot",
+            "configInvalid" : false,
+            "driver" : "train-bot",
+            "fetchedAt" : "2027-01-15T08:02:00Z",
+            "lastComment" : "2027-01-15T07:59:00Z",
+            "passengers" : [
+              {
+                "author" : "dev",
+                "number" : 7,
+                "title" : "Change 7",
+                "updatedAt" : "2027-01-15T07:55:00Z",
+                "url" : "https://github.com/Acme/Widget/pull/7"
+              },
+              {
+                "author" : "dev",
+                "number" : 8,
+                "title" : "Change 8",
+                "updatedAt" : "2027-01-15T07:55:00Z",
+                "url" : "https://github.com/Acme/Widget/pull/8"
+              }
+            ],
+            "readable" : true,
+            "releaseIsDeploy" : false,
+            "removed" : [
+
+            ],
+            "repo" : "Acme/Widget",
+            "train" : {
+              "author" : "train-bot",
+              "headSha" : "train-sha-200",
+              "members" : [
+                7,
+                8
+              ],
+              "number" : 200,
+              "title" : "train: 2 changes",
+              "updatedAt" : "2027-01-15T07:55:00Z",
+              "url" : "https://github.com/Acme/Widget/pull/200"
+            }
+          }
+        ],
+        "trainSnapshots" : [
+
+        ],
+        "waitState" : {
+          "pollInterval" : 60,
+          "prs" : [
+
+          ],
+          "rate" : {
+
+          },
+          "runs" : [
+
+          ],
+          "trains" : [
+            {
+              "ciDone" : 2,
+              "ciTotal" : 2,
+              "driver" : "train-bot",
+              "lastActivityAt" : "2027-01-15T08:01:00Z",
+              "membersMerged" : 0,
+              "membersTotal" : 2,
+              "phase" : "merging",
+              "readable" : true,
+              "releaseIsDeploy" : false,
+              "removed" : 0,
+              "repo" : "Acme/Widget",
+              "stalled" : false,
+              "trainPR" : 200,
+              "trainURL" : "https://github.com/Acme/Widget/pull/200",
+              "waiting" : 2
+            }
+          ],
+          "updatedAt" : "2027-01-15T08:02:00Z",
+          "version" : 1,
+          "waits" : [
+
+          ]
+        }
+      }
+    },
+    {
+      "at" : "2027-01-15T08:03:00Z",
+      "events" : [
+
+      ],
+      "nextInterval" : 60,
+      "requests" : [
+        "GET /repos/Acme/Widget/branches/staging",
+        "GET /repos/Acme/Widget/pulls?state=open&base=main&per_page=100&page=1"
+      ],
+      "usage" : {
+        "graphqlPointsHour" : 0,
+        "restCallsHour" : 11
+      },
+      "view" : {
+        "closedPRs" : [
+
+        ],
+        "discoveredTrains" : [
+
+        ],
+        "knownArchs" : {
+
+        },
+        "lastOK" : "2027-01-15T08:03:00Z",
+        "nextInterval" : 60,
+        "polledAt" : "2027-01-15T08:03:00Z",
+        "queue" : {
+          "fetchedAt" : "2027-01-15T08:03:00Z",
+          "jobs" : [
+
+          ],
+          "runnerOrgsDenied" : [
+
+          ],
+          "runners" : [
+
+          ]
+        },
+        "quotaLow" : false,
+        "runnerHistories" : [
+
+        ],
+        "snapshots" : [
+
+        ],
+        "trainData" : [
+          {
+            "closedFetchedAt" : "2027-01-15T08:00:00Z",
+            "commentAuthor" : "train-bot",
+            "configInvalid" : false,
+            "driver" : "train-bot",
+            "fetchedAt" : "2027-01-15T08:03:00Z",
+            "lastRelease" : "2027-01-15T08:02:30Z",
+            "passengers" : [
+
+            ],
+            "readable" : true,
+            "releaseIsDeploy" : true,
+            "removed" : [
+
+            ],
+            "repo" : "Acme/Widget"
+          }
+        ],
+        "trainSnapshots" : [
+
+        ],
+        "waitState" : {
+          "pollInterval" : 60,
+          "prs" : [
+
+          ],
+          "rate" : {
+
+          },
+          "runs" : [
+
+          ],
+          "trains" : [
+            {
+              "driver" : "train-bot",
+              "lastActivityAt" : "2027-01-15T08:02:30Z",
+              "lastReleaseAt" : "2027-01-15T08:02:30Z",
+              "phase" : "released",
+              "readable" : true,
+              "releaseIsDeploy" : true,
+              "removed" : 0,
+              "repo" : "Acme/Widget",
+              "stalled" : false,
+              "waiting" : 0
+            }
+          ],
+          "updatedAt" : "2027-01-15T08:03:00Z",
+          "version" : 1,
+          "waits" : [
+
+          ]
+        }
+      }
+    },
+    {
+      "at" : "2027-01-15T08:40:00Z",
+      "events" : [
+        {
+          "dedupeKeys" : [
+
+          ],
+          "entries" : [
+
+          ],
+          "failCount" : 0,
+          "groupName" : "",
+          "id" : "train-stalled-acme/widget",
+          "kind" : "trainStalled",
+          "oldestWait" : 0,
+          "passCount" : 0,
+          "queued" : 0,
+          "rowKey" : "acme/widget",
+          "sessionKey" : "",
+          "stallText" : "Integrator may have stopped · Last activity 37 min ago · Driver train-bot",
+          "thresholdMinutes" : 0,
+          "trainName" : "Widget"
+        }
+      ],
+      "nextInterval" : 60,
+      "requests" : [
+        "GET /repos/Acme/Widget/branches/staging",
+        "GET /repos/Acme/Widget/issues/comments?sort=created&direction=desc&per_page=30",
+        "GET /repos/Acme/Widget/pulls?state=open&base=main&per_page=100&page=1"
+      ],
+      "usage" : {
+        "graphqlPointsHour" : 0,
+        "restCallsHour" : 14
+      },
+      "view" : {
+        "closedPRs" : [
+
+        ],
+        "discoveredTrains" : [
+
+        ],
+        "knownArchs" : {
+
+        },
+        "lastOK" : "2027-01-15T08:40:00Z",
+        "nextInterval" : 60,
+        "polledAt" : "2027-01-15T08:40:00Z",
+        "queue" : {
+          "fetchedAt" : "2027-01-15T08:40:00Z",
+          "jobs" : [
+
+          ],
+          "runnerOrgsDenied" : [
+
+          ],
+          "runners" : [
+
+          ]
+        },
+        "quotaLow" : false,
+        "runnerHistories" : [
+
+        ],
+        "snapshots" : [
+
+        ],
+        "trainData" : [
+          {
+            "closedFetchedAt" : "2027-01-15T08:00:00Z",
+            "commentAuthor" : "train-bot",
+            "configInvalid" : false,
+            "driver" : "train-bot",
+            "fetchedAt" : "2027-01-15T08:40:00Z",
+            "lastRelease" : "2027-01-15T08:02:30Z",
+            "passengers" : [
+              {
+                "author" : "dev",
+                "number" : 9,
+                "title" : "Change 9",
+                "updatedAt" : "2027-01-15T07:55:00Z",
+                "url" : "https://github.com/Acme/Widget/pull/9"
+              }
+            ],
+            "readable" : true,
+            "releaseIsDeploy" : true,
+            "removed" : [
+
+            ],
+            "repo" : "Acme/Widget"
+          }
+        ],
+        "trainSnapshots" : [
+
+        ],
+        "waitState" : {
+          "pollInterval" : 60,
+          "prs" : [
+
+          ],
+          "rate" : {
+
+          },
+          "runs" : [
+
+          ],
+          "trains" : [
+            {
+              "driver" : "train-bot",
+              "lastActivityAt" : "2027-01-15T08:02:30Z",
+              "lastReleaseAt" : "2027-01-15T08:02:30Z",
+              "phase" : "waiting",
+              "readable" : true,
+              "releaseIsDeploy" : true,
+              "removed" : 0,
+              "repo" : "Acme/Widget",
+              "stalled" : true,
+              "waiting" : 1
+            }
+          ],
+          "updatedAt" : "2027-01-15T08:40:00Z",
+          "version" : 1,
+          "waits" : [
+
+          ]
+        }
+      }
+    }
+  ],
+  "scenario" : "train-phases"
+}

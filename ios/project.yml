@@ -1,0 +1,133 @@
+name: WaitBoardiOS
+options:
+  bundleIdPrefix: io.github.fantasywind.waitboard
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "0.7.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Manual
+    "CODE_SIGN_STYLE[sdk=iphoneos*]": Automatic
+    "CODE_SIGN_IDENTITY[sdk=iphoneos*]": "Apple Development"
+    "DEVELOPMENT_TEAM[sdk=iphoneos*]": XPUEJJ8E4J
+    # Simulator builds are signed ad hoc so the entitlements (app group, shared keychain group) are applied; a device build needs a team and profiles (ios/README.md).
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+packages:
+  WaitBoard:
+    path: ..
+targets:
+  WaitBoard:
+    type: application
+    platform: iOS
+    sources:
+      - path: WaitBoard
+      - path: Shared
+      - path: Resources
+    dependencies:
+      - package: WaitBoard
+        product: WaitBoardPhone
+      - package: WaitBoard
+        product: WaitBoardActivity
+      - package: WaitBoard
+        product: WaitBoardEngineJS
+      - package: WaitBoard
+        product: WaitBoardRelay
+      - target: NotificationService
+        embed: true
+      - target: WaitBoardWidgets
+        embed: true
+    entitlements:
+      path: WaitBoard/WaitBoard.entitlements
+      properties:
+        aps-environment: development
+        com.apple.security.application-groups: [group.io.github.fantasywind.waitboard]
+        keychain-access-groups: ["$(AppIdentifierPrefix)io.github.fantasywind.waitboard.shared"]
+    info:
+      path: WaitBoard/Info.plist
+      properties:
+        CFBundleDisplayName: WaitBoard
+        CFBundleLocalizations: [en, zh-Hant]
+        CFBundleDevelopmentRegion: en
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSSupportsLiveActivities: true
+        NSSupportsLiveActivitiesFrequentUpdates: true
+        NSCameraUsageDescription: Scan the pairing QR code shown by your Mac.
+        UIBackgroundModes: [remote-notification]
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: [waitboard]
+            CFBundleURLName: io.github.fantasywind.waitboard.pair
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.fantasywind.waitboard.ios
+        TARGETED_DEVICE_FAMILY: "1"
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    preBuildScripts:
+      - name: Merge Localizable.strings
+        script: "\"$SRCROOT/scripts/sync-strings.sh\" --check"
+        basedOnDependencyAnalysis: false
+  NotificationService:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: NotificationService
+      - path: Resources
+    dependencies:
+      - package: WaitBoard
+        product: WaitBoardPhone
+      - package: WaitBoard
+        product: WaitBoardRelay
+    entitlements:
+      path: NotificationService/NotificationService.entitlements
+      properties:
+        com.apple.security.application-groups: [group.io.github.fantasywind.waitboard]
+        keychain-access-groups: ["$(AppIdentifierPrefix)io.github.fantasywind.waitboard.shared"]
+    info:
+      path: NotificationService/Info.plist
+      properties:
+        CFBundleDisplayName: WaitBoard Notifications
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.fantasywind.waitboard.ios.nse
+  WaitBoardWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+      - path: Shared
+      - path: Resources
+    dependencies:
+      - package: WaitBoard
+        product: WaitBoardActivity
+    # No keychain access group: a rendering Live Activity cannot read the keychain (errSecNotAvailable). It reads the app group container instead (relay DESIGN 7.5).
+    entitlements:
+      path: Widgets/Widgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.io.github.fantasywind.waitboard]
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: WaitBoard
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.fantasywind.waitboard.ios.widgets
+schemes:
+  WaitBoard:
+    build:
+      targets:
+        WaitBoard: all
+    run:
+      config: Debug

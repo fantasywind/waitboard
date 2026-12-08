@@ -57,8 +57,11 @@ public struct Prefs: Codable, Equatable {
 
     public func isMuted(_ now: Date) -> Bool { mutedUntil.map { $0 > now } ?? false }
 
-    public func inQuietHours(_ now: Date, calendar: Calendar = .current) -> Bool {
+    /// `timeZone`: the zone of the device the hours belong to (the relay holder judges for each device, and an agent itself runs in UTC).
+    public func inQuietHours(_ now: Date, calendar: Calendar = .current, timeZone: TimeZone? = nil) -> Bool {
         guard let s = quietStartMinute, let e = quietEndMinute, s != e else { return false }
+        var calendar = calendar
+        if let timeZone { calendar.timeZone = timeZone }
         let c = calendar.dateComponents([.hour, .minute], from: now)
         let m = (c.hour ?? 0) * 60 + (c.minute ?? 0)
         return s < e ? (m >= s && m < e) : (m >= s || m < e)

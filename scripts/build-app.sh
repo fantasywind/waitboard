@@ -22,16 +22,19 @@ SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 
 cd "$ROOT"
 if (( UNIVERSAL )); then
-  swift build -c release --arch arm64 --arch x86_64
-  BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/WaitBoard"
+  swift build -c release --product WaitBoard --arch arm64 --arch x86_64
+  BIN="$(swift build -c release --product WaitBoard --arch arm64 --arch x86_64 --show-bin-path)/WaitBoard"
 else
-  swift build -c release
-  BIN="$(swift build -c release --show-bin-path)/WaitBoard"
+  swift build -c release --product WaitBoard
+  BIN="$(swift build -c release --product WaitBoard --show-bin-path)/WaitBoard"
 fi
 APP="$OUT/WaitBoard.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/WaitBoard"
+# the TypeScript engine bundle (shadow mode, docs/engine/DESIGN.md 7): SwiftPM's resource bundle of the WaitBoardEngineJS target
+ENGINE_RES="$(dirname "$BIN")/WaitBoard_WaitBoardEngineJS.bundle"
+[[ -d "$ENGINE_RES" ]] && cp -R "$ENGINE_RES" "$APP/Contents/Resources/"
 cp -R "$ROOT/Resources/"*.lproj "$APP/Contents/Resources/"
 cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/"
 # the `waitboard` command line tool (the cask links it into the PATH)

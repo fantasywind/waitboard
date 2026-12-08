@@ -1,0 +1,26 @@
+# waitboard-agent for a VM (relay DESIGN 8.2). Dynamic build: Swift image to build, Ubuntu to run.
+# The static musl SDK variant of 8.2 is not used here; this image needs libsqlite3, libcurl and CA certificates at run time.
+ARG SWIFT_IMAGE=swift:6.2-noble
+FROM ${SWIFT_IMAGE} AS build
+RUN apt-get update && apt-get install -y --no-install-recommends libsqlite3-dev zlib1g-dev libcurl4-openssl-dev ca-certificates && apt-get clean
+WORKDIR /src
+COPY Package.swift Package.resolved* ./
+COPY Sources ./Sources
+COPY Tests ./Tests
+RUN swift build -c release --product waitboard-agent \
+    && mkdir -p /out \
+    && cp "$(swift build -c release --show-bin-path)/waitboard-agent" /out/
+
+FROM ubuntu:noble
+RUN apt-get update && apt-get install -y --no-install-recommends libsqlite3-0 libcurl4 ca-certificates libstdc++6 tzdata \
+    && apt-get clean \
+    && useradd --uid 10001 --create-home --home-dir /home/wb wb \
+    && mkdir /data && chown wb /data
+# the Swift runtime libraries the binary links dynamically
+COPY --from=build /usr/lib/swift/linux/*.so /usr/lib/swift/linux/
+COPY --from=build /out/ /usr/local/bin/
+ENV WB_DATA_DIR=/data LD_LIBRARY_PATH=/usr/lib/swift/linux
+USER wb
+VOLUME /data
+ENTRYPOINT ["/usr/local/bin/waitboard-agent"]
+CMD ["run"]

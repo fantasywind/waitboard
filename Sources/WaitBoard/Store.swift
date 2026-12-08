@@ -6,17 +6,18 @@ enum PrefsStore {
     static let key = "waitboard.prefs.v1"
 
     static func load() -> Prefs {
-        guard let data = UserDefaults.standard.data(forKey: key) else { return Prefs() }
+        guard let data = Defaults.store.data(forKey: key) else { return Prefs() }
         return Prefs.decodeTolerant(data)
     }
 
     static func save(_ p: Prefs) {
-        if let data = try? JSONEncoder().encode(p) { UserDefaults.standard.set(data, forKey: key) }
+        if let data = try? JSONEncoder().encode(p) { Defaults.store.set(data, forKey: key) }
     }
 }
 
+/// Opens a link from GitHub data or a relay view, but only if `SafeURL` allows it (https on github.com or a configured GitHub Enterprise host).
 func openURLString(_ s: String?) {
-    guard let s, let url = URL(string: s) else { return }
+    guard let url = SafeURL.open(s) else { return }
     NSWorkspace.shared.open(url)
 }
 

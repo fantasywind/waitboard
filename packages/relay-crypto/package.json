@@ -1,0 +1,29 @@
+{
+  "name": "@waitboard/relay-crypto",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WaitBoard relay client protocol: envelopes, request signing, vault keyring, trust chain, lease client (port of Sources/WaitBoardRelay)",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@noble/ciphers": "2.2.0",
+    "@noble/curves": "2.2.0",
+    "@noble/hashes": "2.2.0",
+    "fflate": "0.8.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9",
+    "@types/node": "^24",
+    "eslint": "^9",
+    "prettier": "^3",
+    "typescript": "^5",
+    "typescript-eslint": "^8",
+    "vitest": "^4.1.0"
+  }
+}

@@ -28,27 +28,104 @@ public struct Notice: Equatable {
     public let failCount: Int
 
     var hasFailure: Bool { failCount > 0 }
+
+    public init(id: String, kind: Kind, title: String, body: String, actionTitle: String?, actionURL: String?, rowKey: String?, passCount: Int, failCount: Int) {
+        self.id = id; self.kind = kind; self.title = title; self.body = body; self.actionTitle = actionTitle; self.actionURL = actionURL
+        self.rowKey = rowKey; self.passCount = passCount; self.failCount = failCount
+    }
+}
+
+/// One notification candidate, structured and locale independent (relay DESIGN 7.2). The receiving device renders the text in its own language.
+public struct NoticeEntry: Codable, Equatable {
+    public let key: String
+    public let label: String
+    public let short: String
+    public let failed: Bool
+    public let failedNames: [String]
+    public let checkCount: Int
+    public let duration: TimeInterval?
+    public let session: String
+    public let prURL: String?
+    public let runURL: String?
+    /// The key `History.notified` uses for this outcome
+    public let dedupeKey: String
+}
+
+public struct NoticeEvent: Codable, Equatable {
+    public enum Kind: String, Codable { case ciFailed, ciPassed, ciMixed, runnerQueue, trainStalled, summary }
+    public let id: String
+    public let kind: Kind
+    public let rowKey: String?
+    public let passCount: Int
+    public let failCount: Int
+    /// CI kinds: the entries; ciMixed also needs the session key
+    public var entries: [NoticeEntry] = []
+    public var sessionKey: String = ""
+    /// runnerQueue
+    public var groupName: String = ""
+    public var queued: Int = 0
+    public var oldestWait: TimeInterval = 0
+    public var thresholdMinutes: Int = 0
+    /// trainStalled
+    public var trainName: String = ""
+    public var stallText: String = ""
+    /// The notified keys this event stands for (`"<row>:<sha>:fail"`): two holders reporting the same failure get the same event id (7.3).
+    public var dedupeKeys: [String] = []
+
+    public var hasFailure: Bool { failCount > 0 }
+}
+
+public enum NoticeRenderer {
+    /// The text a device shows for an event, in the device's language.
+    public static func render(_ e: NoticeEvent) -> Notice {
+        switch e.kind {
+        case .ciFailed, .ciPassed, .ciMixed: return renderCI(e)
+        case .runnerQueue:
+            return Notice(id: e.id, kind: .runnerQueue, title: LF("Runner queue too long · %@", e.groupName),
+                          body: LF("%1$d jobs queued, oldest %2$@ (threshold %3$d min).", e.queued, Fmt.duration(e.oldestWait), e.thresholdMinutes),
+                          actionTitle: L("View queue"), actionURL: nil, rowKey: e.rowKey, passCount: 0, failCount: 0)
+        case .trainStalled:
+            return Notice(id: e.id, kind: .trainStalled, title: LF("Merge train stalled · %@", e.trainName), body: e.stallText,
+                          actionTitle: L("View train"), actionURL: nil, rowKey: e.rowKey, passCount: 0, failCount: 0)
+        case .summary:
+            var parts: [String] = []
+            if e.passCount > 0 { parts.append(LF("%d passed", e.passCount)) }
+            if e.failCount > 0 { parts.append(LF("%d failed", e.failCount)) }
+            return Notice(id: e.id, kind: .summary, title: L("While paused"), body: LF("While paused: %@", parts.localizedList()),
+                          actionTitle: L("Open panel"), actionURL: nil, rowKey: nil, passCount: 0, failCount: 0)
+        }
+    }
+
+    private static func renderCI(_ ev: NoticeEvent) -> Notice {
+        let entries = ev.entries, id = ev.id, sk = ev.sessionKey
+        let fails = entries.filter(\.failed), passes = entries.filter { !$0.failed }
+        let dur: (NoticeEntry) -> String = { $0.duration.map { LF("fmt.paren", Fmt.clock($0)) } ?? "" }
+        if entries.count == 1, let e = entries.first {
+            if e.failed {
+                let who = e.session.isEmpty ? "" : LF(" Related session: %@.", e.session)
+                return Notice(id: id, kind: .ciFailed, title: LF("CI failed · %@", e.label), body: LF("%1$@ failed%2$@.", e.failedNames.first ?? L("A check"), dur(e)) + who,
+                              actionTitle: L("Open run"), actionURL: e.runURL, rowKey: e.key, passCount: 0, failCount: 1)
+            }
+            return Notice(id: id, kind: .ciPassed, title: LF("CI passed · %@", e.label),
+                          body: LF("All %d checks passed.", e.checkCount) + (e.duration.map { LF(" Took %@.", Fmt.duration($0)) } ?? ""),
+                          actionTitle: L("Open PR"), actionURL: e.prURL, rowKey: e.key, passCount: 1, failCount: 0)
+        }
+        var parts: [String] = []
+        if !passes.isEmpty { parts.append(LF("%1$d passed (%2$@)", passes.count, passes.map(\.short).joined(separator: " "))) }
+        if !fails.isEmpty {
+            parts.append(LF("%1$d failed (%2$@)", fails.count, fails.map { "\($0.short)" + ($0.failedNames.first.map { " \($0)" } ?? "") }.localizedList()))
+        }
+        return Notice(id: id, kind: .ciMixed, title: LF("%1$@: CI finished for %2$d PRs", sk, entries.count), body: LF("%@.", parts.joined(separator: L("fmt.clauseSeparator"))),
+                      actionTitle: L("Open panel"), actionURL: nil, rowKey: nil, passCount: passes.count, failCount: fails.count)
+    }
 }
 
 public final class NotifyEngine {
-    struct Entry: Equatable {
-        let key: String
-        let label: String
-        let short: String
-        let failed: Bool
-        let failedNames: [String]
-        let checkCount: Int
-        let duration: TimeInterval?
-        let session: String
-        let prURL: String?
-        let runURL: String?
-    }
-
     public static let mergeWindow: TimeInterval = 120
 
     private let store: NotifiedStore
     private var lastOutcome: [String: (sha: String, outcome: CIResult.Outcome)] = [:]
-    private var recent: [String: (at: Date, entries: [Entry], id: String)] = [:]
+    private var recent: [String: (at: Date, entries: [NoticeEntry], id: String)] = [:]
     private var runnerAlerted = Set<String>()
     /// Merge train repos whose current stall was already announced; a repo leaves the set when it moves again, so the next stall is announced anew.
     private var trainAlerted = Set<String>()
@@ -57,15 +134,20 @@ public final class NotifyEngine {
 
     public init(store: NotifiedStore) { self.store = store }
 
-    public func evaluate(board: BoardState, now: Date, prefs: Prefs) -> [Notice] {
-        var candidates: [Notice] = []
-        candidates += ciNotices(board, now: now, prefs: prefs, quiet: prefs.inQuietHours(now))
-        // the trackers always run so their state stays current; a switched-off type is dropped afterwards
+    /// Every candidate the board produced, with the preferences passed in (the holder passes all kinds on, no quiet hours, no mute: relay DESIGN 7.2).
+    /// Trackers advance whether or not a kind is switched off.
+    public func events(board: BoardState, now: Date, prefs: Prefs, quiet: Bool = false) -> [NoticeEvent] {
+        var candidates: [NoticeEvent] = []
+        candidates += ciNotices(board, now: now, prefs: prefs, quiet: quiet)
         let runners = runnerNotices(board, prefs: prefs)
         candidates += prefs.notifyRunnerQueue ? runners : []
         let stalls = trainNotices(board)
         candidates += prefs.notifyTrainStall ? stalls : []
+        return candidates
+    }
 
+    public func evaluate(board: BoardState, now: Date, prefs: Prefs) -> [Notice] {
+        let candidates = events(board: board, now: now, prefs: prefs, quiet: prefs.inQuietHours(now))
         let muted = prefs.isMuted(now)
         defer { wasMuted = muted }
         if muted {
@@ -75,23 +157,22 @@ public final class NotifyEngine {
             }
             return []
         }
-        var out: [Notice] = []
-        if wasMuted, suppressed.pass + suppressed.fail > 0 {
-            var parts: [String] = []
-            if suppressed.pass > 0 { parts.append(LF("%d passed", suppressed.pass)) }
-            if suppressed.fail > 0 { parts.append(LF("%d failed", suppressed.fail)) }
-            out.append(Notice(id: "summary-\(Int(now.timeIntervalSince1970))", kind: .summary, title: L("While paused"), body: LF("While paused: %@", parts.localizedList()),
-                              actionTitle: L("Open panel"), actionURL: nil, rowKey: nil, passCount: 0, failCount: 0))
-            suppressed = (0, 0)
-        }
+        var out: [NoticeEvent] = []
+        if wasMuted, let summary = muteSummary(now: now) { out.append(summary); suppressed = (0, 0) }
         if prefs.inQuietHours(now) { out += candidates.filter { $0.hasFailure } } else { out += candidates }
-        return out
+        return out.map(NoticeRenderer.render)
+    }
+
+    /// "While paused: 2 passed, 1 failed" for what was held back, or nil when nothing was.
+    public func muteSummary(now: Date) -> NoticeEvent? {
+        guard suppressed.pass + suppressed.fail > 0 else { return nil }
+        return NoticeEvent(id: "summary-\(Int(now.timeIntervalSince1970))", kind: .summary, rowKey: nil, passCount: suppressed.pass, failCount: suppressed.fail)
     }
 
     // MARK: CI
 
-    private func ciNotices(_ board: BoardState, now: Date, prefs: Prefs, quiet: Bool) -> [Notice] {
-        var fresh: [String: [Entry]] = [:]
+    private func ciNotices(_ board: BoardState, now: Date, prefs: Prefs, quiet: Bool) -> [NoticeEvent] {
+        var fresh: [String: [NoticeEntry]] = [:]
         for r in board.results {
             let prev = lastOutcome[r.key]
             lastOutcome[r.key] = (r.sha, r.outcome)
@@ -100,9 +181,10 @@ public final class NotifyEngine {
             let wasPending = sameSHA && prev?.outcome == .pending
             var duration: TimeInterval?
             if let s = r.startedAt, let f = r.finishedAt { duration = max(0, f.timeIntervalSince(s)) }
-            func entry(failed: Bool) -> Entry {
-                Entry(key: r.key, label: r.label, short: String(r.label.split(separator: " ").last ?? ""), failed: failed, failedNames: r.failedNames,
-                      checkCount: r.checkCount, duration: duration, session: r.sessionNames.first ?? "", prURL: r.prURL, runURL: r.runURL)
+            func entry(failed: Bool) -> NoticeEntry {
+                NoticeEntry(key: r.key, label: r.label, short: String(r.label.split(separator: " ").last ?? ""), failed: failed, failedNames: r.failedNames,
+                      checkCount: r.checkCount, duration: duration, session: r.sessionNames.first ?? "", prURL: r.prURL, runURL: r.runURL,
+                            dedupeKey: "\(r.key):\(r.sha):\(failed ? "fail" : "pass")")
             }
             switch r.outcome {
             case .failed:
@@ -123,7 +205,7 @@ public final class NotifyEngine {
             }
         }
         recent = recent.filter { now.timeIntervalSince($0.value.at) < 300 }
-        var out: [Notice] = []
+        var out: [NoticeEvent] = []
         for (sk, entries) in fresh.sorted(by: { $0.key < $1.key }) {
             var all = entries
             var id = "ci-\(sk)-\(Int(now.timeIntervalSince1970))"
@@ -134,51 +216,38 @@ public final class NotifyEngine {
         return out
     }
 
-    private func compose(_ sk: String, _ entries: [Entry], id: String) -> Notice {
-        let fails = entries.filter(\.failed), passes = entries.filter { !$0.failed }
-        let dur: (Entry) -> String = { $0.duration.map { LF("fmt.paren", Fmt.clock($0)) } ?? "" }
-        if entries.count == 1, let e = entries.first {
-            if e.failed {
-                let who = e.session.isEmpty ? "" : LF(" Related session: %@.", e.session)
-                return Notice(id: id, kind: .ciFailed, title: LF("CI failed · %@", e.label), body: LF("%1$@ failed%2$@.", e.failedNames.first ?? L("A check"), dur(e)) + who,
-                              actionTitle: L("Open run"), actionURL: e.runURL, rowKey: e.key, passCount: 0, failCount: 1)
-            }
-            return Notice(id: id, kind: .ciPassed, title: LF("CI passed · %@", e.label),
-                          body: LF("All %d checks passed.", e.checkCount) + (e.duration.map { LF(" Took %@.", Fmt.duration($0)) } ?? ""),
-                          actionTitle: L("Open PR"), actionURL: e.prURL, rowKey: e.key, passCount: 1, failCount: 0)
-        }
-        var parts: [String] = []
-        if !passes.isEmpty { parts.append(LF("%1$d passed (%2$@)", passes.count, passes.map(\.short).joined(separator: " "))) }
-        if !fails.isEmpty {
-            parts.append(LF("%1$d failed (%2$@)", fails.count, fails.map { "\($0.short)" + ($0.failedNames.first.map { " \($0)" } ?? "") }.localizedList()))
-        }
-        return Notice(id: id, kind: .ciMixed, title: LF("%1$@: CI finished for %2$d PRs", sk, entries.count), body: LF("%@.", parts.joined(separator: L("fmt.clauseSeparator"))),
-                      actionTitle: L("Open panel"), actionURL: nil, rowKey: nil, passCount: passes.count, failCount: fails.count)
+    private func compose(_ sk: String, _ entries: [NoticeEntry], id: String) -> NoticeEvent {
+        let fails = entries.filter(\.failed).count, passes = entries.count - fails
+        let kind: NoticeEvent.Kind = entries.count == 1 ? (fails == 1 ? .ciFailed : .ciPassed) : .ciMixed
+        var e = NoticeEvent(id: id, kind: kind, rowKey: entries.count == 1 ? entries[0].key : nil, passCount: passes, failCount: fails)
+        e.entries = entries; e.sessionKey = sk; e.dedupeKeys = entries.map(\.dedupeKey)
+        return e
     }
 
     // MARK: merge train
 
     /// One notice per stall. Quiet hours, pausing and the preference are applied by `evaluate`, like for the runner queue.
-    private func trainNotices(_ board: BoardState) -> [Notice] {
+    private func trainNotices(_ board: BoardState) -> [NoticeEvent] {
         let stalled = board.trainStatus.filter(\.stalled)
         trainAlerted.formIntersection(stalled.map(\.id))
         return stalled.filter { trainAlerted.insert($0.id).inserted }.map { r in
-            Notice(id: "train-stalled-\(r.id)", kind: .trainStalled, title: LF("Merge train stalled · %@", r.name), body: r.stallText,
-                   actionTitle: L("View train"), actionURL: nil, rowKey: r.id, passCount: 0, failCount: 0)
+            var e = NoticeEvent(id: "train-stalled-\(r.id)", kind: .trainStalled, rowKey: r.id, passCount: 0, failCount: 0)
+            e.trainName = r.name; e.stallText = r.stallText
+            return e
         }
     }
 
     // MARK: runner queue
 
-    private func runnerNotices(_ board: BoardState, prefs: Prefs) -> [Notice] {
-        var out: [Notice] = []
+    private func runnerNotices(_ board: BoardState, prefs: Prefs) -> [NoticeEvent] {
+        var out: [NoticeEvent] = []
         let limit = TimeInterval(prefs.runnerQueueMinutes * 60)
         for g in board.runners {
             if g.queued > 0, g.oldestWait >= limit {
                 if runnerAlerted.insert(g.id).inserted {
-                    out.append(Notice(id: "runner-\(g.id)", kind: .runnerQueue, title: LF("Runner queue too long · %@", g.name),
-                                      body: LF("%1$d jobs queued, oldest %2$@ (threshold %3$d min).", g.queued, Fmt.duration(g.oldestWait), prefs.runnerQueueMinutes),
-                                      actionTitle: L("View queue"), actionURL: nil, rowKey: g.id, passCount: 0, failCount: 0))
+                    var e = NoticeEvent(id: "runner-\(g.id)", kind: .runnerQueue, rowKey: g.id, passCount: 0, failCount: 0)
+                    e.groupName = g.name; e.queued = g.queued; e.oldestWait = g.oldestWait; e.thresholdMinutes = prefs.runnerQueueMinutes
+                    out.append(e)
                 }
             } else if g.queued == 0 {
                 runnerAlerted.remove(g.id)

@@ -1,0 +1,9 @@
+{
+  "createdAt" : "2027-01-15T08:00:00Z",
+  "expiresAt" : "2027-01-15T09:00:00Z",
+  "id" : "w-1",
+  "kind" : "sha",
+  "repo" : "acme/api",
+  "sha" : "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "workflow" : "CI"
+}

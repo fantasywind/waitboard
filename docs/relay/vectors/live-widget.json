@@ -1,0 +1,12 @@
+{
+  "note": "DESIGN relay 7.5. Written by the TypeScript implementation and checked against node:crypto; Swift (LiveSealTests) and TypeScript (packages/agent test/liveInterop.test.ts) both reproduce w from key, nonce, target, collapseId, stage and plaintext, and read plaintext as a card.",
+  "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "nonce": "a0a1a2a3a4a5a6a7a8a9aaab",
+  "target": "phonephonephonephonephone",
+  "collapseId": "live-mo4x9z",
+  "stage": "update",
+  "sealedAt": 1800000120000,
+  "plaintext": "{\"sealedAt\":1800000120000,\"state\":{\"fastestEtaAt\":\"2027-01-15T08:10:00Z\",\"rows\":[{\"done\":2,\"failedCount\":2,\"failedName\":\"lint\",\"finishedAt\":\"2027-01-15T08:01:30Z\",\"phase\":\"failed\",\"ref\":\"#219\",\"repo\":\"acme/api\",\"rowId\":\"acme/api#219\",\"total\":4,\"train\":false,\"url\":\"https://github.com/acme/api/pull/219\"},{\"done\":8,\"etaAt\":\"2027-01-15T08:10:00Z\",\"failedCount\":0,\"phase\":\"running\",\"ref\":\"#7\",\"repo\":\"acme/web\",\"rowId\":\"acme/web#7\",\"total\":12,\"train\":true},{\"done\":0,\"failedCount\":0,\"phase\":\"queued\",\"queuedSince\":\"2027-01-15T07:56:00Z\",\"ref\":\"#3\",\"repo\":\"acme/app\",\"rowId\":\"acme/app#3\",\"runner\":\"ARM64\",\"total\":2,\"train\":false}],\"startedAt\":\"2027-01-15T08:00:00Z\",\"type\":\"live\",\"updatedAt\":\"2027-01-15T08:01:30Z\",\"v\":2,\"waiting\":2}}",
+  "aad": "77622d6c6976652d7632001970686f6e6570686f6e6570686f6e6570686f6e6570686f6e65000b6c6976652d6d6f3478397a0006757064617465",
+  "w": "oKGio6Slpqeoqaqrd4kLOiyKp8nhe9EuzcLNy61u445xWlCThPT5wgUDt2lOum2oyKiM_qO_gfhpMDkyaP5oCjk-XKwXZSZxeX6V8IvKV3QI2cjSDtKg5nrDi0Rb4i2Hc9LzgkEaZqLorcnX-SMkz_o1GdeVckxA8qFymS2m_TQ4NcifioDJPcaynBwZRJKX-s-ep0TB_QdYhycrrv8x2FsZPwXOT73ZiL_VNMKYMnAo9VwYyJm2Yv7QBCGS2sBxJu3UtRan-kArezw7DqCKYWC0KGxeca1dBACQQukKa8zQ_B6kGRKly-tipf-FmrQmpYtEapu_XgRSJrz__lE0qeXxNvesw6Hn9eJDtg7YFt5QZ_QsOA9fry_G4X_F5u1tTAng5Jtxgyi6bltZnuYicgeKgg-DpLBiYkicpmfFb4eEgQD24LYjxDieTCTng-GfilL7TH0m_MND8uPaZI8JNP9voyhYuoz-bnu497blNmbTVIalu58MLl44PRxf3HEf97sh5tKSuCpmXYszmitZFmBJqokIehS45CpkWk-uOBaiaOdI9_C8o_9PAbNP4NCmh-yxEPJLBOt2gpXEkGsdlcoSSG0gSXM4Avj5k7337AP9hFNewhmLWlVhcOSmoguFLF-5aVCfKvVl1xQ_DQVGV7EIocanf9ROOMy6y_4TgYdAdyyQoc7G78oNBH8Nz1tlK0nx0InvkWphX2tYD5ST_XyVWcYILicYXrbTXV97pei8zvmf9pZDtTCmmMmrjKpVuR0Djj5ADmzxQVMiG0qf3Pn0H9mI8IaGquDBCb3fSLu2Mm5Tz0o09n-lvRz3qnqYK-2fYXrgN0FKxZoK8FiX51fFs3-kJ_oVr5pBydD4UHx-29e2te4hA_U7IyNtIFRVf-mktk9yvUwcettVT0S-MIhbWCWWZ_ln-hNQOQjsbXmq-8lecqBAgo2lxY-C28q9pDu1me17PqfnMCJpyEyALmAZJ7JQQl20LqLIHTpCDfgAeqOmsq0"
+}

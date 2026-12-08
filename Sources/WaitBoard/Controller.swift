@@ -3,6 +3,8 @@ import AppKit
 import Combine
 import SwiftUI
 import WaitBoardCore
+import WaitBoardEngineJS
+import WaitBoardHost
 
 final class PanelWindow: NSPanel {
     init(width: CGFloat, interactive: Bool) {
@@ -64,13 +66,21 @@ final class Controller: NSObject {
     var usageLogger: HourlyUsageLogger?
     let requests = WaitRequestStore()
     var waitObserver: NSObjectProtocol?
+    let relay = RelayManager()
+    /// Shadow mode (docs/engine/DESIGN.md 7): nil unless `WB_ENGINE=shadow` or the `WBEngine` default says so.
+    var shadow: ShadowRunner?
 
     override init() {
         prefs = PrefsStore.load()
-        engine = Engine(history: history, prefs: prefs)
+        engine = Engine(client: .gh(usage: UsageMeter(history: history)), history: history, prefs: prefs)
+        let recorder = TrainLogRecorder(client: engine.client, history: history)
+        recorder.canFetch = { [weak engine] in engine?.canRequestGitHub ?? false }
+        // shadow mode compares the request tape with the TypeScript engine, which does not read the departure log: no recorder then
+        engine.trainLog = ShadowRunner.isEnabled() ? nil : recorder
         notifyEngine = NotifyEngine(store: history)
         settingsModel = SettingsModel(prefs: prefs)
         super.init()
+        if ShadowRunner.isEnabled() { shadow = ShadowRunner(client: engine.client, history: history) }
     }
 
     // MARK: lifecycle
@@ -84,7 +94,11 @@ final class Controller: NSObject {
         }
         model.onRefresh = { [weak self] in self?.pollNow(force: true) }
         model.onSettings = { [weak self] in self?.close(); SettingsWindow.shared.show() }
-        model.onQuit = { NSApp.terminate(nil) }
+        engine.trainLog?.onChange = { [weak self] in DispatchQueue.main.async { self?.model.dash.reload() } }
+        model.dash.load = { [weak self] repo in self?.history.trainRuns(repo: repo, since: Date().addingTimeInterval(-TimeInterval(TrainLog.retentionDays) * 86400)) ?? [] }
+        // the card follows its content: more rows or a finished read change its height
+        model.dash.objectWillChange.sink { [weak self] _ in DispatchQueue.main.async { self?.refreshDetail() } }.store(in: &bag)
+        model.onQuit = { [weak self] in self?.relay.shutdown(); NSApp.terminate(nil) }
         model.onMute = { [weak self] in self?.toggleMute() }
         model.onToggleNotify = { [weak self] id in self?.toggleMark(id) }
         model.onHoverRow = { [weak self] t, inside in self?.hover.row(t, inside: inside) }
@@ -149,6 +163,7 @@ final class Controller: NSObject {
         schedulePoll(after: 0)
         startUsageLog()
         startWaitSupport()
+        relay.attach(self)
     }
 
     /// `waitboard wait` hands targets over as files plus a notification.
@@ -164,9 +179,9 @@ final class Controller: NSObject {
         let tick = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
             self?.work.async {
                 guard let self else { return }
-                self.engine.waiters = self.requests.loadActive()
+                self.engine.waiters = self.relay.waiters(local: self.requests.loadActive())
                 guard self.engine.waitersDue() else { return }
-                self.engine.pollWaiters()
+                self.pollWaiters()
                 self.writeState()
             }
         }
@@ -175,13 +190,23 @@ final class Controller: NSObject {
 
     /// Engine queue: pick up new requests, look at their targets right away, publish state.json.
     func serveWaiters() {
-        engine.waiters = requests.loadActive()
-        engine.pollWaiters()
+        engine.waiters = relay.waiters(local: requests.loadActive())
+        pollWaiters()
         writeState()
     }
 
+    /// The fast lane for `waitboard wait`: a shadow round of its own, since it moves the engine's state too.
+    func pollWaiters() {
+        let now = Date()
+        shadow?.begin(.waiters, engine: engine, now: now)
+        engine.pollWaiters(now: now)
+        shadow?.end(.waiters, engine: engine, now: now)
+    }
+
     func writeState() {
-        try? engine.waitState().write()
+        var state = engine.waitState()
+        relay.decorate(&state)
+        try? state.write()
     }
 
     /// One line per whole hour in ~/Library/Logs/WaitBoard/usage.log.
@@ -198,7 +223,8 @@ final class Controller: NSObject {
     func publish() {
         let now = Date()
         let board = engine.board(now: now)
-        let notices = notifyEngine.evaluate(board: board, now: now, prefs: engine.prefs)
+        // in relay mode the holder plans and delivers notices (7.6); the local engine only speaks again when the relay is out of reach
+        let notices = relay.active && !relay.degraded ? [] : notifyEngine.evaluate(board: board, now: now, prefs: engine.prefs)
         DispatchQueue.main.async { self.apply(board, notices) }
     }
 
@@ -238,8 +264,19 @@ final class Controller: NSObject {
                     }
                 }
             }
-            self.engine.waiters = self.requests.loadActive()
-            self.engine.poll()
+            self.engine.waiters = self.relay.waiters(local: self.requests.loadActive())
+            if self.relay.active {
+                // the relay runtime decides who polls; this loop only keeps the screen fresh. While the relay is unreachable
+                // (degraded) the board stays as the holder last published it: only the wait fast lane looks at GitHub, for this Mac's
+                // own `waitboard wait` targets, so several Macs cut off at once do not each poll the whole board.
+                self.publish()
+                self.schedulePoll(after: 5)
+                return
+            }
+            let roundNow = Date()
+            self.shadow?.begin(.board, engine: self.engine, now: roundNow)
+            self.engine.poll(now: roundNow)
+            self.shadow?.end(.board, engine: self.engine, now: roundNow)
             self.writeState()
             self.lastPoll = Date()
             self.publish()
@@ -255,6 +292,7 @@ final class Controller: NSObject {
 
     func pollNow(force: Bool = false) {
         guard force || Date().timeIntervalSince(lastPoll) > 5 else { return }
+        if relay.active { relay.poke(); return }
         gate.arm()
         schedulePoll(after: 0)
     }
@@ -272,6 +310,7 @@ final class Controller: NSObject {
         PrefsStore.save(p)
         if settingsModel.prefs != p { settingsModel.prefs = p }
         work.async { [weak self] in self?.engine.prefs = p; self?.publish() }
+        relay.localPrefsChanged(p)
     }
 
     func toggleMute() {
@@ -305,6 +344,7 @@ final class Controller: NSObject {
         let x = min(max(anchor.maxX - size.width, screen.minX + 6), screen.maxX - size.width - 6)
         panel.setFrame(NSRect(x: x, y: anchor.minY - size.height - 4, width: size.width, height: size.height), display: true)
         panel.orderFrontRegardless()
+        relay.sensors.viewing = true
         monitors.append(NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in self?.close() } as Any)
         monitors.append(NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] e in
             if e.keyCode == 53 { self?.close(); return nil }
@@ -315,6 +355,7 @@ final class Controller: NSObject {
 
     func close() {
         panel.orderOut(nil)
+        relay.sensors.viewing = false
         // Drop the hosted views: SwiftUI keeps running their animations (the running-segment fade) while the panel is hidden.
         panel.contentView?.subviews.forEach { $0.removeFromSuperview() }
         hover.reset()
@@ -341,6 +382,12 @@ final class Controller: NSObject {
     func show(_ target: DetailTarget?) {
         guard let target, target.exists(in: model.board), panel.isVisible else { closeDetail(); return }
         guard target != model.selected else { return }
+        let screen = panel.screen?.visibleFrame ?? NSScreen.main!.visibleFrame
+        if case .trainLine(let id) = target, let row = model.board.trainStatus.first(where: { $0.id == id }) {
+            model.dash.maxHeight = screen.height - 12
+            model.dash.open(repo: row.repo)
+            updateTrainLog(repo: row.repo)
+        }
         model.selected = target
         let host = NSHostingView(rootView: DetailView(model: model))
         detail.contentView?.subviews.forEach { $0.removeFromSuperview() }
@@ -349,7 +396,6 @@ final class Controller: NSObject {
         host.frame = NSRect(origin: .zero, size: size)
         detail.contentView?.addSubview(host)
         detailHost = host
-        let screen = panel.screen?.visibleFrame ?? NSScreen.main!.visibleFrame
         var x = panel.frame.minX - size.width - 6
         if x < screen.minX + 6 { x = panel.frame.maxX + 6 }
         let rowTop = panel.frame.maxY - (model.rowFrames[target]?.minY ?? 0)
@@ -373,8 +419,18 @@ final class Controller: NSObject {
         guard let host = detailHost else { return }
         let size = host.fittingSize
         guard abs(size.height - detail.frame.height) > 0.5 else { return }
-        let top = detail.frame.maxY
+        let screen = (detail.screen ?? panel.screen ?? NSScreen.main)?.visibleFrame
+        // the top edge stays put, unless the card grew past the bottom of the screen
+        let top = max(detail.frame.maxY, (screen?.minY ?? 0) + size.height + 6)
         host.frame = NSRect(origin: .zero, size: size)
         detail.setFrame(NSRect(x: detail.frame.minX, y: top - size.height, width: size.width, height: size.height), display: true)
+    }
+
+    /// A device that holds the lease brings the saved departure log of the repo up to date in the background (at most every 15 minutes); the card shows the saved log at once.
+    func updateTrainLog(repo: String) {
+        work.async { [weak self] in
+            guard let self, let c = self.engine.trainConfigs.values.first(where: { $0.repo.lowercased() == repo.lowercased() }) else { return }
+            self.engine.trainLog?.windowOpened(config: c, openTrain: self.engine.openTrain(repo: c.repo), now: Date())
+        }
     }
 }

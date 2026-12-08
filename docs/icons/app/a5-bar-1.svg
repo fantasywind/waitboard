@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#020C58"/><stop offset="1" stop-color="#010A50"/></linearGradient>
+<filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="26"/></filter></defs><rect width="1024" height="1024" fill="url(#bg)"/><g transform="translate(-106 -59)">
+<ellipse cx="648" cy="418" rx="150" ry="90" fill="#00FFFF" opacity=".38" filter="url(#blur)"/>
+<rect x="738" y="405" width="173" height="26" rx="13" fill="#00E5FF"/>
+<rect x="338" y="682" width="260" height="84" rx="42" fill="#0A66FF"/><rect x="398" y="580" width="260" height="84" rx="42" fill="#0095FF"/><rect x="458" y="478" width="260" height="84" rx="42" fill="#00C4FF"/><rect x="518" y="376" width="260" height="84" rx="42" fill="#00FFFF"/></g></svg>

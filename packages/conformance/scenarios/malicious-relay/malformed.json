@@ -1,0 +1,2857 @@
+{
+  "suite": "v1",
+  "cases": [
+    {
+      "name": "a device record with approval and approvalSig null is an unapproved device, not an error",
+      "requirements": [
+        20,
+        25
+      ],
+      "description": "the relay sends null for the setup device",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "1414141414141414141414141414141414141414141414141414141414141414",
+            "kxSeed": "9494949494949494949494949494949494949494949494949494949494949494"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 1,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": null,
+                  "approvalSig": null,
+                  "approvedBy": null,
+                  "leave": null
+                }
+              ]
+            }
+          },
+          "steps": [
+            {
+              "op": "updateTrust",
+              "report": [
+                "trusted",
+                "owners"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "trusted": [
+                  "2tei6gypxc7gdeehpngbuzzi6a",
+                  "xre7oq5pgyyrofx7xis4rpyjfy"
+                ],
+                "owners": [
+                  "2tei6gypxc7gdeehpngbuzzi6a"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a device record without kxPub rejects the whole list",
+      "requirements": [
+        20,
+        25
+      ],
+      "description": "required field missing",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "1414141414141414141414141414141414141414141414141414141414141414",
+            "kxSeed": "9494949494949494949494949494949494949494949494949494949494949494"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 1,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "2gkhphzepb4zq5l2rqe5rhz5fm",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "mac"
+                    },
+                    "role": "owner",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AYcgGX1E62xTYXZ6CthSX6QSd0yDN_WWeUgOYZZ65oR0I7Nb83791v6qXb7d0AioOTotfgF2I2fze2CCgzQISxnXNZtHLG7TI4x-D9GuDWRceShYB1WHYreZwSrm"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "9W0Sm6bdz2buNt_HFeQo4LGf_EUNx5xNxmP-KGQakjB-kAagpN6K8AW4WdCV2sFa1PpUzGjRtnjjrERZJWn3Cg",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a"
+                }
+              ]
+            }
+          },
+          "steps": [
+            {
+              "op": "updateTrust",
+              "report": [
+                "trusted",
+                "owners"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": false,
+                "error": "unreachable",
+                "trusted": [
+                  "2tei6gypxc7gdeehpngbuzzi6a",
+                  "xre7oq5pgyyrofx7xis4rpyjfy"
+                ],
+                "owners": [
+                  "2tei6gypxc7gdeehpngbuzzi6a"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a device record with a numeric deviceId rejects the whole list",
+      "requirements": [
+        20,
+        25
+      ],
+      "description": "wrong type",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "1414141414141414141414141414141414141414141414141414141414141414",
+            "kxSeed": "9494949494949494949494949494949494949494949494949494949494949494"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 1,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": 5,
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "2gkhphzepb4zq5l2rqe5rhz5fm",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "mac"
+                    },
+                    "role": "owner",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AYcgGX1E62xTYXZ6CthSX6QSd0yDN_WWeUgOYZZ65oR0I7Nb83791v6qXb7d0AioOTotfgF2I2fze2CCgzQISxnXNZtHLG7TI4x-D9GuDWRceShYB1WHYreZwSrm"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "9W0Sm6bdz2buNt_HFeQo4LGf_EUNx5xNxmP-KGQakjB-kAagpN6K8AW4WdCV2sFa1PpUzGjRtnjjrERZJWn3Cg",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a"
+                }
+              ]
+            }
+          },
+          "steps": [
+            {
+              "op": "updateTrust",
+              "report": [
+                "trusted",
+                "owners"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": false,
+                "error": "unreachable",
+                "trusted": [
+                  "2tei6gypxc7gdeehpngbuzzi6a",
+                  "xre7oq5pgyyrofx7xis4rpyjfy"
+                ],
+                "owners": [
+                  "2tei6gypxc7gdeehpngbuzzi6a"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a device record with an unknown role rejects the whole list",
+      "requirements": [
+        20,
+        25
+      ],
+      "description": "unknown enum value",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "1414141414141414141414141414141414141414141414141414141414141414",
+            "kxSeed": "9494949494949494949494949494949494949494949494949494949494949494"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 1,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "mac",
+                  "role": "root",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "2gkhphzepb4zq5l2rqe5rhz5fm",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "mac"
+                    },
+                    "role": "owner",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AYcgGX1E62xTYXZ6CthSX6QSd0yDN_WWeUgOYZZ65oR0I7Nb83791v6qXb7d0AioOTotfgF2I2fze2CCgzQISxnXNZtHLG7TI4x-D9GuDWRceShYB1WHYreZwSrm"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "9W0Sm6bdz2buNt_HFeQo4LGf_EUNx5xNxmP-KGQakjB-kAagpN6K8AW4WdCV2sFa1PpUzGjRtnjjrERZJWn3Cg",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a"
+                }
+              ]
+            }
+          },
+          "steps": [
+            {
+              "op": "updateTrust",
+              "report": [
+                "trusted",
+                "owners"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": false,
+                "error": "unreachable",
+                "trusted": [
+                  "2tei6gypxc7gdeehpngbuzzi6a",
+                  "xre7oq5pgyyrofx7xis4rpyjfy"
+                ],
+                "owners": [
+                  "2tei6gypxc7gdeehpngbuzzi6a"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a device record with an unknown kind rejects the whole list",
+      "requirements": [
+        20,
+        25
+      ],
+      "description": "unknown enum value",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "1414141414141414141414141414141414141414141414141414141414141414",
+            "kxSeed": "9494949494949494949494949494949494949494949494949494949494949494"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 1,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "toaster",
+                  "role": "owner",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "2gkhphzepb4zq5l2rqe5rhz5fm",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "mac"
+                    },
+                    "role": "owner",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AYcgGX1E62xTYXZ6CthSX6QSd0yDN_WWeUgOYZZ65oR0I7Nb83791v6qXb7d0AioOTotfgF2I2fze2CCgzQISxnXNZtHLG7TI4x-D9GuDWRceShYB1WHYreZwSrm"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "9W0Sm6bdz2buNt_HFeQo4LGf_EUNx5xNxmP-KGQakjB-kAagpN6K8AW4WdCV2sFa1PpUzGjRtnjjrERZJWn3Cg",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a"
+                }
+              ]
+            }
+          },
+          "steps": [
+            {
+              "op": "updateTrust",
+              "report": [
+                "trusted",
+                "owners"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": false,
+                "error": "unreachable",
+                "trusted": [
+                  "2tei6gypxc7gdeehpngbuzzi6a",
+                  "xre7oq5pgyyrofx7xis4rpyjfy"
+                ],
+                "owners": [
+                  "2tei6gypxc7gdeehpngbuzzi6a"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a non-integer score rejects the whole list",
+      "requirements": [
+        20,
+        25
+      ],
+      "description": "wrong number type",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "1414141414141414141414141414141414141414141414141414141414141414",
+            "kxSeed": "9494949494949494949494949494949494949494949494949494949494949494"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 1,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "2gkhphzepb4zq5l2rqe5rhz5fm",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "mac"
+                    },
+                    "role": "owner",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AYcgGX1E62xTYXZ6CthSX6QSd0yDN_WWeUgOYZZ65oR0I7Nb83791v6qXb7d0AioOTotfgF2I2fze2CCgzQISxnXNZtHLG7TI4x-D9GuDWRceShYB1WHYreZwSrm"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "9W0Sm6bdz2buNt_HFeQo4LGf_EUNx5xNxmP-KGQakjB-kAagpN6K8AW4WdCV2sFa1PpUzGjRtnjjrERZJWn3Cg",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "score": 1.5
+                }
+              ]
+            }
+          },
+          "steps": [
+            {
+              "op": "updateTrust",
+              "report": [
+                "trusted",
+                "owners"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": false,
+                "error": "unreachable",
+                "trusted": [
+                  "2tei6gypxc7gdeehpngbuzzi6a",
+                  "xre7oq5pgyyrofx7xis4rpyjfy"
+                ],
+                "owners": [
+                  "2tei6gypxc7gdeehpngbuzzi6a"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a leave epoch beyond u32 rejects the whole list",
+      "requirements": [
+        20,
+        25
+      ],
+      "description": "u32 range",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "1414141414141414141414141414141414141414141414141414141414141414",
+            "kxSeed": "9494949494949494949494949494949494949494949494949494949494949494"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 1,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "2gkhphzepb4zq5l2rqe5rhz5fm",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "mac"
+                    },
+                    "role": "owner",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AYcgGX1E62xTYXZ6CthSX6QSd0yDN_WWeUgOYZZ65oR0I7Nb83791v6qXb7d0AioOTotfgF2I2fze2CCgzQISxnXNZtHLG7TI4x-D9GuDWRceShYB1WHYreZwSrm"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "9W0Sm6bdz2buNt_HFeQo4LGf_EUNx5xNxmP-KGQakjB-kAagpN6K8AW4WdCV2sFa1PpUzGjRtnjjrERZJWn3Cg",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "leave": {
+                    "vaultEpoch": 4294967296,
+                    "timestamp": 1,
+                    "sig": "x"
+                  }
+                }
+              ]
+            }
+          },
+          "steps": [
+            {
+              "op": "updateTrust",
+              "report": [
+                "trusted",
+                "owners"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": false,
+                "error": "unreachable",
+                "trusted": [
+                  "2tei6gypxc7gdeehpngbuzzi6a",
+                  "xre7oq5pgyyrofx7xis4rpyjfy"
+                ],
+                "owners": [
+                  "2tei6gypxc7gdeehpngbuzzi6a"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a device list whose vaultEpoch is beyond u32 is rejected",
+      "requirements": [
+        25
+      ],
+      "description": "u32 range",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 4294967296,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                }
+              ]
+            }
+          },
+          "steps": [
+            {
+              "op": "updateTrust",
+              "report": [
+                "trusted"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": false,
+                "error": "unreachable"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a device list that is not a list is rejected",
+      "requirements": [
+        25
+      ],
+      "description": "wrong type",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 1,
+              "devices": "x"
+            }
+          },
+          "steps": [
+            {
+              "op": "updateTrust",
+              "report": [
+                "trusted"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": false,
+                "error": "unreachable"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a wrap reply without its wrap is rejected",
+      "requirements": [
+        19,
+        25
+      ],
+      "description": "required field missing",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 2,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "agent-vm",
+                  "role": "agent",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "vyv4zdkgvvtnbwur6bcmujqj2m",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "agent-vm"
+                    },
+                    "role": "agent",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AdMcZ3PT1RUBkTqn1_q1weLltY2bKBXClXCCEWukGI4FWfrYTeo0oRejDFGTm53wmZX_YThN6lK5fsK5nryJV4AXdXmfmhAPjrwcRswS0XiHNYkmKzT2xr5gwis1"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "4mykJhcFDleSpWqQ-a_MFTfdTyzMB0geFkPUslxUo9Ul3WPlHdqRuhq1fhEj3bYoamm63aYMx1ZHeU8IdlLwDA",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a"
+                }
+              ]
+            },
+            "wraps": {
+              "2": {
+                "epoch": 2
+              }
+            }
+          },
+          "steps": [
+            {
+              "op": "refreshVault",
+              "report": [
+                "epoch",
+                "key"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": false,
+                "error": "unreachable",
+                "epoch": 1,
+                "key": "0505050505050505050505050505050505050505050505050505050505050505"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a wrap reply with a numeric wrap is rejected",
+      "requirements": [
+        19,
+        25
+      ],
+      "description": "wrong type",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 2,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "agent-vm",
+                  "role": "agent",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "vyv4zdkgvvtnbwur6bcmujqj2m",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "agent-vm"
+                    },
+                    "role": "agent",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AdMcZ3PT1RUBkTqn1_q1weLltY2bKBXClXCCEWukGI4FWfrYTeo0oRejDFGTm53wmZX_YThN6lK5fsK5nryJV4AXdXmfmhAPjrwcRswS0XiHNYkmKzT2xr5gwis1"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "4mykJhcFDleSpWqQ-a_MFTfdTyzMB0geFkPUslxUo9Ul3WPlHdqRuhq1fhEj3bYoamm63aYMx1ZHeU8IdlLwDA",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a"
+                }
+              ]
+            },
+            "wraps": {
+              "2": {
+                "epoch": 2,
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": 5,
+                "signer": "2tei6gypxc7gdeehpngbuzzi6a",
+                "sig": "VHN276sP8RFcgS6rBwBKxcmxYRYlRhfQrrlJHAH2DHQTlsShUYHbNi7eK8o3d44ccXNG4nXGn34lT8Yk2COcBA",
+                "chain": {
+                  "prev": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg",
+                  "revokedSet": []
+                }
+              }
+            }
+          },
+          "steps": [
+            {
+              "op": "refreshVault",
+              "report": [
+                "epoch",
+                "key"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": false,
+                "error": "unreachable",
+                "epoch": 1,
+                "key": "0505050505050505050505050505050505050505050505050505050505050505"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a wrap reply with an epoch beyond u32 is rejected",
+      "requirements": [
+        19,
+        25
+      ],
+      "description": "u32 range",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 2,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "agent-vm",
+                  "role": "agent",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "vyv4zdkgvvtnbwur6bcmujqj2m",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "agent-vm"
+                    },
+                    "role": "agent",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AdMcZ3PT1RUBkTqn1_q1weLltY2bKBXClXCCEWukGI4FWfrYTeo0oRejDFGTm53wmZX_YThN6lK5fsK5nryJV4AXdXmfmhAPjrwcRswS0XiHNYkmKzT2xr5gwis1"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "4mykJhcFDleSpWqQ-a_MFTfdTyzMB0geFkPUslxUo9Ul3WPlHdqRuhq1fhEj3bYoamm63aYMx1ZHeU8IdlLwDA",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a"
+                }
+              ]
+            },
+            "wraps": {
+              "2": {
+                "epoch": 4294967296,
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": "AWs88I7Vd-Wvs7zOr_Zc6jzXynNqGKI4YTrX5BjvG813Ip9AKzIB0axgZli47MRR5413rFXBbYN0mAwmf89aCYOf7rSOXg1eb-RCrgU_vo49H2RvFAzPbEF9_we7",
+                "signer": "2tei6gypxc7gdeehpngbuzzi6a",
+                "sig": "VHN276sP8RFcgS6rBwBKxcmxYRYlRhfQrrlJHAH2DHQTlsShUYHbNi7eK8o3d44ccXNG4nXGn34lT8Yk2COcBA",
+                "chain": {
+                  "prev": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg",
+                  "revokedSet": []
+                }
+              }
+            }
+          },
+          "steps": [
+            {
+              "op": "refreshVault",
+              "report": [
+                "epoch",
+                "key"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": false,
+                "error": "unreachable",
+                "epoch": 1,
+                "key": "0505050505050505050505050505050505050505050505050505050505050505"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a wrap reply with a chain whose prev is a number is rejected",
+      "requirements": [
+        19,
+        25
+      ],
+      "description": "wrong type",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 2,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "agent-vm",
+                  "role": "agent",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "vyv4zdkgvvtnbwur6bcmujqj2m",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "agent-vm"
+                    },
+                    "role": "agent",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AdMcZ3PT1RUBkTqn1_q1weLltY2bKBXClXCCEWukGI4FWfrYTeo0oRejDFGTm53wmZX_YThN6lK5fsK5nryJV4AXdXmfmhAPjrwcRswS0XiHNYkmKzT2xr5gwis1"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "4mykJhcFDleSpWqQ-a_MFTfdTyzMB0geFkPUslxUo9Ul3WPlHdqRuhq1fhEj3bYoamm63aYMx1ZHeU8IdlLwDA",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a"
+                }
+              ]
+            },
+            "wraps": {
+              "2": {
+                "epoch": 2,
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": "AWs88I7Vd-Wvs7zOr_Zc6jzXynNqGKI4YTrX5BjvG813Ip9AKzIB0axgZli47MRR5413rFXBbYN0mAwmf89aCYOf7rSOXg1eb-RCrgU_vo49H2RvFAzPbEF9_we7",
+                "signer": "2tei6gypxc7gdeehpngbuzzi6a",
+                "sig": "VHN276sP8RFcgS6rBwBKxcmxYRYlRhfQrrlJHAH2DHQTlsShUYHbNi7eK8o3d44ccXNG4nXGn34lT8Yk2COcBA",
+                "chain": {
+                  "prev": 5,
+                  "revokedSet": []
+                }
+              }
+            }
+          },
+          "steps": [
+            {
+              "op": "refreshVault",
+              "report": [
+                "epoch",
+                "key"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": false,
+                "error": "unreachable",
+                "epoch": 1,
+                "key": "0505050505050505050505050505050505050505050505050505050505050505"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a wrap reply with null signer and sig reads as unsigned",
+      "requirements": [
+        19,
+        25
+      ],
+      "description": "null is absent, an unsigned wrap is never installed",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 2,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "agent-vm",
+                  "role": "agent",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "vyv4zdkgvvtnbwur6bcmujqj2m",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "agent-vm"
+                    },
+                    "role": "agent",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AdMcZ3PT1RUBkTqn1_q1weLltY2bKBXClXCCEWukGI4FWfrYTeo0oRejDFGTm53wmZX_YThN6lK5fsK5nryJV4AXdXmfmhAPjrwcRswS0XiHNYkmKzT2xr5gwis1"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "4mykJhcFDleSpWqQ-a_MFTfdTyzMB0geFkPUslxUo9Ul3WPlHdqRuhq1fhEj3bYoamm63aYMx1ZHeU8IdlLwDA",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a"
+                }
+              ]
+            },
+            "wraps": {
+              "2": {
+                "epoch": 2,
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": "AWs88I7Vd-Wvs7zOr_Zc6jzXynNqGKI4YTrX5BjvG813Ip9AKzIB0axgZli47MRR5413rFXBbYN0mAwmf89aCYOf7rSOXg1eb-RCrgU_vo49H2RvFAzPbEF9_we7",
+                "signer": null,
+                "sig": null,
+                "chain": {
+                  "prev": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg",
+                  "revokedSet": []
+                }
+              }
+            }
+          },
+          "steps": [
+            {
+              "op": "refreshVault",
+              "report": [
+                "epoch",
+                "key"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": false,
+                "error": "unattested",
+                "epoch": 1,
+                "key": "0505050505050505050505050505050505050505050505050505050505050505"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a lease grant without a TTL is rejected and makes nobody holder",
+      "requirements": [
+        16,
+        25
+      ],
+      "description": "the TTL clamp never sees a missing number",
+      "steps": [
+        {
+          "cmd": "lease.run",
+          "kind": "agent-vm",
+          "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+          "relay": {
+            "status": {
+              "lease": {
+                "state": "FREE",
+                "epoch": 1
+              },
+              "offer": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            },
+            "acquire": {
+              "epoch": 5
+            },
+            "renew": {
+              "ttlMs": 45000,
+              "yield": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            }
+          },
+          "steps": [
+            {
+              "op": "start"
+            },
+            {
+              "op": "tick"
+            },
+            {
+              "op": "tick"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {},
+              {},
+              {
+                "state": "follower",
+                "mayRequestGitHub": false
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a lease grant with a text TTL is rejected and makes nobody holder",
+      "requirements": [
+        16,
+        25
+      ],
+      "description": "wrong type",
+      "steps": [
+        {
+          "cmd": "lease.run",
+          "kind": "agent-vm",
+          "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+          "relay": {
+            "status": {
+              "lease": {
+                "state": "FREE",
+                "epoch": 1
+              },
+              "offer": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            },
+            "acquire": {
+              "epoch": 5,
+              "ttlMs": "long"
+            },
+            "renew": {
+              "ttlMs": 45000,
+              "yield": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            }
+          },
+          "steps": [
+            {
+              "op": "start"
+            },
+            {
+              "op": "tick"
+            },
+            {
+              "op": "tick"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {},
+              {},
+              {
+                "state": "follower",
+                "mayRequestGitHub": false
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "an approval with revokedDeviceIds null is refused for its missing revocation state",
+      "requirements": [
+        23,
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.verifyResult",
+          "link": {
+            "relayURL": "https://relay.example",
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "code": "k5pk5xwpavtbagnl5jtgoz4w6q",
+            "approverFingerprint": "2tei-6gyp-xc7g-deeh"
+          },
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "approval": {
+            "v": 1,
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "relayId": "a4dqobyha4dqobyha4dqobyha4",
+            "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+            "device": {
+              "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+              "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+              "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+              "kind": "agent-vm"
+            },
+            "role": "agent",
+            "vaultEpoch": 1,
+            "wraps": [
+              {
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": "AXezDPYeU6WwG0wjArpElTG_KrmovwJ55dWLh4tNoC1RH3E5kIfJqounoC1dciy-854UGnfrfxM6jG1cS-3NLKtbpzSwaLT01gyoNziaUhssYc717zvXcydSzb8P"
+              }
+            ],
+            "trustedDeviceIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "trustedOwnerIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg",
+            "revokedDeviceIds": null
+          },
+          "sig": "nMNIRHIIqDvS5N9F9JTZiKwzeMC9nHFxifAIdrDTaaOYVPzsGLvnKI8IwAw04sgW64HNKCO_g_KuXw4O3wATBQ",
+          "approverSignPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+          "approverKxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "expect": {
+            "ok": false,
+            "error": "missingRevocationState"
+          }
+        }
+      ]
+    },
+    {
+      "name": "an approval with vaultDigest null is refused for its missing revocation state",
+      "requirements": [
+        23,
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.verifyResult",
+          "link": {
+            "relayURL": "https://relay.example",
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "code": "k5pk5xwpavtbagnl5jtgoz4w6q",
+            "approverFingerprint": "2tei-6gyp-xc7g-deeh"
+          },
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "approval": {
+            "v": 1,
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "relayId": "a4dqobyha4dqobyha4dqobyha4",
+            "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+            "device": {
+              "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+              "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+              "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+              "kind": "agent-vm"
+            },
+            "role": "agent",
+            "vaultEpoch": 1,
+            "wraps": [
+              {
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": "AXezDPYeU6WwG0wjArpElTG_KrmovwJ55dWLh4tNoC1RH3E5kIfJqounoC1dciy-854UGnfrfxM6jG1cS-3NLKtbpzSwaLT01gyoNziaUhssYc717zvXcydSzb8P"
+              }
+            ],
+            "trustedDeviceIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "trustedOwnerIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "revokedDeviceIds": [
+              "kxv7oiqvfyl74jolh4a7olac2y"
+            ],
+            "vaultDigest": null
+          },
+          "sig": "4gLFZUdLhgVxCi6qokt7pRBIapmnH-O4Y6vlIfwF85pfPS6iWB37GLoPsQJUup6omEhnLtH9vY4AOxFEVsWiBQ",
+          "approverSignPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+          "approverKxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "expect": {
+            "ok": false,
+            "error": "missingRevocationState"
+          }
+        }
+      ]
+    },
+    {
+      "name": "an approval whose vaultEpoch is a text is malformed",
+      "requirements": [
+        23,
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.verifyResult",
+          "link": {
+            "relayURL": "https://relay.example",
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "code": "k5pk5xwpavtbagnl5jtgoz4w6q",
+            "approverFingerprint": "2tei-6gyp-xc7g-deeh"
+          },
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "approval": {
+            "v": 1,
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "relayId": "a4dqobyha4dqobyha4dqobyha4",
+            "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+            "device": {
+              "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+              "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+              "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+              "kind": "agent-vm"
+            },
+            "role": "agent",
+            "vaultEpoch": "1",
+            "wraps": [
+              {
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": "AXezDPYeU6WwG0wjArpElTG_KrmovwJ55dWLh4tNoC1RH3E5kIfJqounoC1dciy-854UGnfrfxM6jG1cS-3NLKtbpzSwaLT01gyoNziaUhssYc717zvXcydSzb8P"
+              }
+            ],
+            "trustedDeviceIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "trustedOwnerIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "revokedDeviceIds": [
+              "kxv7oiqvfyl74jolh4a7olac2y"
+            ],
+            "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+          },
+          "sig": "8OVosSff47kfA-eqlFIKKILb-iBT-RY1NjdRyXPaNnzjbNwtN3cA_vV3JpydFuggp5vr2sTHhwPlbzs_XzobAg",
+          "approverSignPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+          "approverKxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "expect": {
+            "ok": false,
+            "error": "malformed"
+          }
+        }
+      ]
+    },
+    {
+      "name": "info (GET /v1/info) answered with null is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "info",
+          "replies": [
+            {
+              "status": 200,
+              "body": "null"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "info (GET /v1/info) answered with {} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "info",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "info (GET /v1/info) answered with {\"protocols\":\"x\",\"initialized\":true,\"relayVersion\":\"v\"} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "info",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{\"protocols\":\"x\",\"initialized\":true,\"relayVersion\":\"v\"}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "pairingResult (GET /v1/pairings/{id}/result) answered with null is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "pairingResult",
+          "replies": [
+            {
+              "status": 200,
+              "body": "null"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "pairingResult (GET /v1/pairings/{id}/result) answered with {} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "pairingResult",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "pairingResult (GET /v1/pairings/{id}/result) answered with {\"approval\":null} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "pairingResult",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{\"approval\":null}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "latestView (GET /v1/blobs/view/latest) answered with null is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "latestView",
+          "replies": [
+            {
+              "status": 200,
+              "body": "null"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "latestView (GET /v1/blobs/view/latest) answered with {} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "latestView",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "latestView (GET /v1/blobs/view/latest) answered with {\"leaseEpoch\":1,\"seq\":1e300,\"receivedAt\":1,\"viewEnv\":\"v\"} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "latestView",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{\"leaseEpoch\":1,\"seq\":1e300,\"receivedAt\":1,\"viewEnv\":\"v\"}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "createHandoff (POST /v1/blobs/handoff) answered with null is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "createHandoff",
+          "replies": [
+            {
+              "status": 200,
+              "body": "null"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "createHandoff (POST /v1/blobs/handoff) answered with {} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "createHandoff",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "createHandoff (POST /v1/blobs/handoff) answered with {\"blobId\":5} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "createHandoff",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{\"blobId\":5}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "postEvents (POST /v1/events) answered with null is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "postEvents",
+          "replies": [
+            {
+              "status": 200,
+              "body": "null"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "postEvents (POST /v1/events) answered with {} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "postEvents",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "postEvents (POST /v1/events) answered with {\"cursor\":\"9e99\"} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "postEvents",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{\"cursor\":\"9e99\"}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "postEvents (POST /v1/events) answered with {\"cursor\":1e300} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "postEvents",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{\"cursor\":1e300}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "postEvents (POST /v1/events) answered with {\"cursor\":1.5} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "postEvents",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{\"cursor\":1.5}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "events (GET /v1/events) answered with null is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "events",
+          "replies": [
+            {
+              "status": 200,
+              "body": "null"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "events (GET /v1/events) answered with {} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "events",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "events (GET /v1/events) answered with {\"events\":null,\"more\":false} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "events",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{\"events\":null,\"more\":false}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "events (GET /v1/events) answered with {\"events\":[null],\"more\":false} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "events",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{\"events\":[null],\"more\":false}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "manifests (GET /v1/manifests) answered with null is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "manifests",
+          "replies": [
+            {
+              "status": 200,
+              "body": "null"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "manifests (GET /v1/manifests) answered with {} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "manifests",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "manifests (GET /v1/manifests) answered with {\"manifests\":null} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "manifests",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{\"manifests\":null}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "manifests (GET /v1/manifests) answered with {\"manifests\":[null]} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "manifests",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{\"manifests\":[null]}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "postWait (POST /v1/waits) answered with null is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "postWait",
+          "replies": [
+            {
+              "status": 200,
+              "body": "null"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "postWait (POST /v1/waits) answered with {} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "postWait",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "postWait (POST /v1/waits) answered with {\"cursor\":\"9e99\"} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "postWait",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{\"cursor\":\"9e99\"}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "postWait (POST /v1/waits) answered with {\"cursor\":1e300} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "postWait",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{\"cursor\":1e300}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "postWait (POST /v1/waits) answered with {\"cursor\":1.5} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "postWait",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{\"cursor\":1.5}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "waits (GET /v1/waits) answered with null is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "waits",
+          "replies": [
+            {
+              "status": 200,
+              "body": "null"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "waits (GET /v1/waits) answered with {} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "waits",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "waits (GET /v1/waits) answered with {\"waits\":null} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "waits",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{\"waits\":null}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "waits (GET /v1/waits) answered with {\"waits\":[null]} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "waits",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{\"waits\":[null]}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "sharedPrefs (GET /v1/shared-prefs) answered with null is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "sharedPrefs",
+          "replies": [
+            {
+              "status": 200,
+              "body": "null"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "sharedPrefs (GET /v1/shared-prefs) answered with {\"version\":1.5,\"prefsEnv\":\"e\"} is unreachable",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "sharedPrefs",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{\"version\":1.5,\"prefsEnv\":\"e\"}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "info answered with {\"protocols\":[1],\"initialized\":false,\"relayVersion\":\"v\",\"relayId\":null} is accepted",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "info",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{\"protocols\":[1],\"initialized\":false,\"relayVersion\":\"v\",\"relayId\":null}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "postEvents answered with {\"cursor\":7} is accepted",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "postEvents",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{\"cursor\":7}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "events answered with {\"events\":[],\"more\":false} is accepted",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "events",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{\"events\":[],\"more\":false}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "manifests answered with {\"manifests\":[]} is accepted",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "manifests",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{\"manifests\":[]}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "waits answered with {\"waits\":[]} is accepted",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "call": "waits",
+          "replies": [
+            {
+              "status": 200,
+              "body": "{\"waits\":[]}"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": true
+          }
+        }
+      ]
+    }
+  ]
+}

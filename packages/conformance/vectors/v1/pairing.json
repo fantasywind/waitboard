@@ -1,0 +1,1372 @@
+{
+  "suite": "v1",
+  "cases": [
+    {
+      "name": "a valid link",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.parseLink",
+          "text": "waitboard://pair?v=1&u=https%3A%2F%2Frelay.example&p=vgh3toi6ods6sncod5cks4kgqa&c=k5pk5xwpavtbagnl5jtgoz4w6q&f=2tei-6gyp-xc7g-deeh&r=owner",
+          "allowHttpHosts": [],
+          "expect": {
+            "ok": true,
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "approverRole": "owner"
+          }
+        }
+      ]
+    },
+    {
+      "name": "v is not 1",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.parseLink",
+          "text": "waitboard://pair?v=2&u=https%3A%2F%2Frelay.example&p=vgh3toi6ods6sncod5cks4kgqa&c=k5pk5xwpavtbagnl5jtgoz4w6q&f=2tei-6gyp-xc7g-deeh&r=owner",
+          "allowHttpHosts": [],
+          "expect": {
+            "ok": false,
+            "error": "insecureRelayURL"
+          }
+        }
+      ]
+    },
+    {
+      "name": "v is missing",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.parseLink",
+          "text": "waitboard://pair?u=https%3A%2F%2Frelay.example&p=vgh3toi6ods6sncod5cks4kgqa&c=k5pk5xwpavtbagnl5jtgoz4w6q&f=2tei-6gyp-xc7g-deeh&r=owner",
+          "allowHttpHosts": [],
+          "expect": {
+            "ok": false,
+            "error": "insecureRelayURL"
+          }
+        }
+      ]
+    },
+    {
+      "name": "r is agent",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.parseLink",
+          "text": "waitboard://pair?v=1&u=https%3A%2F%2Frelay.example&p=vgh3toi6ods6sncod5cks4kgqa&c=k5pk5xwpavtbagnl5jtgoz4w6q&f=2tei-6gyp-xc7g-deeh&r=agent",
+          "allowHttpHosts": [],
+          "expect": {
+            "ok": false,
+            "error": "approverNotOwner"
+          }
+        }
+      ]
+    },
+    {
+      "name": "r is missing",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.parseLink",
+          "text": "waitboard://pair?v=1&u=https%3A%2F%2Frelay.example&p=vgh3toi6ods6sncod5cks4kgqa&c=k5pk5xwpavtbagnl5jtgoz4w6q&f=2tei-6gyp-xc7g-deeh",
+          "allowHttpHosts": [],
+          "expect": {
+            "ok": false,
+            "error": "insecureRelayURL"
+          }
+        }
+      ]
+    },
+    {
+      "name": "r is unknown",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.parseLink",
+          "text": "waitboard://pair?v=1&u=https%3A%2F%2Frelay.example&p=vgh3toi6ods6sncod5cks4kgqa&c=k5pk5xwpavtbagnl5jtgoz4w6q&f=2tei-6gyp-xc7g-deeh&r=admin",
+          "allowHttpHosts": [],
+          "expect": {
+            "ok": false,
+            "error": "insecureRelayURL"
+          }
+        }
+      ]
+    },
+    {
+      "name": "p is 25 characters",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.parseLink",
+          "text": "waitboard://pair?v=1&u=https%3A%2F%2Frelay.example&p=gh3toi6ods6sncod5cks4kgqa&c=k5pk5xwpavtbagnl5jtgoz4w6q&f=2tei-6gyp-xc7g-deeh&r=owner",
+          "allowHttpHosts": [],
+          "expect": {
+            "ok": false,
+            "error": "insecureRelayURL"
+          }
+        }
+      ]
+    },
+    {
+      "name": "p is not base32",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.parseLink",
+          "text": "waitboard://pair?v=1&u=https%3A%2F%2Frelay.example&p=AAAAAAAAAAAAAAAAAAAAAAAAAA&c=k5pk5xwpavtbagnl5jtgoz4w6q&f=2tei-6gyp-xc7g-deeh&r=owner",
+          "allowHttpHosts": [],
+          "expect": {
+            "ok": false,
+            "error": "insecureRelayURL"
+          }
+        }
+      ]
+    },
+    {
+      "name": "c has non-zero padding bits",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.parseLink",
+          "text": "waitboard://pair?v=1&u=https%3A%2F%2Frelay.example&p=vgh3toi6ods6sncod5cks4kgqa&c=aaaaaaaaaaaaaaaaaaaaaaaaab&f=2tei-6gyp-xc7g-deeh&r=owner",
+          "allowHttpHosts": [],
+          "expect": {
+            "ok": false,
+            "error": "insecureRelayURL"
+          }
+        }
+      ]
+    },
+    {
+      "name": "c is 25 characters",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.parseLink",
+          "text": "waitboard://pair?v=1&u=https%3A%2F%2Frelay.example&p=vgh3toi6ods6sncod5cks4kgqa&c=5pk5xwpavtbagnl5jtgoz4w6q&f=2tei-6gyp-xc7g-deeh&r=owner",
+          "allowHttpHosts": [],
+          "expect": {
+            "ok": false,
+            "error": "insecureRelayURL"
+          }
+        }
+      ]
+    },
+    {
+      "name": "relay is http on a public host",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.parseLink",
+          "text": "waitboard://pair?v=1&u=http%3A%2F%2Frelay.example&p=vgh3toi6ods6sncod5cks4kgqa&c=k5pk5xwpavtbagnl5jtgoz4w6q&f=2tei-6gyp-xc7g-deeh&r=owner",
+          "allowHttpHosts": [],
+          "expect": {
+            "ok": false,
+            "error": "insecureRelayURL"
+          }
+        }
+      ]
+    },
+    {
+      "name": "relay has credentials",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.parseLink",
+          "text": "waitboard://pair?v=1&u=https%3A%2F%2Fuser%3Apw%40relay.example&p=vgh3toi6ods6sncod5cks4kgqa&c=k5pk5xwpavtbagnl5jtgoz4w6q&f=2tei-6gyp-xc7g-deeh&r=owner",
+          "allowHttpHosts": [],
+          "expect": {
+            "ok": false,
+            "error": "insecureRelayURL"
+          }
+        }
+      ]
+    },
+    {
+      "name": "relay is ftp",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.parseLink",
+          "text": "waitboard://pair?v=1&u=ftp%3A%2F%2Frelay.example&p=vgh3toi6ods6sncod5cks4kgqa&c=k5pk5xwpavtbagnl5jtgoz4w6q&f=2tei-6gyp-xc7g-deeh&r=owner",
+          "allowHttpHosts": [],
+          "expect": {
+            "ok": false,
+            "error": "insecureRelayURL"
+          }
+        }
+      ]
+    },
+    {
+      "name": "relay has no scheme",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.parseLink",
+          "text": "waitboard://pair?v=1&u=relay.example&p=vgh3toi6ods6sncod5cks4kgqa&c=k5pk5xwpavtbagnl5jtgoz4w6q&f=2tei-6gyp-xc7g-deeh&r=owner",
+          "allowHttpHosts": [],
+          "expect": {
+            "ok": false,
+            "error": "insecureRelayURL"
+          }
+        }
+      ]
+    },
+    {
+      "name": "http on localhost is allowed",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.parseLink",
+          "text": "waitboard://pair?v=1&u=http%3A%2F%2Flocalhost%3A8787&p=vgh3toi6ods6sncod5cks4kgqa&c=k5pk5xwpavtbagnl5jtgoz4w6q&f=2tei-6gyp-xc7g-deeh&r=owner",
+          "allowHttpHosts": [],
+          "expect": {
+            "ok": true,
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "approverRole": "owner"
+          }
+        }
+      ]
+    },
+    {
+      "name": "http on 127.0.0.1 is allowed",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.parseLink",
+          "text": "waitboard://pair?v=1&u=http%3A%2F%2F127.0.0.1%3A8787&p=vgh3toi6ods6sncod5cks4kgqa&c=k5pk5xwpavtbagnl5jtgoz4w6q&f=2tei-6gyp-xc7g-deeh&r=owner",
+          "allowHttpHosts": [],
+          "expect": {
+            "ok": true,
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "approverRole": "owner"
+          }
+        }
+      ]
+    },
+    {
+      "name": "http on [::1] is allowed",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.parseLink",
+          "text": "waitboard://pair?v=1&u=http%3A%2F%2F%5B%3A%3A1%5D%3A8787&p=vgh3toi6ods6sncod5cks4kgqa&c=k5pk5xwpavtbagnl5jtgoz4w6q&f=2tei-6gyp-xc7g-deeh&r=owner",
+          "allowHttpHosts": [],
+          "expect": {
+            "ok": true,
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "approverRole": "owner"
+          }
+        }
+      ]
+    },
+    {
+      "name": "http on a .localhost name is allowed",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.parseLink",
+          "text": "waitboard://pair?v=1&u=http%3A%2F%2Frelay.localhost&p=vgh3toi6ods6sncod5cks4kgqa&c=k5pk5xwpavtbagnl5jtgoz4w6q&f=2tei-6gyp-xc7g-deeh&r=owner",
+          "allowHttpHosts": [],
+          "expect": {
+            "ok": true,
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "approverRole": "owner"
+          }
+        }
+      ]
+    },
+    {
+      "name": "127.0.0.1 as a prefix of another host is not loopback",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.parseLink",
+          "text": "waitboard://pair?v=1&u=http%3A%2F%2F127.0.0.1.evil.example&p=vgh3toi6ods6sncod5cks4kgqa&c=k5pk5xwpavtbagnl5jtgoz4w6q&f=2tei-6gyp-xc7g-deeh&r=owner",
+          "allowHttpHosts": [],
+          "expect": {
+            "ok": false,
+            "error": "insecureRelayURL"
+          }
+        }
+      ]
+    },
+    {
+      "name": "http on a host from WB_ALLOW_HTTP_HOSTS is allowed",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.parseLink",
+          "text": "waitboard://pair?v=1&u=http%3A%2F%2Frelay.lan&p=vgh3toi6ods6sncod5cks4kgqa&c=k5pk5xwpavtbagnl5jtgoz4w6q&f=2tei-6gyp-xc7g-deeh&r=owner",
+          "allowHttpHosts": [
+            "relay.lan"
+          ],
+          "expect": {
+            "ok": true,
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "approverRole": "owner"
+          }
+        }
+      ]
+    },
+    {
+      "name": "http on another host is still refused when one is listed",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.parseLink",
+          "text": "waitboard://pair?v=1&u=http%3A%2F%2Fother.lan&p=vgh3toi6ods6sncod5cks4kgqa&c=k5pk5xwpavtbagnl5jtgoz4w6q&f=2tei-6gyp-xc7g-deeh&r=owner",
+          "allowHttpHosts": [
+            "relay.lan"
+          ],
+          "expect": {
+            "ok": false,
+            "error": "insecureRelayURL"
+          }
+        }
+      ]
+    },
+    {
+      "name": "the host must be pair",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.parseLink",
+          "text": "waitboard://other?v=1&u=https%3A%2F%2Frelay.example&p=vgh3toi6ods6sncod5cks4kgqa&c=k5pk5xwpavtbagnl5jtgoz4w6q&f=2tei-6gyp-xc7g-deeh&r=owner",
+          "allowHttpHosts": [],
+          "expect": {
+            "ok": false,
+            "error": "badLink"
+          }
+        }
+      ]
+    },
+    {
+      "name": "the scheme must be waitboard",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.parseLink",
+          "text": "https://pair?v=1&u=https%3A%2F%2Frelay.example&p=vgh3toi6ods6sncod5cks4kgqa&c=k5pk5xwpavtbagnl5jtgoz4w6q&f=2tei-6gyp-xc7g-deeh&r=owner",
+          "allowHttpHosts": [],
+          "expect": {
+            "ok": false,
+            "error": "badLink"
+          }
+        }
+      ]
+    },
+    {
+      "name": "the pairing transcript",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.transcript",
+          "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+          "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+          "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+          "kind": "agent-vm",
+          "expect": {
+            "ok": true,
+            "hex": "5742504149523176676833746f69366f647336736e636f6435636b73346b677161ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d125a49f9c7574940704ee60da1039673652f090e974b254893df69f19f2989a7a6167656e742d766d"
+          }
+        }
+      ]
+    },
+    {
+      "name": "the Swift approval canonicalizes to the same bytes",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "approval.canonical",
+          "approval": {
+            "approverDeviceId": "mxh5nzxgenqhcja4x7px37vqsi",
+            "device": {
+              "deviceId": "w7yuufmhzacizaoz4trxlm6qx4",
+              "kind": "ios",
+              "kxPub": "rAGyIJ6GNU-4UyN7XeD0-rE8f8v0M6YcAZNpYX_s8Qs",
+              "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            },
+            "pairingId": "aeaqcaibaeaqcaibaeaqcaibae",
+            "relayId": "a4dqobyha4dqobyha4dqobyha4",
+            "revokedDeviceIds": [
+              "w7yuufmhzacizaoz4trxlm6qx4"
+            ],
+            "role": "owner",
+            "trustedDeviceIds": [
+              "mxh5nzxgenqhcja4x7px37vqsi"
+            ],
+            "trustedOwnerIds": [
+              "mxh5nzxgenqhcja4x7px37vqsi"
+            ],
+            "v": 1,
+            "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg",
+            "vaultEpoch": 1,
+            "vaultIssuer": "mxh5nzxgenqhcja4x7px37vqsi",
+            "wraps": []
+          },
+          "expect": {
+            "ok": true,
+            "json": "{\"approverDeviceId\":\"mxh5nzxgenqhcja4x7px37vqsi\",\"device\":{\"deviceId\":\"w7yuufmhzacizaoz4trxlm6qx4\",\"kind\":\"ios\",\"kxPub\":\"rAGyIJ6GNU-4UyN7XeD0-rE8f8v0M6YcAZNpYX_s8Qs\",\"signPub\":\"7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E\"},\"pairingId\":\"aeaqcaibaeaqcaibaeaqcaibae\",\"relayId\":\"a4dqobyha4dqobyha4dqobyha4\",\"revokedDeviceIds\":[\"w7yuufmhzacizaoz4trxlm6qx4\"],\"role\":\"owner\",\"trustedDeviceIds\":[\"mxh5nzxgenqhcja4x7px37vqsi\"],\"trustedOwnerIds\":[\"mxh5nzxgenqhcja4x7px37vqsi\"],\"v\":1,\"vaultDigest\":\"eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg\",\"vaultEpoch\":1,\"vaultIssuer\":\"mxh5nzxgenqhcja4x7px37vqsi\",\"wraps\":[]}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "the Swift approval signature verifies",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "approval.verify",
+          "approval": {
+            "approverDeviceId": "mxh5nzxgenqhcja4x7px37vqsi",
+            "device": {
+              "deviceId": "w7yuufmhzacizaoz4trxlm6qx4",
+              "kind": "ios",
+              "kxPub": "rAGyIJ6GNU-4UyN7XeD0-rE8f8v0M6YcAZNpYX_s8Qs",
+              "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            },
+            "pairingId": "aeaqcaibaeaqcaibaeaqcaibae",
+            "relayId": "a4dqobyha4dqobyha4dqobyha4",
+            "revokedDeviceIds": [
+              "w7yuufmhzacizaoz4trxlm6qx4"
+            ],
+            "role": "owner",
+            "trustedDeviceIds": [
+              "mxh5nzxgenqhcja4x7px37vqsi"
+            ],
+            "trustedOwnerIds": [
+              "mxh5nzxgenqhcja4x7px37vqsi"
+            ],
+            "v": 1,
+            "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg",
+            "vaultEpoch": 1,
+            "vaultIssuer": "mxh5nzxgenqhcja4x7px37vqsi",
+            "wraps": []
+          },
+          "sig": "51roSYTg8lxktdzIv2Ai095_GspJhR4x7zOtU8refEbZcgZ6gdKGPpAW6TIlcdPL01YP4-OKqJhTwm3tkIwOCA",
+          "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+          "expect": {
+            "valid": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "a changed role does not verify",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "approval.verify",
+          "approval": {
+            "approverDeviceId": "mxh5nzxgenqhcja4x7px37vqsi",
+            "device": {
+              "deviceId": "w7yuufmhzacizaoz4trxlm6qx4",
+              "kind": "ios",
+              "kxPub": "rAGyIJ6GNU-4UyN7XeD0-rE8f8v0M6YcAZNpYX_s8Qs",
+              "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            },
+            "pairingId": "aeaqcaibaeaqcaibaeaqcaibae",
+            "relayId": "a4dqobyha4dqobyha4dqobyha4",
+            "revokedDeviceIds": [
+              "w7yuufmhzacizaoz4trxlm6qx4"
+            ],
+            "role": "agent",
+            "trustedDeviceIds": [
+              "mxh5nzxgenqhcja4x7px37vqsi"
+            ],
+            "trustedOwnerIds": [
+              "mxh5nzxgenqhcja4x7px37vqsi"
+            ],
+            "v": 1,
+            "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg",
+            "vaultEpoch": 1,
+            "vaultIssuer": "mxh5nzxgenqhcja4x7px37vqsi",
+            "wraps": []
+          },
+          "sig": "51roSYTg8lxktdzIv2Ai095_GspJhR4x7zOtU8refEbZcgZ6gdKGPpAW6TIlcdPL01YP4-OKqJhTwm3tkIwOCA",
+          "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+          "expect": {
+            "valid": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a valid result unwraps the vault key",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.verifyResult",
+          "link": {
+            "relayURL": "https://relay.example",
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "code": "k5pk5xwpavtbagnl5jtgoz4w6q",
+            "approverFingerprint": "2tei-6gyp-xc7g-deeh"
+          },
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "approval": {
+            "v": 1,
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "relayId": "a4dqobyha4dqobyha4dqobyha4",
+            "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+            "device": {
+              "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+              "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+              "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+              "kind": "agent-vm"
+            },
+            "role": "agent",
+            "vaultEpoch": 1,
+            "wraps": [
+              {
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": "AXezDPYeU6WwG0wjArpElTG_KrmovwJ55dWLh4tNoC1RH3E5kIfJqounoC1dciy-854UGnfrfxM6jG1cS-3NLKtbpzSwaLT01gyoNziaUhssYc717zvXcydSzb8P"
+              }
+            ],
+            "trustedDeviceIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "trustedOwnerIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "revokedDeviceIds": [
+              "kxv7oiqvfyl74jolh4a7olac2y"
+            ],
+            "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+          },
+          "sig": "8OVosSff47kfA-eqlFIKKILb-iBT-RY1NjdRyXPaNnzjbNwtN3cA_vV3JpydFuggp5vr2sTHhwPlbzs_XzobAg",
+          "approverSignPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+          "approverKxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "expect": {
+            "ok": true,
+            "epoch": 1,
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a",
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "revoked": [
+              "kxv7oiqvfyl74jolh4a7olac2y"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a swapped approver key fails the fingerprint",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.verifyResult",
+          "link": {
+            "relayURL": "https://relay.example",
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "code": "k5pk5xwpavtbagnl5jtgoz4w6q",
+            "approverFingerprint": "2tei-6gyp-xc7g-deeh"
+          },
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "approval": {
+            "v": 1,
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "relayId": "a4dqobyha4dqobyha4dqobyha4",
+            "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+            "device": {
+              "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+              "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+              "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+              "kind": "agent-vm"
+            },
+            "role": "agent",
+            "vaultEpoch": 1,
+            "wraps": [
+              {
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": "AXezDPYeU6WwG0wjArpElTG_KrmovwJ55dWLh4tNoC1RH3E5kIfJqounoC1dciy-854UGnfrfxM6jG1cS-3NLKtbpzSwaLT01gyoNziaUhssYc717zvXcydSzb8P"
+              }
+            ],
+            "trustedDeviceIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "trustedOwnerIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "revokedDeviceIds": [
+              "kxv7oiqvfyl74jolh4a7olac2y"
+            ],
+            "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+          },
+          "sig": "8OVosSff47kfA-eqlFIKKILb-iBT-RY1NjdRyXPaNnzjbNwtN3cA_vV3JpydFuggp5vr2sTHhwPlbzs_XzobAg",
+          "approverSignPub": "_RckOFqgx1tk-3jNYC-h2ZH96_drE8WO1wLqyDXp9hg",
+          "approverKxPub": "4B4t9PbBZsu8K6GFvuarO1HSBvNPuBxcXR_0ZoWBIF0",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "expect": {
+            "ok": false,
+            "error": "fingerprintMismatch"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a bad signature",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.verifyResult",
+          "link": {
+            "relayURL": "https://relay.example",
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "code": "k5pk5xwpavtbagnl5jtgoz4w6q",
+            "approverFingerprint": "2tei-6gyp-xc7g-deeh"
+          },
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "approval": {
+            "v": 1,
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "relayId": "a4dqobyha4dqobyha4dqobyha4",
+            "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+            "device": {
+              "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+              "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+              "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+              "kind": "agent-vm"
+            },
+            "role": "agent",
+            "vaultEpoch": 1,
+            "wraps": [
+              {
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": "AXezDPYeU6WwG0wjArpElTG_KrmovwJ55dWLh4tNoC1RH3E5kIfJqounoC1dciy-854UGnfrfxM6jG1cS-3NLKtbpzSwaLT01gyoNziaUhssYc717zvXcydSzb8P"
+              }
+            ],
+            "trustedDeviceIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "trustedOwnerIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "revokedDeviceIds": [
+              "kxv7oiqvfyl74jolh4a7olac2y"
+            ],
+            "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+          },
+          "sig": "8OVosAAAA7kfA-eqlFIKKILb-iBT-RY1NjdRyXPaNnzjbNwtN3cA_vV3JpydFuggp5vr2sTHhwPlbzs_XzobAg",
+          "approverSignPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+          "approverKxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "expect": {
+            "ok": false,
+            "error": "badApprovalSignature"
+          }
+        }
+      ]
+    },
+    {
+      "name": "another relay id",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.verifyResult",
+          "link": {
+            "relayURL": "https://relay.example",
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "code": "k5pk5xwpavtbagnl5jtgoz4w6q",
+            "approverFingerprint": "2tei-6gyp-xc7g-deeh"
+          },
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "approval": {
+            "v": 1,
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "relayId": "CQkJCQkJCQkJCQkJCQkJCQ",
+            "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+            "device": {
+              "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+              "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+              "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+              "kind": "agent-vm"
+            },
+            "role": "agent",
+            "vaultEpoch": 1,
+            "wraps": [
+              {
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": "AXezDPYeU6WwG0wjArpElTG_KrmovwJ55dWLh4tNoC1RH3E5kIfJqounoC1dciy-854UGnfrfxM6jG1cS-3NLKtbpzSwaLT01gyoNziaUhssYc717zvXcydSzb8P"
+              }
+            ],
+            "trustedDeviceIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "trustedOwnerIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "revokedDeviceIds": [
+              "kxv7oiqvfyl74jolh4a7olac2y"
+            ],
+            "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+          },
+          "sig": "XmT37wyG33Rm-hvBZwqkjGxI-LT3qQpCCUDNAsJAyWqw90FKkqdAoMY83SZDlVjd2n5gWLVN2r5ogr8ZVeDxDA",
+          "approverSignPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+          "approverKxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "expect": {
+            "ok": false,
+            "error": "wrongRelay"
+          }
+        }
+      ]
+    },
+    {
+      "name": "another pairing id",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.verifyResult",
+          "link": {
+            "relayURL": "https://relay.example",
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "code": "k5pk5xwpavtbagnl5jtgoz4w6q",
+            "approverFingerprint": "2tei-6gyp-xc7g-deeh"
+          },
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "approval": {
+            "v": 1,
+            "pairingId": "xxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "relayId": "a4dqobyha4dqobyha4dqobyha4",
+            "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+            "device": {
+              "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+              "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+              "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+              "kind": "agent-vm"
+            },
+            "role": "agent",
+            "vaultEpoch": 1,
+            "wraps": [
+              {
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": "AXezDPYeU6WwG0wjArpElTG_KrmovwJ55dWLh4tNoC1RH3E5kIfJqounoC1dciy-854UGnfrfxM6jG1cS-3NLKtbpzSwaLT01gyoNziaUhssYc717zvXcydSzb8P"
+              }
+            ],
+            "trustedDeviceIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "trustedOwnerIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "revokedDeviceIds": [
+              "kxv7oiqvfyl74jolh4a7olac2y"
+            ],
+            "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+          },
+          "sig": "No6wXp7hcW4Rmn7B9QHfMSxA8XIhies4_TiRGOMQcN3YaTArAymhRGUjU2tUUCGc0HwpymX9TLdK6x-1XhUkAw",
+          "approverSignPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+          "approverKxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "expect": {
+            "ok": false,
+            "error": "wrongPairing"
+          }
+        }
+      ]
+    },
+    {
+      "name": "another device",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.verifyResult",
+          "link": {
+            "relayURL": "https://relay.example",
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "code": "k5pk5xwpavtbagnl5jtgoz4w6q",
+            "approverFingerprint": "2tei-6gyp-xc7g-deeh"
+          },
+          "identity": {
+            "signSeed": "0404040404040404040404040404040404040404040404040404040404040404",
+            "kxSeed": "8484848484848484848484848484848484848484848484848484848484848484"
+          },
+          "approval": {
+            "v": 1,
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "relayId": "a4dqobyha4dqobyha4dqobyha4",
+            "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+            "device": {
+              "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+              "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+              "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+              "kind": "agent-vm"
+            },
+            "role": "agent",
+            "vaultEpoch": 1,
+            "wraps": [
+              {
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": "AXezDPYeU6WwG0wjArpElTG_KrmovwJ55dWLh4tNoC1RH3E5kIfJqounoC1dciy-854UGnfrfxM6jG1cS-3NLKtbpzSwaLT01gyoNziaUhssYc717zvXcydSzb8P"
+              }
+            ],
+            "trustedDeviceIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "trustedOwnerIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "revokedDeviceIds": [
+              "kxv7oiqvfyl74jolh4a7olac2y"
+            ],
+            "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+          },
+          "sig": "8OVosSff47kfA-eqlFIKKILb-iBT-RY1NjdRyXPaNnzjbNwtN3cA_vV3JpydFuggp5vr2sTHhwPlbzs_XzobAg",
+          "approverSignPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+          "approverKxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "expect": {
+            "ok": false,
+            "error": "wrongDevice"
+          }
+        }
+      ]
+    },
+    {
+      "name": "no wrap for this device",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.verifyResult",
+          "link": {
+            "relayURL": "https://relay.example",
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "code": "k5pk5xwpavtbagnl5jtgoz4w6q",
+            "approverFingerprint": "2tei-6gyp-xc7g-deeh"
+          },
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "approval": {
+            "v": 1,
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "relayId": "a4dqobyha4dqobyha4dqobyha4",
+            "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+            "device": {
+              "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+              "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+              "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+              "kind": "agent-vm"
+            },
+            "role": "agent",
+            "vaultEpoch": 1,
+            "wraps": [],
+            "trustedDeviceIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "trustedOwnerIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "revokedDeviceIds": [
+              "kxv7oiqvfyl74jolh4a7olac2y"
+            ],
+            "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+          },
+          "sig": "DxLXnIGOB5qP6xE9RACl8ToRVAtNAQ53lzi8uWsn5z4G4NbRZTjW9l-4Q_RyM5c0UDAy_1HNnniZ0iLWOM4ICA",
+          "approverSignPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+          "approverKxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "expect": {
+            "ok": false,
+            "error": "wrongDevice"
+          }
+        }
+      ]
+    },
+    {
+      "name": "revokedDeviceIds missing",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.verifyResult",
+          "link": {
+            "relayURL": "https://relay.example",
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "code": "k5pk5xwpavtbagnl5jtgoz4w6q",
+            "approverFingerprint": "2tei-6gyp-xc7g-deeh"
+          },
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "approval": {
+            "v": 1,
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "relayId": "a4dqobyha4dqobyha4dqobyha4",
+            "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+            "device": {
+              "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+              "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+              "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+              "kind": "agent-vm"
+            },
+            "role": "agent",
+            "vaultEpoch": 1,
+            "wraps": [
+              {
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": "AXezDPYeU6WwG0wjArpElTG_KrmovwJ55dWLh4tNoC1RH3E5kIfJqounoC1dciy-854UGnfrfxM6jG1cS-3NLKtbpzSwaLT01gyoNziaUhssYc717zvXcydSzb8P"
+              }
+            ],
+            "trustedDeviceIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "trustedOwnerIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+          },
+          "sig": "nMNIRHIIqDvS5N9F9JTZiKwzeMC9nHFxifAIdrDTaaOYVPzsGLvnKI8IwAw04sgW64HNKCO_g_KuXw4O3wATBQ",
+          "approverSignPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+          "approverKxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "expect": {
+            "ok": false,
+            "error": "missingRevocationState"
+          }
+        }
+      ]
+    },
+    {
+      "name": "revokedDeviceIds with a non-canonical id",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.verifyResult",
+          "link": {
+            "relayURL": "https://relay.example",
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "code": "k5pk5xwpavtbagnl5jtgoz4w6q",
+            "approverFingerprint": "2tei-6gyp-xc7g-deeh"
+          },
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "approval": {
+            "v": 1,
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "relayId": "a4dqobyha4dqobyha4dqobyha4",
+            "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+            "device": {
+              "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+              "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+              "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+              "kind": "agent-vm"
+            },
+            "role": "agent",
+            "vaultEpoch": 1,
+            "wraps": [
+              {
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": "AXezDPYeU6WwG0wjArpElTG_KrmovwJ55dWLh4tNoC1RH3E5kIfJqounoC1dciy-854UGnfrfxM6jG1cS-3NLKtbpzSwaLT01gyoNziaUhssYc717zvXcydSzb8P"
+              }
+            ],
+            "trustedDeviceIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "trustedOwnerIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "revokedDeviceIds": [
+              "bad"
+            ],
+            "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+          },
+          "sig": "_Fc6UUQ6BdypR11AOpihcV5iCrqV87p7wGH75fdNlPF8gjadPQ0apCLvEsa-QbxYc9R-VOJH1hDqb9Y9Fp0iAQ",
+          "approverSignPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+          "approverKxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "expect": {
+            "ok": false,
+            "error": "missingRevocationState"
+          }
+        }
+      ]
+    },
+    {
+      "name": "revokedDeviceIds with the approver",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.verifyResult",
+          "link": {
+            "relayURL": "https://relay.example",
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "code": "k5pk5xwpavtbagnl5jtgoz4w6q",
+            "approverFingerprint": "2tei-6gyp-xc7g-deeh"
+          },
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "approval": {
+            "v": 1,
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "relayId": "a4dqobyha4dqobyha4dqobyha4",
+            "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+            "device": {
+              "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+              "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+              "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+              "kind": "agent-vm"
+            },
+            "role": "agent",
+            "vaultEpoch": 1,
+            "wraps": [
+              {
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": "AXezDPYeU6WwG0wjArpElTG_KrmovwJ55dWLh4tNoC1RH3E5kIfJqounoC1dciy-854UGnfrfxM6jG1cS-3NLKtbpzSwaLT01gyoNziaUhssYc717zvXcydSzb8P"
+              }
+            ],
+            "trustedDeviceIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "trustedOwnerIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "revokedDeviceIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+          },
+          "sig": "tXCS2EK83xe7QNdJ_azMS-TCxd5zwOB5ZndnIHadMiWtFD2CszAEgti9fq_Ng9YIMf4nB22Gvquuzt1JnNjWDw",
+          "approverSignPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+          "approverKxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "expect": {
+            "ok": false,
+            "error": "missingRevocationState"
+          }
+        }
+      ]
+    },
+    {
+      "name": "revokedDeviceIds with this device",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.verifyResult",
+          "link": {
+            "relayURL": "https://relay.example",
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "code": "k5pk5xwpavtbagnl5jtgoz4w6q",
+            "approverFingerprint": "2tei-6gyp-xc7g-deeh"
+          },
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "approval": {
+            "v": 1,
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "relayId": "a4dqobyha4dqobyha4dqobyha4",
+            "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+            "device": {
+              "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+              "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+              "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+              "kind": "agent-vm"
+            },
+            "role": "agent",
+            "vaultEpoch": 1,
+            "wraps": [
+              {
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": "AXezDPYeU6WwG0wjArpElTG_KrmovwJ55dWLh4tNoC1RH3E5kIfJqounoC1dciy-854UGnfrfxM6jG1cS-3NLKtbpzSwaLT01gyoNziaUhssYc717zvXcydSzb8P"
+              }
+            ],
+            "trustedDeviceIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "trustedOwnerIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "revokedDeviceIds": [
+              "gz6ltydeeg46zsaehlsmejdety"
+            ],
+            "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+          },
+          "sig": "gfdJ2TRv02avZ83Dhgm8LygEDp6m8LakuqZ6VEfOhskjPTatFotZlzpVMZzOOMkfTmNAIuvpgzVCBUwLHNvADw",
+          "approverSignPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+          "approverKxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "expect": {
+            "ok": false,
+            "error": "missingRevocationState"
+          }
+        }
+      ]
+    },
+    {
+      "name": "vaultDigest missing",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.verifyResult",
+          "link": {
+            "relayURL": "https://relay.example",
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "code": "k5pk5xwpavtbagnl5jtgoz4w6q",
+            "approverFingerprint": "2tei-6gyp-xc7g-deeh"
+          },
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "approval": {
+            "v": 1,
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "relayId": "a4dqobyha4dqobyha4dqobyha4",
+            "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+            "device": {
+              "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+              "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+              "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+              "kind": "agent-vm"
+            },
+            "role": "agent",
+            "vaultEpoch": 1,
+            "wraps": [
+              {
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": "AXezDPYeU6WwG0wjArpElTG_KrmovwJ55dWLh4tNoC1RH3E5kIfJqounoC1dciy-854UGnfrfxM6jG1cS-3NLKtbpzSwaLT01gyoNziaUhssYc717zvXcydSzb8P"
+              }
+            ],
+            "trustedDeviceIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "trustedOwnerIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "revokedDeviceIds": [
+              "kxv7oiqvfyl74jolh4a7olac2y"
+            ]
+          },
+          "sig": "4gLFZUdLhgVxCi6qokt7pRBIapmnH-O4Y6vlIfwF85pfPS6iWB37GLoPsQJUup6omEhnLtH9vY4AOxFEVsWiBQ",
+          "approverSignPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+          "approverKxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "expect": {
+            "ok": false,
+            "error": "missingRevocationState"
+          }
+        }
+      ]
+    },
+    {
+      "name": "vaultDigest not equal to genesis for epoch 1",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.verifyResult",
+          "link": {
+            "relayURL": "https://relay.example",
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "code": "k5pk5xwpavtbagnl5jtgoz4w6q",
+            "approverFingerprint": "2tei-6gyp-xc7g-deeh"
+          },
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "approval": {
+            "v": 1,
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "relayId": "a4dqobyha4dqobyha4dqobyha4",
+            "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+            "device": {
+              "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+              "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+              "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+              "kind": "agent-vm"
+            },
+            "role": "agent",
+            "vaultEpoch": 1,
+            "wraps": [
+              {
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": "AXezDPYeU6WwG0wjArpElTG_KrmovwJ55dWLh4tNoC1RH3E5kIfJqounoC1dciy-854UGnfrfxM6jG1cS-3NLKtbpzSwaLT01gyoNziaUhssYc717zvXcydSzb8P"
+              }
+            ],
+            "trustedDeviceIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "trustedOwnerIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "revokedDeviceIds": [
+              "kxv7oiqvfyl74jolh4a7olac2y"
+            ],
+            "vaultDigest": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+          },
+          "sig": "xvoI0GiTtQn78EqIkkCs-YOhToeronjT5og2sGj_Ksec0fxwXVFp5996tfgcp6hR2qyPvoTA_OLj9HUxd_loCQ",
+          "approverSignPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+          "approverKxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "expect": {
+            "ok": false,
+            "error": "missingRevocationState"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a wrap that is not 93 bytes",
+      "requirements": [
+        23
+      ],
+      "steps": [
+        {
+          "cmd": "pairing.verifyResult",
+          "link": {
+            "relayURL": "https://relay.example",
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "code": "k5pk5xwpavtbagnl5jtgoz4w6q",
+            "approverFingerprint": "2tei-6gyp-xc7g-deeh"
+          },
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "approval": {
+            "v": 1,
+            "pairingId": "vgh3toi6ods6sncod5cks4kgqa",
+            "relayId": "a4dqobyha4dqobyha4dqobyha4",
+            "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+            "device": {
+              "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+              "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+              "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+              "kind": "agent-vm"
+            },
+            "role": "agent",
+            "vaultEpoch": 1,
+            "wraps": [
+              {
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ"
+              }
+            ],
+            "trustedDeviceIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "trustedOwnerIds": [
+              "2tei6gypxc7gdeehpngbuzzi6a"
+            ],
+            "revokedDeviceIds": [
+              "kxv7oiqvfyl74jolh4a7olac2y"
+            ],
+            "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+          },
+          "sig": "6KsJbjrUTTw0QZkDkDKLimgqMY8gPshzq2pM1P1GLioUIKNdcMQAFoLfmzpNW7bLu13yOLvIIxAtnN1FS6yoBg",
+          "approverSignPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+          "approverKxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "expect": {
+            "ok": false,
+            "error": "badWrap"
+          }
+        }
+      ]
+    }
+  ]
+}

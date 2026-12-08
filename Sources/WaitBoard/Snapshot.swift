@@ -2,6 +2,7 @@
 import AppKit
 import SwiftUI
 import WaitBoardCore
+import WaitBoardHost
 
 final class FlippedView: NSView { override var isFlipped: Bool { true } }
 
@@ -29,6 +30,12 @@ enum Snapshot {
         m.opaque = true
         m.selected = selected
         m.now = Date()
+        if case .trainLine(let id)? = selected, let row = board.trainStatus.first(where: { $0.id == id }) {
+            let runs = Demo.trainLog(now: m.now)
+            m.dash.load = { _ in runs }
+            m.dash.open(repo: row.repo)
+            m.dash.reload(sync: true)
+        }
         return m
     }
 
@@ -36,6 +43,22 @@ enum Snapshot {
         let m = model(board, selected: target)
         m.ganttHours = hours
         return DetailView(model: m, previewPick: pick)
+    }
+
+    /// The train card with the log `runs` loaded: a range, an account, optionally a tooltip ("bin", "seg" or "heat") and a tab.
+    static func trainCard(_ row: TrainStatusRow, runs: [TrainRun], range: TrainDashRange = .month, driver: String? = nil, tip: String? = nil, tab: DashTab = .onBoard,
+                          selected: Int? = nil, now: Date = Date()) -> some View {
+        let dash = TrainDashModel()
+        dash.load = { _ in runs }
+        dash.range = range
+        dash.open(repo: row.repo)
+        dash.reload(sync: true)
+        dash.driver = driver
+        dash.tab = tab
+        dash.selectedRun = selected
+        return TrainStatusDetail.preview(row: row, now: now, dash: dash, tip: tip)
+            .frame(width: Metrics.trainCardWidth)
+            .background(Color(nsColor: .windowBackgroundColor))
     }
 
     /// The first failed job of the first architecture, so the tooltip in the snapshot has something to say.
@@ -112,12 +135,21 @@ enum Snapshot {
                 if let t = b.train.first { png(hovering(b, .train(t.id)), dark: dark, to: out("hover-train", dark: dark)) }
                 for t in b.trainStatus where !t.unreadable { png(detail(b, .trainLine(t.id)), dark: dark, to: out("detail-train-line-\(t.stalled ? "stalled" : "running")", dark: dark)) }
                 if let t = b.trainStatus.first { png(hovering(b, .trainLine(t.id)), dark: dark, to: out("hover-train-line", dark: dark)) }
+                if let t = b.trainStatus.first(where: { !$0.unreadable }) {
+                    let runs = Demo.trainLog(now: Date())
+                    for (name, range) in [("24h", TrainDashRange.day), ("14d", .fortnight), ("30d", .month)] {
+                        png(trainCard(t, runs: runs, range: range), dark: dark, to: out("train-card-\(name)", dark: dark))
+                    }
+                    png(trainCard(t, runs: runs, driver: "bob", tab: .waiting), dark: dark, to: out("train-card-account", dark: dark))
+                    for kind in ["bin", "seg", "heat"] { png(trainCard(t, runs: runs, tip: kind), dark: dark, to: out("train-card-tip-\(kind)", dark: dark)) }
+                }
                 png(hovering(b, .runner("Acme")), dark: dark, to: out("hover-runner", dark: dark))
                 png(hovering(b, .runner("Initech")), dark: dark, to: out("hover-runner-denied", dark: dark))
                 SettingsSnapshots.render(dark: dark) { name, view in png(view, dark: dark, to: out(name, dark: dark)) }
                 summary = "demo ci=\(b.ci.count)"
             } else {
-                let engine = Engine()
+                let history = History()
+                let engine = Engine(client: .gh(usage: UsageMeter(history: history)), history: history)
                 engine.reloadSessions()
                 if network { engine.poll() }
                 let b = engine.board()
@@ -126,6 +158,20 @@ enum Snapshot {
                 if let c = b.ci.first { png(detail(b, .ci(c.id)), dark: dark, to: out("real-detail-ci", dark: dark)) }
                 for (i, t) in b.train.prefix(2).enumerated() { png(detail(b, .train(t.id)), dark: dark, to: out("real-detail-train-\(i + 1)", dark: dark)) }
                 if let g = b.runners.first { png(detail(b, .runner(g.org.isEmpty ? g.name : g.org)), dark: dark, to: out("real-detail-runner", dark: dark)) }
+                for repo in history.trainLogRepos().prefix(2) {
+                    let now = Date()
+                    let runs = history.trainRuns(repo: repo, since: now.addingTimeInterval(-TimeInterval(TrainLog.retentionDays) * 86400))
+                    let row = b.trainStatus.first { $0.repo.lowercased() == repo.lowercased() }
+                        ?? TrainStatusBuilder.rows([TrainData(repo: repo, fetchedAt: now)], now: now, prefs: Prefs())[0]
+                    let slug = repo.replacingOccurrences(of: "/", with: "-")
+                    for (name, range) in [("24h", TrainDashRange.day), ("14d", .fortnight), ("30d", .month)] {
+                        png(trainCard(row, runs: runs, range: range, now: now), dark: dark, to: out("real-train-card-\(slug)-\(name)", dark: dark))
+                    }
+                    for kind in ["bin", "seg", "heat"] { png(trainCard(row, runs: runs, tip: kind, now: now), dark: dark, to: out("real-train-card-\(slug)-tip-\(kind)", dark: dark)) }
+                    if let top = TrainDashStats.drivers(runs).first(where: { !$0.isEmpty }) {
+                        png(trainCard(row, runs: runs, driver: top, tab: .selected, now: now), dark: dark, to: out("real-train-card-\(slug)-account", dark: dark))
+                    }
+                }
                 let sess = engine.sessionSummary
                 summary = "real sessions=\(sess.total) ci=\(b.ci.count) train=\(b.train.count) runners=\(b.runners.count) menu=\(b.menu) github=\(String(describing: engine.githubFailure)) banners=\(b.banners.map(\.title))"
                 if dark { print(summary); for r in b.ci { print("  CI", r.title, "|", r.statusText, "|", r.sessionText) }; for r in b.train { print("  TRAIN", r.title, r.posText, r.text.prefix(60)) }; for r in b.runners { print("  RUNNER", r.name, r.text) }; print("  MENU", b.menu) }

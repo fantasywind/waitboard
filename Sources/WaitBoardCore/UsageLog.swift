@@ -3,7 +3,7 @@
 import Foundation
 
 public enum UsageLog {
-    public static var defaultPath: String { homeDirectory + "/Library/Logs/WaitBoard/usage.log" }
+    public static var defaultPath: String { Paths.logDir + "/usage.log" }
 
     /// `2026-12-04T14:00:00+08:00 rest=123 graphql=456 account_rest=4210/5000 account_graphql=4980/5000 by=runs-list:80,jobs:20,pr-graphql:456`
     /// `by=` lists what each category spent (REST requests, GraphQL points), busiest first; it is left out when nothing was spent.

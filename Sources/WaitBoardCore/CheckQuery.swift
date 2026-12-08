@@ -6,7 +6,7 @@ public enum CheckStatus: String, Equatable, Codable {
     public var isComplete: Bool { self == .pass || self == .fail || self == .cancelled }
 }
 
-public struct CheckItem: Equatable {
+public struct CheckItem: Equatable, Codable {
     public let name: String
     public let status: CheckStatus
     public let startedAt: Date?
@@ -21,7 +21,7 @@ public struct CheckItem: Equatable {
     }
 }
 
-public enum CheckTarget: Hashable {
+public enum CheckTarget: Hashable, Codable {
     case pr(RepoRef, Int)
     case branch(RepoRef, String)
 
@@ -36,12 +36,12 @@ public enum CheckTarget: Hashable {
     }
 }
 
-public struct TrainComment: Equatable {
+public struct TrainComment: Equatable, Codable {
     public let body: String
     public let at: Date?
 }
 
-public struct CheckSnapshot: Equatable {
+public struct CheckSnapshot: Equatable, Codable {
     public let target: CheckTarget
     public var prTitle: String?
     public var prURL: String?

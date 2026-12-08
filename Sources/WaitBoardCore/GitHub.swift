@@ -1,8 +1,11 @@
 // Minimal GitHub client: token from `gh auth token` (memory only), GraphQL, REST with ETag,
 // rate-limit tracking and an hourly usage meter.
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
-public enum GitHubFailure: Error, Equatable {
+public enum GitHubFailure: Error, Equatable, Codable {
     case notLoggedIn
     case rateLimited(resetAt: Date?)
     case offline
@@ -51,11 +54,36 @@ public struct URLSessionTransport: HTTPTransport {
     }
 }
 
-public struct RateInfo: Equatable {
+public struct RateInfo: Equatable, Codable {
     public var limit: Int
     public var remaining: Int
     public var resetAt: Date?
     public var fraction: Double { limit > 0 ? Double(remaining) / Double(limit) : 1 }
+}
+
+/// The account quota as one line for a screen (relay DESIGN 6.1): the tighter of the REST and GraphQL limits, plus what this app spent in the current hour.
+/// Computed by the holder and sent in the view; a follower shows it as it came.
+public struct QuotaInfo: Equatable, Codable {
+    public var limit: Int
+    public var remaining: Int
+    public var resetAt: Date?
+    public var usedThisHour: Int
+    public init(limit: Int, remaining: Int, resetAt: Date?, usedThisHour: Int) { self.limit = limit; self.remaining = remaining; self.resetAt = resetAt; self.usedThisHour = usedThisHour }
+    public var fraction: Double { limit > 0 ? Double(remaining) / Double(limit) : 1 }
+    /// "Quota left N%", rounded down so 0 only appears when nothing is left.
+    public var percentLeft: Int { Int((fraction * 100).rounded(.down)) }
+
+    /// Nil when GitHub has not answered yet (no rate headers seen). The lower fraction wins; a tie takes GraphQL, which is what the board spends most of.
+    public static func of(rest: RateInfo?, graphql: RateInfo?, usedThisHour: Int) -> QuotaInfo? {
+        let r: RateInfo
+        switch (rest, graphql) {
+        case (nil, nil): return nil
+        case (let a?, nil): r = a
+        case (nil, let b?): r = b
+        case (let a?, let b?): r = a.fraction < b.fraction ? a : b
+        }
+        return QuotaInfo(limit: r.limit, remaining: r.remaining, resetAt: r.resetAt, usedThisHour: usedThisHour)
+    }
 }
 
 /// What a request was for, so the hourly spend can be traced to a part of the app.
@@ -83,6 +111,8 @@ public final class UsageMeter {
     private var rest: [Date] = []
     private let lock = NSLock()
     private let history: History?
+    /// "Now" for events recorded and totals read without an explicit time. Tests (the golden recorder) drive it; the app keeps the wall clock.
+    public var clock: () -> Date = { Date() }
 
     public init(history: History? = nil, now: Date = Date()) {
         self.history = history
@@ -92,25 +122,29 @@ public final class UsageMeter {
         }
     }
 
-    public func recordGraphQL(points: Int, category: UsageCategory = .other, at: Date = Date()) {
+    public func recordGraphQL(points: Int, category: UsageCategory = .other, at: Date? = nil) {
+        let at = at ?? clock()
         lock.lock(); graphql.append((at, points)); lock.unlock()
         history?.recordUsage(kind: .graphql, points: points, category: category.rawValue, at: at)
     }
-    public func recordREST(category: UsageCategory = .other, at: Date = Date()) {
+    public func recordREST(category: UsageCategory = .other, at: Date? = nil) {
+        let at = at ?? clock()
         lock.lock(); rest.append(at); lock.unlock()
         history?.recordUsage(kind: .rest, points: 1, category: category.rawValue, at: at)
     }
     /// A 304 answer: GitHub does not charge it, so it is kept for the report but never counts toward the hourly total.
-    public func recordCached(category: UsageCategory = .other, at: Date = Date()) {
-        history?.recordUsage(kind: .rest, points: 0, category: category.rawValue, at: at)
+    public func recordCached(category: UsageCategory = .other, at: Date? = nil) {
+        history?.recordUsage(kind: .rest, points: 0, category: category.rawValue, at: at ?? clock())
     }
 
-    public func hourly(now: Date = Date()) -> (graphqlPoints: Int, restCalls: Int) {
-        window(from: now.addingTimeInterval(-3600), to: nil, now: now)
+    public func hourly(now: Date? = nil) -> (graphqlPoints: Int, restCalls: Int) {
+        let now = now ?? clock()
+        return window(from: now.addingTimeInterval(-3600), to: nil, now: now)
     }
 
     /// Spend inside `[from, to)`; events older than the retention are forgotten.
-    public func window(from: Date, to: Date?, now: Date = Date()) -> (graphqlPoints: Int, restCalls: Int) {
+    public func window(from: Date, to: Date?, now: Date? = nil) -> (graphqlPoints: Int, restCalls: Int) {
+        let now = now ?? clock()
         lock.lock(); defer { lock.unlock() }
         let cutoff = now.addingTimeInterval(-Self.retention)
         graphql.removeAll { $0.0 < cutoff }
@@ -121,8 +155,33 @@ public final class UsageMeter {
     }
 }
 
+/// One request as the client saw it, for shadow mode (docs/engine/DESIGN.md 7.2): recorded at the result level, so a 304 carries the
+/// cached body it was answered with and a replay never needs the network.
+public struct TapeEntry: Codable, Equatable {
+    public let method: String
+    /// REST: the path with its query, starting with `/`. GraphQL: `/graphql`.
+    public let path: String
+    /// GraphQL: the query text.
+    public let query: String?
+    public let ifNoneMatch: String?
+    /// 0 when the request failed before any answer (`failure` says how).
+    public let status: Int
+    public let headers: [String: String]
+    /// The resolved body: the cached one when GitHub answered 304.
+    public let body: String
+    public let failure: String?
+    /// Order in which the Swift client took the answers into account (the order its rate tracking saw them). Concurrent requests finish in
+    /// any order, so a replay delivers them in this order to end with the same last-seen quota. Nil for a request that got no answer, and
+    /// for tapes recorded before this field existed.
+    public var seq: Int? = nil
+}
+
 public final class GitHubClient {
+    /// Called for every request with its result. Nil (the default) costs nothing.
+    public var tape: ((TapeEntry) -> Void)?
     private let transport: HTTPTransport
+    /// Without a trailing slash. Tests and the end-to-end harness point this at a fake GitHub.
+    public let baseURL: String
     private let tokenSource: () -> String?
     private var token: String?
     private var etags: [String: (etag: String, json: Any)] = [:]
@@ -130,12 +189,21 @@ public final class GitHubClient {
     public let usage: UsageMeter
     private var graphqlRateInfo: RateInfo?
     private var restRateInfo: RateInfo?
+    private var trackSeq = 0
     /// Requests allowed in flight at once, however many threads ask.
     private let inFlight = DispatchSemaphore(value: 6)
     public var graphqlRate: RateInfo? { lock.lock(); defer { lock.unlock() }; return graphqlRateInfo }
     public var restRate: RateInfo? { lock.lock(); defer { lock.unlock() }; return restRateInfo }
 
-    public init(transport: HTTPTransport = URLSessionTransport(), tokenSource: @escaping () -> String? = GitHubClient.ghToken, usage: UsageMeter = UsageMeter()) {
+    /// A new holder starts from the quota the previous one last saw instead of assuming a full one.
+    public func seedRates(rest: RateInfo?, graphql: RateInfo?) {
+        lock.lock(); defer { lock.unlock() }
+        restRateInfo = rest ?? restRateInfo; graphqlRateInfo = graphql ?? graphqlRateInfo
+    }
+
+    public init(transport: HTTPTransport = URLSessionTransport(), tokenSource: @escaping () -> String?, usage: UsageMeter = UsageMeter(),
+                baseURL: String = "https://api.github.com") {
+        self.baseURL = baseURL
         self.usage = usage
         self.transport = transport
         self.tokenSource = tokenSource
@@ -149,12 +217,6 @@ public final class GitHubClient {
 
     // MARK: token
 
-    public static func ghToken() -> String? {
-        if let t = ProcessInfo.processInfo.environment["GH_TOKEN"], !t.isEmpty { return t }
-        let r = Shell.run("gh auth token")
-        return r.status == 0 && !r.output.isEmpty ? r.output : nil
-    }
-
     private func currentToken(refresh: Bool = false) throws -> String {
         lock.lock(); defer { lock.unlock() }
         if refresh || token == nil { token = tokenSource() }
@@ -164,7 +226,7 @@ public final class GitHubClient {
 
     // MARK: requests
 
-    private func perform(_ build: (String) -> URLRequest) throws -> HTTPReply {
+    private func perform(_ build: (String) -> URLRequest) throws -> (reply: HTTPReply, seq: Int) {
         var retried = false
         while true {
             let tok = try currentToken(refresh: retried)
@@ -172,23 +234,30 @@ public final class GitHubClient {
             inFlight.wait()
             defer { inFlight.signal() }
             do { reply = try transport.send(build(tok)) } catch let e as GitHubFailure { throw e } catch { throw GitHubFailure.offline }
-            track(reply)
+            let seq = track(reply)
             if reply.status == 401 {
                 if retried { throw GitHubFailure.notLoggedIn }
                 retried = true
                 continue
             }
-            return reply
+            return (reply, seq)
         }
     }
 
-    private func track(_ r: HTTPReply) {
-        guard let limit = r.headers["x-ratelimit-limit"].flatMap(Int.init),
-              let rem = r.headers["x-ratelimit-remaining"].flatMap(Int.init) else { return }
-        let reset = r.headers["x-ratelimit-reset"].flatMap(Double.init).map { Date(timeIntervalSince1970: $0) }
-        let info = RateInfo(limit: limit, remaining: rem, resetAt: reset)
+    /// Takes the reply's quota headers in; the sequence number and the write happen under one lock, so `seq` is exactly the order of the writes.
+    private func track(_ r: HTTPReply) -> Int {
+        let info: RateInfo? = {
+            guard let limit = r.headers["x-ratelimit-limit"].flatMap(Int.init),
+                  let rem = r.headers["x-ratelimit-remaining"].flatMap(Int.init) else { return nil }
+            let reset = r.headers["x-ratelimit-reset"].flatMap(Double.init).map { Date(timeIntervalSince1970: $0) }
+            return RateInfo(limit: limit, remaining: rem, resetAt: reset)
+        }()
         lock.lock(); defer { lock.unlock() }
-        if r.headers["x-ratelimit-resource"] == "graphql" { graphqlRateInfo = info } else { restRateInfo = info }
+        trackSeq += 1
+        if let info {
+            if r.headers["x-ratelimit-resource"] == "graphql" { graphqlRateInfo = info } else { restRateInfo = info }
+        }
+        return trackSeq
     }
 
     private func check(_ r: HTTPReply) throws {
@@ -204,15 +273,36 @@ public final class GitHubClient {
         }
     }
 
+    /// The ETag cache for handoff and shadow start: path, ETag, body as JSON text; sorted by path.
+    public func exportCache() -> [(path: String, etag: String, body: String)] {
+        lock.lock(); defer { lock.unlock() }
+        return etags.map { path, v in
+            let data = (try? JSONSerialization.data(withJSONObject: v.json, options: [.fragmentsAllowed])) ?? Data("null".utf8)
+            return (path, v.etag, String(decoding: data, as: UTF8.self))
+        }.sorted { $0.path < $1.path }
+    }
+
+    private func record(method: String, path: String, query: String? = nil, ifNoneMatch: String? = nil, reply: HTTPReply?, seq: Int? = nil, body: String? = nil, failure: GitHubFailure? = nil) {
+        guard let tape else { return }
+        let text = body ?? reply.map { String(decoding: $0.body, as: UTF8.self) } ?? ""
+        tape(TapeEntry(method: method, path: path, query: query, ifNoneMatch: ifNoneMatch, status: reply?.status ?? 0, headers: reply?.headers ?? [:], body: text,
+                       failure: failure.map { f -> String in if case .notLoggedIn = f { return "notLoggedIn" }; return "offline" }, seq: seq))
+    }
+
     public func graphql(_ query: String, category: UsageCategory = .other) throws -> [String: Any] {
-        let reply = try perform { tok in
-            var req = URLRequest(url: URL(string: "https://api.github.com/graphql")!)
-            req.httpMethod = "POST"
-            req.setValue("bearer \(tok)", forHTTPHeaderField: "Authorization")
-            req.setValue("WaitBoard", forHTTPHeaderField: "User-Agent")
-            req.httpBody = try? JSONSerialization.data(withJSONObject: ["query": query])
-            return req
-        }
+        let reply: HTTPReply
+        let seq: Int
+        do {
+            (reply, seq) = try perform { tok in
+                var req = URLRequest(url: URL(string: baseURL + "/graphql")!)
+                req.httpMethod = "POST"
+                req.setValue("bearer \(tok)", forHTTPHeaderField: "Authorization")
+                req.setValue("WaitBoard", forHTTPHeaderField: "User-Agent")
+                req.httpBody = try? JSONSerialization.data(withJSONObject: ["query": query])
+                return req
+            }
+        } catch let f as GitHubFailure { record(method: "POST", path: "/graphql", query: query, reply: nil, failure: f); throw f }
+        record(method: "POST", path: "/graphql", query: query, reply: reply, seq: seq)
         try check(reply)
         guard let obj = (try? JSONSerialization.jsonObject(with: reply.body)) as? [String: Any] else { throw GitHubFailure.malformed }
         if let data = obj["data"] as? [String: Any] {
@@ -232,13 +322,22 @@ public final class GitHubClient {
     public func rest(_ path: String, category: UsageCategory = .other) throws -> RESTResult {
         guard URLSafety.isSafeAPIPath(path) else { throw GitHubFailure.malformed }
         let cached: (etag: String, json: Any)? = { lock.lock(); defer { lock.unlock() }; return etags[path] }()
-        let reply = try perform { tok in
-            var req = URLRequest(url: URL(string: "https://api.github.com/" + path) ?? URL(string: "https://api.github.com/rate_limit")!)
-            req.setValue("bearer \(tok)", forHTTPHeaderField: "Authorization")
-            req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-            req.setValue("WaitBoard", forHTTPHeaderField: "User-Agent")
-            if let c = cached { req.setValue(c.etag, forHTTPHeaderField: "If-None-Match") }
-            return req
+        let reply: HTTPReply
+        let seq: Int
+        do {
+            (reply, seq) = try perform { tok in
+                var req = URLRequest(url: URL(string: baseURL + "/" + path) ?? URL(string: baseURL + "/rate_limit")!)
+                req.setValue("bearer \(tok)", forHTTPHeaderField: "Authorization")
+                req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+                req.setValue("WaitBoard", forHTTPHeaderField: "User-Agent")
+                if let c = cached { req.setValue(c.etag, forHTTPHeaderField: "If-None-Match") }
+                return req
+            }
+        } catch let f as GitHubFailure { record(method: "GET", path: "/" + path, ifNoneMatch: cached?.etag, reply: nil, failure: f); throw f }
+        if tape != nil {
+            var resolved: String?
+            if reply.status == 304, let c = cached, let d = try? JSONSerialization.data(withJSONObject: c.json, options: [.fragmentsAllowed]) { resolved = String(decoding: d, as: UTF8.self) }
+            record(method: "GET", path: "/" + path, ifNoneMatch: cached?.etag, reply: reply, seq: seq, body: resolved)
         }
         try check(reply)
         if reply.status == 304, let c = cached { usage.recordCached(category: category); return RESTResult(json: c.json, notModified: true) }
@@ -279,27 +378,6 @@ public enum URLSafety {
         guard !s.isEmpty, s.count <= 100, !s.contains(".."), !s.contains("//"), !s.hasPrefix("/"), prefix || !s.hasSuffix("/"),
               !s.hasPrefix("-"), !s.hasSuffix(".lock") else { return false }
         return s.unicodeScalars.allSatisfy { ($0.isASCII && ($0.properties.isAlphabetic || ("0"..."9").contains(Character($0)))) || "._/-".unicodeScalars.contains($0) }
-    }
-}
-
-public enum Shell {
-    /// Run a command in the user's login shell so PATH matches their terminal (GUI apps get a minimal PATH).
-    @discardableResult
-    public static func run(_ command: String, timeout: TimeInterval = 8) -> (status: Int32, output: String) {
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh")
-        p.arguments = ["-lc", command]
-        let out = Pipe()
-        p.standardOutput = out
-        p.standardError = Pipe()
-        p.standardInput = FileHandle.nullDevice
-        do { try p.run() } catch { return (-1, error.localizedDescription) }
-        let killer = DispatchWorkItem { if p.isRunning { p.terminate() } }
-        DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: killer)
-        let data = out.fileHandleForReading.readDataToEndOfFile()
-        p.waitUntilExit()
-        killer.cancel()
-        return (p.terminationStatus, String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
     }
 }
 

@@ -1,0 +1,775 @@
+{
+  "suite": "v1",
+  "cases": [
+    {
+      "name": "base32 aaisem2ekvthpcezvk54zxpo74",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.encode",
+          "hex": "00112233445566778899aabbccddeeff",
+          "expect": {
+            "ok": true,
+            "text": "aaisem2ekvthpcezvk54zxpo74"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 decode aaisem2ekvthpcezvk54zxpo74",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.decode",
+          "text": "aaisem2ekvthpcezvk54zxpo74",
+          "expect": {
+            "ok": true,
+            "hex": "00112233445566778899aabbccddeeff"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 (empty)",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.encode",
+          "hex": "",
+          "expect": {
+            "ok": true,
+            "text": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 decode ",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.decode",
+          "text": "",
+          "expect": {
+            "ok": true,
+            "hex": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 my",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.encode",
+          "hex": "66",
+          "expect": {
+            "ok": true,
+            "text": "my"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 decode my",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.decode",
+          "text": "my",
+          "expect": {
+            "ok": true,
+            "hex": "66"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 mzxq",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.encode",
+          "hex": "666f",
+          "expect": {
+            "ok": true,
+            "text": "mzxq"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 decode mzxq",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.decode",
+          "text": "mzxq",
+          "expect": {
+            "ok": true,
+            "hex": "666f"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 mzxw6",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.encode",
+          "hex": "666f6f",
+          "expect": {
+            "ok": true,
+            "text": "mzxw6"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 decode mzxw6",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.decode",
+          "text": "mzxw6",
+          "expect": {
+            "ok": true,
+            "hex": "666f6f"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 mzxw6yq",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.encode",
+          "hex": "666f6f62",
+          "expect": {
+            "ok": true,
+            "text": "mzxw6yq"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 decode mzxw6yq",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.decode",
+          "text": "mzxw6yq",
+          "expect": {
+            "ok": true,
+            "hex": "666f6f62"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 mzxw6ytb",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.encode",
+          "hex": "666f6f6261",
+          "expect": {
+            "ok": true,
+            "text": "mzxw6ytb"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 decode mzxw6ytb",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.decode",
+          "text": "mzxw6ytb",
+          "expect": {
+            "ok": true,
+            "hex": "666f6f6261"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 mzxw6ytboi",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.encode",
+          "hex": "666f6f626172",
+          "expect": {
+            "ok": true,
+            "text": "mzxw6ytboi"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 decode mzxw6ytboi",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.decode",
+          "text": "mzxw6ytboi",
+          "expect": {
+            "ok": true,
+            "hex": "666f6f626172"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 refuses uppercase",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.decode",
+          "text": "MZXW6",
+          "expect": {
+            "ok": false,
+            "error": "invalid"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 refuses padding",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.decode",
+          "text": "mzxw6===",
+          "expect": {
+            "ok": false,
+            "error": "invalid"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 refuses non-zero padding bits",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.decode",
+          "text": "mz",
+          "expect": {
+            "ok": false,
+            "error": "invalid"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 refuses non-zero padding bits (last of 26)",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.decode",
+          "text": "mxh5nzxgenqhcja4x7px37vqsb",
+          "expect": {
+            "ok": false,
+            "error": "invalid"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 refuses length that is not whole bytes",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.decode",
+          "text": "mzx",
+          "expect": {
+            "ok": false,
+            "error": "invalid"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 refuses one character",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.decode",
+          "text": "m",
+          "expect": {
+            "ok": false,
+            "error": "invalid"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 refuses digit 1",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.decode",
+          "text": "mzxw1",
+          "expect": {
+            "ok": false,
+            "error": "invalid"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 refuses digit 8",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.decode",
+          "text": "mzxw8",
+          "expect": {
+            "ok": false,
+            "error": "invalid"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 refuses whitespace",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.decode",
+          "text": "mzxw 6",
+          "expect": {
+            "ok": false,
+            "error": "invalid"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 refuses newline",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.decode",
+          "text": "mzxw6\n",
+          "expect": {
+            "ok": false,
+            "error": "invalid"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base32 refuses non-ASCII",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base32.decode",
+          "text": "mzxw٣",
+          "expect": {
+            "ok": false,
+            "error": "invalid"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base64url decodes the URL alphabet",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base64url.decode",
+          "text": "-_8",
+          "expect": {
+            "ok": true,
+            "hex": "fbff"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base64url decodes nothing to nothing",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base64url.decode",
+          "text": "",
+          "expect": {
+            "ok": true,
+            "hex": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "base64url refuses padding",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base64url.decode",
+          "text": "AQI=",
+          "expect": {
+            "ok": false,
+            "error": "invalid"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base64url refuses standard alphabet plus",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base64url.decode",
+          "text": "AQ+/",
+          "expect": {
+            "ok": false,
+            "error": "invalid"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base64url refuses standard alphabet slash",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base64url.decode",
+          "text": "AQ/A",
+          "expect": {
+            "ok": false,
+            "error": "invalid"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base64url refuses length 1 mod 4",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base64url.decode",
+          "text": "AQIDB",
+          "expect": {
+            "ok": false,
+            "error": "invalid"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base64url refuses space",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base64url.decode",
+          "text": "AQ ID",
+          "expect": {
+            "ok": false,
+            "error": "invalid"
+          }
+        }
+      ]
+    },
+    {
+      "name": "base64url refuses newline",
+      "requirements": [
+        1
+      ],
+      "steps": [
+        {
+          "cmd": "base64url.decode",
+          "text": "AQ\nID",
+          "expect": {
+            "ok": false,
+            "error": "invalid"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a canonical id passes",
+      "requirements": [
+        2
+      ],
+      "steps": [
+        {
+          "cmd": "id.check",
+          "text": "mxh5nzxgenqhcja4x7px37vqsi",
+          "expect": {
+            "ok": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "an id with uppercase is refused",
+      "requirements": [
+        2
+      ],
+      "steps": [
+        {
+          "cmd": "id.check",
+          "text": "MXH5NZXGENQHCJA4X7PX37VQSI",
+          "expect": {
+            "ok": false,
+            "error": "invalid"
+          }
+        }
+      ]
+    },
+    {
+      "name": "an id with too short is refused",
+      "requirements": [
+        2
+      ],
+      "steps": [
+        {
+          "cmd": "id.check",
+          "text": "mxh5nzxgenqhcja4x7px",
+          "expect": {
+            "ok": false,
+            "error": "invalid"
+          }
+        }
+      ]
+    },
+    {
+      "name": "an id with too long is refused",
+      "requirements": [
+        2
+      ],
+      "steps": [
+        {
+          "cmd": "id.check",
+          "text": "mxh5nzxgenqhcja4x7px37vqsiaa",
+          "expect": {
+            "ok": false,
+            "error": "invalid"
+          }
+        }
+      ]
+    },
+    {
+      "name": "an id with empty is refused",
+      "requirements": [
+        2
+      ],
+      "steps": [
+        {
+          "cmd": "id.check",
+          "text": "",
+          "expect": {
+            "ok": false,
+            "error": "invalid"
+          }
+        }
+      ]
+    },
+    {
+      "name": "an id with non-zero spare bits is refused",
+      "requirements": [
+        2
+      ],
+      "steps": [
+        {
+          "cmd": "id.check",
+          "text": "mxh5nzxgenqhcja4x7px37vqsb",
+          "expect": {
+            "ok": false,
+            "error": "invalid"
+          }
+        }
+      ]
+    },
+    {
+      "name": "an id with padding is refused",
+      "requirements": [
+        2
+      ],
+      "steps": [
+        {
+          "cmd": "id.check",
+          "text": "mxh5nzxgenqhcja4x7px37vqsi=",
+          "expect": {
+            "ok": false,
+            "error": "invalid"
+          }
+        }
+      ]
+    },
+    {
+      "name": "owner device id and fingerprint derive from the keys",
+      "requirements": [
+        3
+      ],
+      "steps": [
+        {
+          "cmd": "id.derive",
+          "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+          "kxPub": "zo060cy2M-x7cMF4FKXHbs0CloUFDTRHRboFhw5YfVk",
+          "expect": {
+            "ok": true,
+            "deviceId": "mxh5nzxgenqhcja4x7px37vqsi",
+            "fingerprint": "mxh5-nzxg-enqh-cja4"
+          }
+        }
+      ]
+    },
+    {
+      "name": "phone device id derives from the keys",
+      "requirements": [
+        3
+      ],
+      "steps": [
+        {
+          "cmd": "id.derive",
+          "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+          "kxPub": "rAGyIJ6GNU-4UyN7XeD0-rE8f8v0M6YcAZNpYX_s8Qs",
+          "expect": {
+            "ok": true,
+            "deviceId": "w7yuufmhzacizaoz4trxlm6qx4"
+          }
+        }
+      ]
+    },
+    {
+      "name": "relay id as base32",
+      "requirements": [
+        4
+      ],
+      "steps": [
+        {
+          "cmd": "relayId.parse",
+          "text": "a4dqobyha4dqobyha4dqobyha4",
+          "expect": {
+            "ok": true,
+            "bytes": "07070707070707070707070707070707"
+          }
+        }
+      ]
+    },
+    {
+      "name": "relay id as base64url",
+      "requirements": [
+        4
+      ],
+      "steps": [
+        {
+          "cmd": "relayId.parse",
+          "text": "BwcHBwcHBwcHBwcHBwcHBw",
+          "expect": {
+            "ok": true,
+            "bytes": "07070707070707070707070707070707"
+          }
+        }
+      ]
+    },
+    {
+      "name": "relay id of 15 bytes",
+      "requirements": [
+        4
+      ],
+      "steps": [
+        {
+          "cmd": "relayId.parse",
+          "text": "a4dqobyha4dqobyha4dqobyh",
+          "expect": {
+            "ok": false,
+            "error": "invalid"
+          }
+        }
+      ]
+    },
+    {
+      "name": "relay id of 17 bytes",
+      "requirements": [
+        4
+      ],
+      "steps": [
+        {
+          "cmd": "relayId.parse",
+          "text": "BwcHBwcHBwcHBwcHBwcHBwc",
+          "expect": {
+            "ok": false,
+            "error": "invalid"
+          }
+        }
+      ]
+    }
+  ]
+}

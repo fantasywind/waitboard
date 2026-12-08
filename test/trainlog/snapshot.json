@@ -1,0 +1,116 @@
+{
+  "description": "A snapshot as it travels (DeviceManifest.trainLog, handoff trainLog). Dates are ISO 8601 UTC without fractions; absent keys for nil; `url` absent when it is https://github.com/<repo>/pull/<number>; `removed` absent when empty. Compact JSON with sorted keys and unescaped slashes is the canonical form that the size limit counts.",
+  "snapshot": {
+    "schema": 1,
+    "generatedAt": "2027-01-15T12:00:00Z",
+    "repos": [
+      {
+        "repo": "acme/widget",
+        "runs": [
+          {
+            "number": 224,
+            "title": "train: #101 #102",
+            "startedAt": "2027-01-15T10:00:00Z",
+            "outcome": "landed",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 101,
+                "title": "feat(web): add CSV export",
+                "merged": true,
+                "author": "alice"
+              },
+              {
+                "number": 102,
+                "title": "fix(api): retry on 502",
+                "merged": true,
+                "author": "bob",
+                "url": "https://ghe.example.com/acme/widget/pull/102"
+              }
+            ],
+            "resolved": true,
+            "endedAt": "2027-01-15T10:21:00Z"
+          },
+          {
+            "number": 221,
+            "title": "train: #103",
+            "startedAt": "2027-01-15T07:00:00Z",
+            "outcome": "voided",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 103,
+                "title": "chore: bump deps",
+                "merged": false,
+                "author": "carol"
+              }
+            ],
+            "resolved": true,
+            "endedAt": "2027-01-15T07:14:00Z",
+            "reason": "Members #103 changed; the next tick reassembles."
+          },
+          {
+            "number": 217,
+            "title": "train: #104",
+            "startedAt": "2027-01-15T04:00:00Z",
+            "outcome": "failed",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 104,
+                "title": "perf(db): index orders",
+                "merged": false,
+                "author": "dave"
+              }
+            ],
+            "resolved": true,
+            "endedAt": "2027-01-15T04:33:00Z",
+            "removed": [
+              104
+            ],
+            "reason": "Train #217 failed (lint)"
+          },
+          {
+            "number": 230,
+            "title": "train: #105",
+            "startedAt": "2027-01-15T11:30:00Z",
+            "outcome": "onTheRoad",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 105,
+                "title": "docs: runbook",
+                "merged": false
+              }
+            ],
+            "resolved": false,
+            "url": "https://ghe.example.com/acme/widget/pull/230"
+          }
+        ]
+      },
+      {
+        "repo": "acme/gadget",
+        "runs": [
+          {
+            "number": 9,
+            "title": "train: #1",
+            "startedAt": "2027-01-14T12:00:00Z",
+            "outcome": "landed",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 1,
+                "title": "x",
+                "merged": true,
+                "author": "erin"
+              }
+            ],
+            "resolved": true,
+            "endedAt": "2027-01-14T12:10:00Z"
+          }
+        ]
+      }
+    ]
+  },
+  "canonicalBytes": 1599
+}

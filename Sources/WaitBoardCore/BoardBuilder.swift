@@ -174,6 +174,7 @@ public enum BoardBuilder {
         var parts: [String] = []
         var rowParts: [String] = []
         var eta: String?
+        var etaSeconds: TimeInterval?
         let positions = queuedJobs.compactMap { QueueEstimator.position(of: $0, in: input.queue.jobs) }
         switch tone {
         case .fail:
@@ -197,7 +198,7 @@ public enum BoardBuilder {
                 let m = input.medianRun(s.target.repo.slug, wf)
                 if m.samples >= 5, let med = m.median {
                     let remain = med - now.timeIntervalSince(start)
-                    if remain > 60 { parts.append(LF("done in %@", Fmt.estimate(remain))) }
+                    if remain > 60 { parts.append(LF("done in %@", Fmt.estimate(remain))); etaSeconds = remain }
                     eta = LF("Estimated from the median of this workflow's last %1$d successful runs (%2$@).", m.samples, Fmt.approx(med))
                 }
             }
@@ -227,13 +228,19 @@ public enum BoardBuilder {
         case .pr(let r, let n): title = "\(r.name) · #\(n)"
         case .branch(let r, let b): title = "\(r.name) · \(b)"
         }
-        return CIRow(
+        let oldestQueued = queuedJobs.min { $0.createdAt < $1.createdAt }
+        let arch = oldestQueued.map { RunnerArch.of(labels: $0.labels) }
+        var row = CIRow(
             id: s.target.key, sha: s.sha, title: title, subtitle: s.prTitle ?? s.headline, elapsedText: Fmt.duration(now.timeIntervalSince(start)), statusText: status, rowStatus: Copy.status(rowParts),
             tone: tone, segments: s.checks.map(\.status).sorted { segmentRank($0) < segmentRank($1) }, sessionText: sessionText, checks: checks,
             etaText: eta, prURL: s.prURL ?? commitURL(s),
             runURL: failed.first?.runURL ?? unfinished.compactMap(\.runURL).first ?? s.checks.compactMap(\.runURL).first,
             stale: stale, notifyOn: input.prefs.markedTargets.contains(s.target.key),
             failureKey: tone == .fail ? "\(s.target.key):\(s.sha)" : nil, elapsedSort: -now.timeIntervalSince(start))
+        row.etaSeconds = etaSeconds
+        row.runnerLabel = arch == RunnerArch.other ? nil : arch
+        row.waitedSeconds = oldestQueued.map { max(0, now.timeIntervalSince($0.createdAt)) }
+        return row
     }
 
     /// Progress bar order: passed, failed, running, queued.

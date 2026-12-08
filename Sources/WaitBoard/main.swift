@@ -4,7 +4,9 @@
 //   WaitBoard --cli wait|hook|hook-mode ...     the command line tool, see Resources/bin/waitboard
 //   WaitBoard --selftest                        load real data, open the panel and a pop-up, print frames, exit
 import AppKit
+import SwiftUI
 import WaitBoardCore
+import WaitBoardHost
 
 let args = CommandLine.arguments
 
@@ -20,8 +22,10 @@ if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
 
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
+EditMenu.install(on: app)
 let controller = Controller()
 controller.start()
+if args.contains(where: { $0.hasPrefix("--relay-") }) { controller.relay.runHeadless(args) }
 
 /// `--selftest` helper: prints PASS / FAIL per check and exits non-zero when any failed.
 enum SelfTest {
@@ -90,9 +94,23 @@ if args.contains("--selftest") {
         print("board ci=\(b.ci.count) train=\(b.train.count) runners=\(b.runners.count) menu=\(b.menu) banners=\(b.banners.map(\.title))")
         controller.close()
         hoverSelfTest {
+            controller.relay.refreshCloud()
             SettingsWindow.shared.show()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
-                SettingsWindow.shared.visitTabs { exit(SelfTest.failures == 0 ? 0 : 1) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                SettingsWindow.shared.visitTabs {
+                    // the cloud agent dialog, drawn in a window of its own
+                    if let dir = ProcessInfo.processInfo.environment["WB_SELFTEST_SHOTS"] {
+                        let host = NSHostingView(rootView: CloudAgentEnableSheet(model: controller.settingsModel.relay, isPresented: .constant(true)).background(Color(nsColor: .windowBackgroundColor)))
+                        let w = NSWindow(contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: [.titled], backing: .buffered, defer: false)
+                        w.appearance = NSAppearance(named: .aqua)
+                        w.contentView = host
+                        w.orderFrontRegardless()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                            SelfTestShot.write(host, to: dir + "/cloud-agent-sheet.png")
+                            exit(SelfTest.failures == 0 ? 0 : 1)
+                        }
+                    } else { exit(SelfTest.failures == 0 ? 0 : 1) }
+                }
             }
         }
     }

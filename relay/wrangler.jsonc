@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "waitboard-relay",
+  "main": "src/cloudflare/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "durable_objects": {
+    "bindings": [
+      { "name": "RELAY", "class_name": "RelayHub" },
+      { "name": "AGENT", "class_name": "CloudAgent" },
+    ],
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["RelayHub"] },
+    { "tag": "v2", "new_sqlite_classes": ["CloudAgent"] },
+  ],
+  // a runaway cap for one alarm or request (Paid plan; the Free plan's 10 ms is fixed). DESIGN engine 6.3
+  "limits": { "cpu_ms": 2000 },
+  "vars": { "WB_CLOUD_AGENT": "on", "WB_ALLOW_RESET": "false" },
+  // secrets: WB_SETUP_SECRET; AGENT_SEAL_KEY (base64, 32 bytes; needed when WB_CLOUD_AGENT is on); optional APNS_ENABLED, APNS_KEY_P8 (run relay/scripts/apns-probe first, DESIGN 7.5), APNS_KEY_ID, APNS_TEAM_ID, APNS_TOPIC
+}

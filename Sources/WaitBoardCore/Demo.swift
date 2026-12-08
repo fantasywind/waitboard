@@ -83,6 +83,33 @@ public enum Demo {
         return b
     }
 
+    /// The departure log of `acme/widget`: a busy week with every outcome, one train still out.
+    public static func trainLog(now: Date) -> [TrainRun] {
+        let people = ["alice", "bob", "carol", "dave", "erin"]
+        let titles = ["feat(web): add CSV export", "fix(api): retry on 502", "chore: bump deps", "feat(ui): dark mode toggle", "fix(auth): token refresh", "perf(db): index orders",
+                      "docs: update runbook", "feat(api): webhook signing", "fix(web): empty state", "refactor: split billing"]
+        // (hours ago it left, minutes it ran, outcome, first PR number, riders)
+        let plan: [(Double, Double, TrainOutcome, Int, Int)] = [
+            (0.6, 0, .onTheRoad, 230, 3), (2.4, 21, .landed, 224, 2), (4.1, 14, .voided, 221, 3), (6.0, 33, .failed, 217, 2), (9.5, 18, .landed, 214, 1), (15, 26, .landed, 210, 3),
+            (21, 12, .landed, 206, 2), (27, 40, .failed, 201, 4), (30, 19, .landed, 198, 2), (33, 22, .landed, 195, 1), (52, 17, .landed, 190, 3), (55, 9, .voided, 187, 2),
+            (76, 25, .landed, 182, 2), (80, 31, .landed, 178, 3), (101, 16, .landed, 173, 1), (124, 28, .landed, 169, 2), (150, 20, .landed, 164, 3), (203, 24, .landed, 158, 2),
+            (271, 18, .landed, 152, 1), (330, 35, .landed, 147, 2),
+        ]
+        return plan.enumerated().map { i, p in
+            let start = now.addingTimeInterval(-p.0 * 3600)
+            let numbers = (0..<p.4).map { p.3 + $0 * 2 }
+            let removed: [Int] = p.2 == .failed ? [numbers[0]] : []
+            let members = numbers.enumerated().map { j, n in
+                TrainRunMember(number: n, title: titles[(i + j) % titles.count], author: people[(i * 2 + j) % people.count],
+                               url: "https://github.com/acme/widget/pull/\(n)", merged: p.2 == .landed)
+            }
+            let reason: String? = p.2 == .failed ? "Train #\(i + 1) failed (lint); the next tick reassembles with the remaining members" : p.2 == .voided ? "Members #\(numbers[0]) changed while CI was running; the next tick reassembles." : nil
+            return TrainRun(repo: "acme/widget", number: p.3 + 1, title: "train: " + numbers.map { "#\($0)" }.joined(separator: " "), url: "https://github.com/acme/widget/pull/\(p.3 + 1)",
+                            startedAt: start, endedAt: p.2 == .onTheRoad ? nil : start.addingTimeInterval(p.1 * 60), outcome: p.2, members: members, removed: removed, reason: reason, resolved: true,
+                            author: i % 3 == 2 ? "bob" : "alice")
+        }
+    }
+
     /// Three merge train repos: one running normally (CI 6/9, three PRs riding), one whose integrator stalled, one that cannot be read.
     public static func trainStatus(now: Date, prefs: Prefs = Prefs()) -> [TrainStatusRow] {
         func pr(_ n: Int, _ title: String, repo: String, ago: TimeInterval) -> TrainPassenger {

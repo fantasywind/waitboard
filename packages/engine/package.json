@@ -1,0 +1,31 @@
+{
+  "name": "@waitboard/engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WaitBoard engine: GitHub polling, wait verdicts, merge-train status, notification events, board model",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "build": "node scripts/bundle.mjs",
+    "bundle": "node scripts/bundle.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "check:port": "node scripts/port-map.mjs"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9",
+    "@types/node": "^24",
+    "esbuild": "^0.25",
+    "eslint": "^9",
+    "eslint-plugin-es-x": "^9",
+    "prettier": "^3",
+    "typescript": "^5",
+    "typescript-eslint": "^8",
+    "vitest": "^4.1.0"
+  }
+}

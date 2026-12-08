@@ -7,3 +7,4 @@ shots/
 .DS_Store
 *.xcodeproj
 .swiftpm/
+node_modules/

@@ -1,0 +1,266 @@
+{
+  "suite": "v1",
+  "cases": [
+    {
+      "name": "the leave message layout",
+      "requirements": [
+        24
+      ],
+      "steps": [
+        {
+          "cmd": "leave.message",
+          "relayId": "07070707070707070707070707070707",
+          "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+          "epoch": 2,
+          "ms": 1800000000000,
+          "expect": {
+            "ok": true,
+            "hex": "57424c454156453107070707070707070707070707070707367cb9e06421b9ecc8043ae4c224649e00000002000001a3185c5000"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a signed declaration verifies",
+      "requirements": [
+        24
+      ],
+      "steps": [
+        {
+          "cmd": "leave.verify",
+          "leave": {
+            "vaultEpoch": 2,
+            "timestamp": 1800000000000,
+            "sig": "ICd2qmQVLgS85m13Mj_IRGPElg2899SQVrHxok73Dw0WB5ofmFrlIFYC2V0QzoHI3uvjuhpmz5M1Igpdo5CdDw"
+          },
+          "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+          "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+          "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+          "relayId": "07070707070707070707070707070707",
+          "now": 1800000000000,
+          "expect": {
+            "valid": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "another relay does not verify",
+      "requirements": [
+        24
+      ],
+      "steps": [
+        {
+          "cmd": "leave.verify",
+          "leave": {
+            "vaultEpoch": 2,
+            "timestamp": 1800000000000,
+            "sig": "ICd2qmQVLgS85m13Mj_IRGPElg2899SQVrHxok73Dw0WB5ofmFrlIFYC2V0QzoHI3uvjuhpmz5M1Igpdo5CdDw"
+          },
+          "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+          "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+          "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+          "relayId": "08080808080808080808080808080808",
+          "now": 1800000000000,
+          "expect": {
+            "valid": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "another epoch does not verify",
+      "requirements": [
+        24
+      ],
+      "steps": [
+        {
+          "cmd": "leave.verify",
+          "leave": {
+            "vaultEpoch": 1,
+            "timestamp": 1800000000000,
+            "sig": "ICd2qmQVLgS85m13Mj_IRGPElg2899SQVrHxok73Dw0WB5ofmFrlIFYC2V0QzoHI3uvjuhpmz5M1Igpdo5CdDw"
+          },
+          "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+          "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+          "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+          "relayId": "07070707070707070707070707070707",
+          "now": 1800000000000,
+          "expect": {
+            "valid": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "another time does not verify",
+      "requirements": [
+        24
+      ],
+      "steps": [
+        {
+          "cmd": "leave.verify",
+          "leave": {
+            "vaultEpoch": 2,
+            "timestamp": 1800000000001,
+            "sig": "ICd2qmQVLgS85m13Mj_IRGPElg2899SQVrHxok73Dw0WB5ofmFrlIFYC2V0QzoHI3uvjuhpmz5M1Igpdo5CdDw"
+          },
+          "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+          "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+          "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+          "relayId": "07070707070707070707070707070707",
+          "now": 1800000000000,
+          "expect": {
+            "valid": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "another device id does not verify",
+      "requirements": [
+        24
+      ],
+      "steps": [
+        {
+          "cmd": "leave.verify",
+          "leave": {
+            "vaultEpoch": 2,
+            "timestamp": 1800000000000,
+            "sig": "ICd2qmQVLgS85m13Mj_IRGPElg2899SQVrHxok73Dw0WB5ofmFrlIFYC2V0QzoHI3uvjuhpmz5M1Igpdo5CdDw"
+          },
+          "deviceId": "kxv7oiqvfyl74jolh4a7olac2y",
+          "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+          "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+          "relayId": "07070707070707070707070707070707",
+          "now": 1800000000000,
+          "expect": {
+            "valid": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "an implausible time does not verify",
+      "requirements": [
+        24
+      ],
+      "steps": [
+        {
+          "cmd": "leave.verify",
+          "leave": {
+            "vaultEpoch": 2,
+            "timestamp": 1000,
+            "sig": "ICd2qmQVLgS85m13Mj_IRGPElg2899SQVrHxok73Dw0WB5ofmFrlIFYC2V0QzoHI3uvjuhpmz5M1Igpdo5CdDw"
+          },
+          "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+          "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+          "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+          "relayId": "07070707070707070707070707070707",
+          "now": 5,
+          "expect": {
+            "valid": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "an epoch that only equals the signed one modulo 2^32 does not verify",
+      "requirements": [
+        24
+      ],
+      "steps": [
+        {
+          "cmd": "leave.verify",
+          "leave": {
+            "vaultEpoch": 4294967298,
+            "timestamp": 1800000000000,
+            "sig": "ICd2qmQVLgS85m13Mj_IRGPElg2899SQVrHxok73Dw0WB5ofmFrlIFYC2V0QzoHI3uvjuhpmz5M1Igpdo5CdDw"
+          },
+          "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+          "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+          "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+          "relayId": "07070707070707070707070707070707",
+          "now": 1800000000000,
+          "expect": {
+            "valid": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a negative epoch does not verify",
+      "requirements": [
+        24
+      ],
+      "steps": [
+        {
+          "cmd": "leave.verify",
+          "leave": {
+            "vaultEpoch": -2,
+            "timestamp": 1800000000000,
+            "sig": "ICd2qmQVLgS85m13Mj_IRGPElg2899SQVrHxok73Dw0WB5ofmFrlIFYC2V0QzoHI3uvjuhpmz5M1Igpdo5CdDw"
+          },
+          "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+          "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+          "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+          "relayId": "07070707070707070707070707070707",
+          "now": 1800000000000,
+          "expect": {
+            "valid": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a signature whose S is not reduced (S + L, malleated) does not verify (strict RFC 8032)",
+      "requirements": [
+        24,
+        3
+      ],
+      "steps": [
+        {
+          "cmd": "leave.verify",
+          "leave": {
+            "vaultEpoch": 2,
+            "timestamp": 1800000000000,
+            "sig": "ICd2qmQVLgS85m13Mj_IRGPElg2899SQVrHxok73Dw0D2498sr33eCyf0ADvx2Dd3uvjuhpmz5M1Igpdo5CdHw"
+          },
+          "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+          "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+          "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+          "relayId": "07070707070707070707070707070707",
+          "now": 1800000000000,
+          "expect": {
+            "valid": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "the identity point as the signing key with R = identity and S = 0 does not verify",
+      "requirements": [
+        24,
+        3
+      ],
+      "steps": [
+        {
+          "cmd": "leave.verify",
+          "leave": {
+            "vaultEpoch": 2,
+            "timestamp": 1800000000000,
+            "sig": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+          },
+          "deviceId": "yeenou3t6n73mpnb35y6jqbene",
+          "signPub": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+          "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+          "relayId": "07070707070707070707070707070707",
+          "now": 1800000000000,
+          "expect": {
+            "valid": false
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "name": "@waitboard/conformance",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Conformance suite for the WaitBoard relay client: fixed vectors and malicious-relay scenarios run against every implementation through a JSON-lines driver (DESIGN engine 11.3)",
+  "type": "module",
+  "scripts": {
+    "generate": "tsx scripts/generate.ts",
+    "check:generated": "tsx scripts/generate.ts --check",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "run:ts": "WB_DRIVER=ts tsx harness/cli.ts -- node drivers/ts.js",
+    "run:swift": "WB_DRIVER=swift WB_DRIVER_CWD=../.. tsx harness/cli.ts -- swift run --quiet wb-conformance-swift"
+  },
+  "dependencies": {
+    "@waitboard/relay-crypto": "*"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9",
+    "@types/node": "^24",
+    "esbuild": "^0.25",
+    "eslint": "^9",
+    "prettier": "^3",
+    "tsx": "^4",
+    "typescript": "^5",
+    "typescript-eslint": "^8",
+    "vitest": "^4.1.0"
+  }
+}

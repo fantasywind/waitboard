@@ -1,0 +1,323 @@
+{
+  "suite": "v1",
+  "cases": [
+    {
+      "name": "an event whose sealed audience excludes this device is refused, an empty audience or one that includes it is accepted",
+      "requirements": [
+        17
+      ],
+      "description": "the audience is sealed with the event",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "steps": [
+            {
+              "op": "openEvent",
+              "id": "ev1",
+              "envelope": "V0JFMQEDAgAAAAABAAAAAAAAAAEAAAAAAAAAAdTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAIxpLriKFrDF5Cj_Jj7DphOwPAjDQkZlZPQaU5X7o2Vn4QJDCaID3KP3AodvSydADKkNb0-XXQ_uXLIpo1uj1UhQwfKkIMFf4a7eSouf3Y6ubtt0oAC9QfN8r8UtbO_sHCR3SW_NZhRRagQw_zgH8C4SZu4gM15wGpkFhTzF2QzLHU1GpAmBA2eL_dddkc-bMjORbayxedRxLvoTSVTUrYbLH76jFB4sJ42e26_iz8KyQkEByadQ-XnSVsNr6_FhnBJCfWPZjyEvrBnTDjP8nmLmnBopuGv1xlLj2J-GBghNw4hX46IJOkArOG-6BO7kNBxe9_eWNdtReX7b60awmnP8w20RIDnSGD2D8Qw6EJARblRrx6y5bmW1sPI5UaESORz1qqmPmaES6JM9Y5VPZmeUTW0pCOgMVlguoP6Ph3rxt_YrzaR1CBOimet-AHDZJG3xrHQL4xALjC3GVzM3-1_5G-Yf1wzcMomQW-1asyPeNE75GZesuoh_jAjsklgOe89yZAwpXnZk8o75yxliLOaESFUCCNtqXOqKy0xalKg_ALLjdYEu2VMSqycIwRaVrGG7FlztQgg-Mwx9SO8wDS-NDghKd0R_um-ZvSfv16DRp5Fiv8KsMh-XvjoO7CFjicKEpFCHz_rWXT5vc93ZB-m-sL595k4DKZKQrBT8O9O3X1Re_kC_e3kYPJBp1QuU-9P65dd0wG6rS7eTCuCUPPlbcxml9bQanxkY8nocJdnI_yMAvgDBMs5mKwgJac2WeuYE71at6WKk1N0N7C9fGvkWblXzkhkJllttfnvLsRul_dwB9uR9nx3a7OW5pjFJiw8w6ZhXDoLOSx1iKDzptmD0eZFUV7ZO4sEGviEgnxDSEaygDK1cNp69k_r7N2y-knCl2IqVcx8s0tuBjRGdbyFpWpDmdC0qUzbWzUeH0YMDx_vkwnq2y6Ri75Dt8dvHr7jMMWDHC099WYJpeNoo-u63zo-IVc9aF8CdpkDrYJhSe0EJ4pG1542-DSRQmNbpLHtL2MuCbYX8WqbNSdSesjfKK0alkz4U7DhUZF1UJ98txcyVyuGjapoRjwV8aSnZOMh67bY6eIuxiVfI3xu3SzSL5JgmFfjxN4HCxvdPXQOWPUapld-kZUCaGxy6YmMBU32W4yMg6s9cSit5w_PBqVvPEnnce9fp0A473ahaLymEjKK4Gw6phyNWzmi4BCD9XUWyXSzI8uQhsxovRhhasgLh9EMUMQOI_ExpL4iDb5t2M7rhRXJgrxwE7Y6pIAaGZTg305jaPaIB-KOJA3Q2jTtn_yPiDECOeaftZ-RFRv-6jPv0tdOttrvcw1uwlH9dYXlyyByJa3RoxoKNuZB0HR2KPYee-MDaLGdCTm6Eukfa7vxAwCw-c3FH7Ngnko70sKX7_7qsxCB87hKoNLDO8Xo73WRZskvxg4t96IU"
+            },
+            {
+              "op": "openEvent",
+              "id": "ev2",
+              "envelope": "V0JFMQEDAgAAAAABAAAAAAAAAAEAAAAAAAAAAtTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAP4lOzB3eOfK-A1i58pi8pq48wA2rn1iBEeZjoLYgQehlXBLcxRUtGBM-AV05GZvDJ3Y_X6hJr-_lBwnFAgzLMqfZdWHIzP0qMb5k7exuf1Etr31P6exv6fbLmq0lsL8SInn755lTwY7StvGHAF3oRnz1XAj5kjCSoYNHpXzVNl_8Jg67HDo1Afdnc-CkCfP12eFJNNizLyneF0mRs9BK9eqQ9Y8jt0z4rz_DsfTKIaHA8mrIzvU9YMXbALfvjt-Xu2Qx6r965EQqv3_lAQif1jmHh5L4XlSQiJ8feo6Jkxv7pLlFWgolEOaeE-npI2eo0bad-ZNOVGTY5zV5mAvoVe8smpLwQPaszCz1PcQP3KdNk4T5N2T8kR8C0gFsJ1JMDjYXu5p0IJLdJE8RDha8VmZI7RxgmCxEy-8HBLuNdxVPZQFC7xe_GjgCmflc9iOQA0-J28o8B_kPI7Tt-yH_xcS4E6Y_xqaQsprJlVXqbyrE0zSPCW95koDYW7EdM_Ncmyry2MoaT8WstRXeRGEj3LOAwzOXcPcYKe6Uqbn2EtORiuTpeHC6Xp8VJxaf1DS4WZJwPjVdv8-3lDRtD2RYwpoGDNSynXQNixUAbr3Rh_MDbYfLNu_MbVLyQiO3aTObbemaTtPC3fRWJfd4mx69ARxxUWYMjOFZ8j3EcXWuExvzMcFeP4-ldhguUylpbdUK6ThAAqd8VvpIwYV8NHhMYZ2ic0dal9G-C2Mnx2oJjj-XLNZIT56nGLBrYLF-AYkmdrtkIDFjYX_tUZtrbbiTLwJV8eL7L9IflC3swEDKxCl28KvfnNCJS1BMDyopoX7jppum-tD5fKQVj1HVlaZ20GgKOSwZMt5ZPEusKMc714sm5VYTZu7ap1s3hiPxHhP5gqX2yTw51bEFOgXdpooApfySl1iOhmtx4lHSdnP_gHxr8bgN0CCM-X72xjwi_a6Qp-x7XjDvO66sTtDalQemfe06Sh0xBjrtwPWVNkUIxmqVhpH-3tLNfR7RXWHbscGvxzCwqdCqDXcCkiWJLqenh0kM7wcNsCssTBvsfaubIER5HYiWPpcdcD3qMiSGrE6-BCxmvkJgbcwmOX5lsQAIJkPhWZiY48hulSVF0HM9DR39lEZg02CTNmdwFsmKf6CE8IN5r2y5m6dvyTEuVp922aOCKlM0Pt--9mUrH--e8HdQa225qc2-F3vcQjLDdhJdoraVZt2ge7RX6B4KcBJiQdU9Hmz1c-5pj58Se5elVtJXHoSabvHWjJ_cWs4EjguRMQtw96ypyk8H9VA-7EbbwOVm3LiF8Y5Z2OtZEwKVUzdPi7j_EJoPzmYOGnQLZ-f5Rxq3RYkse8TQIAmMLKula-9L8WzZvy4lIgnTuJ6iAUy_lJwDWwqbMOqU2P8zOuS5e8kHR6ZJL9vVDaQTo_1_xrQv7Sbs1-_GI1RQp4"
+            },
+            {
+              "op": "openEvent",
+              "id": "ev3",
+              "envelope": "V0JFMQEDAgAAAAABAAAAAAAAAAEAAAAAAAAAA9TIjxsPuL5hkId7TBpnKPAAAAGjGFxQAL9RL_2z1YhASRD_dCnufQvQ4BoWLgZ0j0AbxWyU5O9mJZRl5UC89-13kyJPvAct2kks5FMeuR4qUkB9cIQa5SzeTLTYl5z9-E-TTT7WfgtperQAQ3wrB2KnXe_k-7lVVHVxRpqlWXNWzrtp7ooIseEwKrQ606GsSkW8HRVVxdT9JztYTg5n5vlaOqGJBQLdJabXkpQiVBW1_KMMk6I-85ZRv9oWudUoPzLkD2TXatGn1IVK6Q9mCrbzVO06d8wtVaQZTeVFZ17nmoqqCpnnadmsixd2a8-v38qShqMDwo_qPUwauEX31NR1ZmkHrSdaQJ90AvnG_fSq3z6KADoLlSOzDCGBjd1ib3X7-ZxiSuZaxyh3anmmtHmbGSlI7wyhXcvSjmvCBdZvzGEQscHjNUe6zcJI_JS916dxvpKUnSIyofRvC-w0HQkeC16ngUHm78KNl7mr-zSpOHsMTVz_9hRdUhWLx81m3Gfb3ys3KZAYrNSEnTYqpFrGjSGf3pY7NcN2aqYqhqKRRE3BbwHnaZzBEi3mngvAwEZrH_cTetISqFTinC2zzSSt3AeiI-gNE6XiHRbhSUiIw1DHnOGErJNfEcZ6cMdvaVc3nfm7acPu7UIwghUQx7bc0Y-rb3fL3YvqXhLCRq8hwu9e0MbPfX36N34FOkLdsJ7YRqchAn6qJncLJWnoWC4FV9oxobN3f1WQVrZnIWfyiSwDIlmJ_3VQrEa8Pf6raGsvkhG5OeCI2d-Wj5Uu2-3UFp9fVL6VnjMdeHA-wUMyWzuQBglmfhJxqXLtEEnR7w9PmCmUfLPwZoMdSwSY5DDqkPrKSzajfDKN-5yt_JWbh9p0JK-nAw1HR0NAD3xl3SyKb3mTrUbG6nBaaLc7Go4fZ3YtGW4HUELFWEFvDkRdce9S7E_-iO7zoRuuNnHEO04Te4Mh0T7tCVg7wu50ID7iJo3APZ5Rsxbe0KC-d_iYZdlJvl_tVd30mrHyoiIPdsauq0aEO4EurQ9i8ePRh3tlIByRWXjPcO1vP48jio8tnSEtCuSXu4N16p5Vwj3VfQ0Bha06wwO6JGgwNSluUnewtr2YPnvoVdZsjturBvTBBRZjhosUKo-Kc0TU4S5j3-cCvK6GPiWvGYuNtOyCpXCYWk2cBKlp96rfkfgX2MOGSPLVWq_IbIv3VDhVZetomPkxIfkVQ0vejVtrne4yJ7FHZf8A2DceA6mVEomp-2xGLJNwC4LiakdSedysotNjnoCy2snWVtDZK5Fm_XQpHHE3VlK_y5wrCi_ROVmU9R4KBfMWQOOSRy7BpRxWUyD_qQKzV3IWa03jqCLv82m0RBIMgVeS7BdU8qmYW40Efl24ZCraq_9N3xQINd-hC7QzLVR8qAOX_azp5NllL_uxLJFnMxcMMl9WTlmjqVjsEs8CoZrpivRwGEN2-gKvypSEakjr3p0"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": false,
+                "error": "notTarget"
+              },
+              {
+                "ok": true,
+                "accepted": true,
+                "n": 1
+              },
+              {
+                "ok": true,
+                "accepted": true,
+                "n": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "an event redirected under another event id does not authenticate",
+      "requirements": [
+        17,
+        8
+      ],
+      "description": "the id is in the AAD",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "steps": [
+            {
+              "op": "openEvent",
+              "id": "other",
+              "envelope": "V0JFMQEDAgAAAAABAAAAAAAAAAEAAAAAAAAAAdTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAMUfFUEgW2KbaZZP7-Qi4dHvg561VHGRkG69KKrBn_5xeQB4aWNQNmlO8R-pnWPJOXmoXw8iBJR2mnVwOtjAhJo0hV_AaSHUe8Ys9oHWaxZYEOIQOH1Jn8zrOu894o5XPFHSdwW0mc1yBFOFIJVKoR5Fb4NG3oh11hFh7BJbkokHBAUIM7zKvTNDZnZb2ICmLq_2hy64P9hGve_535fuPlbMz8uJhmLjb9Twq9-UBubuvtx7ftGdKKOCYWoY2CYC1zvGNgOYVzqLw_1Bx6tSG85099Pp0jj9zoJ5B2D6gZfs_NMz16tiTkrG1ea-4lESfA8DAz6X1_ojFhzu9S1JqkD_YFTB9avWWOWtV_mr7VcVEupy36jtM_2-AnOzlclp8OI_pBcTXyBco3xvEiRSYnZR8WgvwrqmWo6O8CPfHGso4fU1wvcMGC7llvLHiY13XsnVDS0s_S6FWEn59tSuVCsHNUoeR6H7eKzJNYKjbzgs8IYyfwfFIHO2G6O3jiQZ68IStHw8nAAhPCUBmlwGkCjkyX0vei9CZMz7yAG0DUPYSd8a-bL0La5bVxtAr0d49AuFZdRIfyvkr0UTI6UeKAmJFXWxSyPEei0PKKuqoQUPEPWD3KYC2WEpjcfr4nvkq8AybEFTeIHQtgbO8Ng_YC6j2v0wu_546Riyixl-tf36p5NdOPTveVWyRcfPUcuoZW3vvGkC_rlNwtyz8RNv3ri5ZM7jjk2tCHHrwjeYRtDoFJkV2UoFmwlzupjDxqOzB3cmhoeOKrhx7aqKBbruscumoU9y-lhMe2bbMi1z3PX7vXFqYqmKLg5UPF0jgMTiWb0bVPlqBoeRj5dkBar7aEmX782jJdZM-ufML8sUOrRI99EmqpJX7YcL4DspaDSdjt9JoJBtqKmUjxMI3LEZnEwUjEUp_PHBMfDT5oIvy4PzbPy7uc3_uNLkyix8dUHNlVSymWzGum9kDL2aOYvR3pxK7cR-tvifFJVWIbN91ippeLvuoRLiBUKRDxIFagH8Jgx57TXQHlr5wv8CbuQB0XxhAr61JNXv2mtjEr8WiYD9xf2zKOXAsg-rlUp1xh1tF8LiYORMQdY99DI8ChR8R5J4bE9tVSyWes4_w9zLfU87NBLhfFqDMh2-2C67CgjccyN_qh_po1ev8nZ4ftUYJ2rbCYK2aqj5z3SGDdSZEaQn8Hz0RUEXWrSXhLkxnOz-zEcwxiiIq7bN-t_ESJAWX29GqdGm5KDZRZMNg8ic0THDdVEpS9BJEoogH1jr_ZnaU-8AHFhkq0N5IBs5WQ-tHNTI0i0vpq8oBA3tdwpelcMrGpOTPbgZRmECctX0Pf_8zpsdZGvEV_4O8SdJwV7tzOnoW5W-i9mXf97JM3rHEA0J7oNFSiUzIp6SfseRzflFXEoGDGQOo2C2USzyb_raFOCUQ_tvOKAUt7yjfNM"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": false,
+                "error": "authentication"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "an event from a device that is not trusted is refused",
+      "requirements": [
+        17,
+        10
+      ],
+      "description": "any trusted sender is enough, no more",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "steps": [
+            {
+              "op": "openEvent",
+              "id": "ev1",
+              "envelope": "V0JFMQEDAgAAAAABAAAAAAAAAAEAAAAAAAAAAZZIOh_tivxFskIXdiOczzIAAAGjGFxQADvFrcKu6fULw0H1KH6hk2uTPDEtGYaq8BljOvjA9Iii1imCjnzO2FqihDi6JHfyeKiW3uFrOaK1dN5ZUUVrE9raACPo2SUJvauLG_9b4usgfMPUe2oqB4VznV-SBBu-zlQKHiTNnakvUDwVOu_23N58fg1XpzPT0zH4-71aHZQ8WbWDYjUS_qmHy5gSy7k8_UtnItJofmqt6uU06hVJh-B3oH0eI6t4EKhFYRVla7B5zM33Xow9E19pMu8JViZx3sMTtMhMJH5aTcfAPpGfsm4-geKtnkl1AE7RSgNHjiGx39e1qgcijXbDNdYcwcesW7cEVMrHB-cr4ZhpHNCbluojpQAeyVYiiq0bzOImxYnYBgOWmfvAiPFli0PPGWuHE4H9-ipzCOKRmeqXZ35NHovfYdXy878BqsvUtxCGGH5VvWRxIsUWoJZcDDRKuwGxVjmeHeg76Hc_3nlTmgB-WzXPeAp-zGA_27HKZoQd0NqsYwb6-ksVDgfE-ciQH6DrU2ugZlyIwMrSukmjXnZyxGlD9tBNF00F7qmxfq5bvJLD4WsUasrgdhTMRFBfJZ-Obobyb7WB55weQhxYlBsfFGqveL1pxngiShJty53cwTjmWp3ChwQDQexKJLDJCj9AMAcdtDpBzqj_C-EDq4T_XvcWj4H3iIveyXEzboCUYaKcbubjYqdLiaIeNGZVieTCGxCN0jHHIMNixdkULpruxhtx0dr2_tBi-YWubJ1tFFcRj7Kk_Fm_e7sQh7S2GX6OmWeVWdmroV21seYRhBHhMisHajIwAYbYB9LSm_swBSk8NBvmwNSpMuqpsFMqrAbtLCDPN1RDjTT-riBEoHJMx6MWiFArMfyORAd7-WG5dHqDaw2TUyvtcBS1V4x3n72XmkPjFsrnSP-DpCZ8TS7BS_x3UtXjJHNCZdF7eKwmJRt7o91ulOkhxbyQdG8jknqqYrfIVv7Tn2jBKijdt9OMF4TFZLE80l7v37jxP7NvWLs6sShsPrUTMEzSmaFkBvCMuZZdslFIWlgRoc7u7THx2oidcEEp5pGd4T1QS3ljFDHzQalM6YyHtgBJbxzANaOH2SUQ_aGE5qZEVACUUMf9YNrb_aOUdwOhHaQLEEMN_NZbXt5yU6kJOxKltv-rJPM5zNSkdzA2j1xSFENbalaJY8sLXSVhKcYRQbN6tlKmNriTSidCh6FMTm-xfIkbD_7KI0VmOXZsA9OLLegZLKa-M8IV75GppYMqBGjS8YONbpfrmr1Y5X_ld0KvWSAt4iy3rd2IFz7WHEqpr2wB2huY5eyar9YzuRUxBfI281SkVZaE-v8KFmsAPVhVisQb7VlmvZW0p9AotRhfhP4SDVRARHDkwxVBycBBzh8lbpJRoZ6UFX-_npDGfAcrAOxOtJfbjlOSUkeF8ZPk8NPNLLYzgr95QYjaLr4H0GE5UDw"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": false,
+                "error": "untrustedSender"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "an event that is not valid base64url is malformed",
+      "requirements": [
+        17,
+        1
+      ],
+      "description": "strict decoding",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "steps": [
+            {
+              "op": "openEvent",
+              "id": "ev1",
+              "envelope": "***"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": false,
+                "error": "malformed"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "an event sealed under another vault epoch is refused",
+      "requirements": [
+        17,
+        9
+      ],
+      "description": "current epoch only",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "steps": [
+            {
+              "op": "openEvent",
+              "id": "ev1",
+              "envelope": "V0JFMQEDAgAAAAACAAAAAAAAAAEAAAAAAAAAAdTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAPhm6NKelnKjngk7xGIsOATtC613TogkEWtYMqAtmo1J5qyoLyMRX_i1DHr-vPGWN9aDb80niwohKX9ox3IsrVjFDmy9jir1umRghbiz_yZpgRMzafrlDSmtA_y1-j6qwI2mQWVbBcOZAa52MaCQucAwGVO62UJ6iZOJPPZWpLA7n-EIBqzYXB2sEnfy8HhOy1vm0L6uvKVeDh-cHJy8kG4zs-dL1eeU2KdDaBYJqZJzSiND-bXekYfDnhmynqVyMP1cHUgTZkuL1lvepnM5D7vqC--cN6IX0-HwAv9Cr1gAmsEtCgRqb--6BLnFQJOsrYI4vINhkP8lJUXvsEe5Lnxt_FwAqAuO2hmgjNqx-dTqOXg0JlslAxvFesZ_c9c6diOKTBarHivr_jcXVXg_6hTqrSYm2M2SPhB1jdd9Y4ZZojtcyGEdrjXFLHBFhyRwgFCiXYN8xMPchGhn_oj0KE0UgEj67WUk66a6q3w4WKcMGvDazSM4NiJYbeO3LOIl7QKT3q-R739qc8uNjFLgbg2aSXD7AimYCqewUwG8suTumU0RAnxQcJFdtyEGBb3zobHFYJDmyrYMSrrC_xvj1yfXT2sN_S8_sk6ttaLe7cpKUbGRj8zRcIYHMCMIPjrc-VpjkDc38EAM-RW_FpIuMIG_y3dBIy4jByCDPKs83qsNGijjXSwC-6jbScdTqgeAF3AG1SEvhDgyGmBe233Z2os3ULgtIs93I6ATLilcCu3tGelLG4Z93KZgT--mIzA-jybpt4_T8byh0buKZ7YkqkSfDW9WLavqHgXzWHMNbgBRsgnjvVDf59qBqvz94EPBp7p71nbF9phP7mF-OTqgTzm_I1ZR6HFoc5QYt2-fDMWQ2sfeuBrGU_zt207SVHIiBzD3C86eHqUqs8_wil59Tipp_I7T0zfvDOwM-IW9dNkWFsH2jvwe5kj26AVpXZ8U4bzNrVy0bYf9STxbJvyCtlblwc2cUauztyq0z7CMNq5Ta72rMPd-72TfwLbCTmd0B1bpAOcQNa8XIPKNNjDAz1zxp7-JYwDjVAD-7UT71vQxwBtuqU_6AfrK_n13CazbOM5h3qVXbuJhkF7HI9ksXpKC0ckyjnO9F_PPsdKhravcTe5xP5UIj5NE48lO2Xe7Tk9JMVO-pqtsXAsNhO-9ssaKMdeUdaYopToUKAkG7shCVKrb7eMOMzM2X3FTWFPshIDo2nMU5jCrPjnu23VhLwA8LouXII0VayjoUQ6-Mx6Q66LwfldxGejRV7UvzcAYtHMG1JPbUROtO1bABgK2jkpRMJccDWn6rNfp733T9CkTjbgmJm4_6VzmC_OlMFXtcaiXq8y_WGniBMCecfyQ-w1QJLHWLWGtxhRPnKXMvCI5wd2XOOcuE96zDOTuUE38MUCN3J9IpAIoru4GLckZzcnZQGcP2r4yTNdpETc"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": false,
+                "error": "unknownVaultEpoch"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "events carry no counter ordering: an older seq from the same sender is accepted",
+      "requirements": [
+        17,
+        11
+      ],
+      "description": "the engine dedupes by event id; only views and handoffs are ordered",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "steps": [
+            {
+              "op": "openEvent",
+              "id": "ev1",
+              "envelope": "V0JFMQEDAgAAAAABAAAAAAAAAAEAAAAAAAAABdTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAJJ8GsiHBltfyM7KaJzJrrQxO3-wym3sNZal-9Kmqj7F1R-xm6dL81uGPIqSMWDI6EKB74ax_-uz10H6skb77ae-waLgpLl26KiRlA0pevZsxkV3Rz-BEmgYZ90x7ONjU79d8X3iNHJVRtxAjinE0VjB_YCy7p9ZtyvGVafL5NRV9dart4uXq29peg0khifUfI9gjvMMr1mM3xECN63TDwD1lsVCXgXubSrd2gGZ1Zt9dD6Gk1DwoiJk3hcyHDW3_NDM3YYOr_8ezjkHaCnRz1SYUZW7Gb-vgk2ctRR5G5Rw3XxjlyTe6vFBqPBQRWrDKsRoZQ58PnLGIZgXR3ty8w89lTPfEkq3ff2AdOaSWPoyeElSBhIpzIXAHDx3XgEgIFP4z8uNiCKOiPaxRyJaGrYeLydqw3j7pUz7XHRxlaGZOfvAeFsph2b8dm4qSjdSDvDPULE75oZeYzHyT5GsRz1-KLHbIOwoI69kPCwMEHJdZtH9tSFyBkjW2S65gfp2Id2Ht6CmaNP2lMqx0kiN5IP0MBTfxICmcgTj8R2D7UhTnaosAuHENU3KRN2IFSaIQoDn9HWMWayu_U84k2PiBULdpDyGSvn31W2dhHUgJxdOUUdfXXq-2mDwYyuxqLMc9qRIE7gkzpCpcV2eIFlRXTllAM2FQN9EJJuMMTXCb7TV5jC5w3LOzzZW8mBIc0puApdmL2EPZWqNpvVMF4Cm-0QhjybybGC2x5pApPg74eJodYzb-mp-ERiY6iD8iDT0qFawjQxFS-UcOjOVXuXAwuH7ZOUia1pfxJgvkaOi8mabTnBwz47cwkvneKuL1agh4Dc81TDSkTIa5pGyO0I8bCgpK6rSMidvgHxGRKZzpB8IPyfrqxKz3leChhcmAcNKT-J-3z27bZ8syUQHcqaZ8si_jdhWWLRZKIndUjXKkThW_5z0DzIimXy0uazpwbsJpA-TOZMQO-yT4lGUnt2sJhzfNHcJMLsIg9iwZ8ikFmsRi9jdEaudG7PuZuFGfxDyuet4Ru__aPkorRVe7V8bAsMgV4ghVfONbeVkBQul3qhJPM3L_SmINbP8wIaFUmAgYFgTbST_F8VVcZSrZiFZdNTwCGFdo47IXoLluB5jL2azjJhzPsVU5eFCoCIpe2MLBPaUEjOeWLFJowI-fqCZA1Tq-uQu0ddrT2_2mZZgZWeYwTX8WjrKcnsBI6KYvk-iNR61Z09Jo-CjbO2wHo79PTzb9hz_eajK-TEZo-fbn2HdLxOC7VI1b8FtzPuKATI3wbjE1Eq3XG2tfQfAT-LFa7Iu0cgfEbLh0bJ0skOErTWXi3eVYsurwt6MKZGY7sJFPzaRAtdKXbMyM-U0YGnhZ1CvgVa7GB6v4HeyDeVZaBckJwYZ6GMahcK6tMmwrjbr7VJURjmSF5IyRR6rvHvCwI5SzBHK40_ppTSnjmo"
+            },
+            {
+              "op": "openEvent",
+              "id": "ev2",
+              "envelope": "V0JFMQEDAgAAAAABAAAAAAAAAAEAAAAAAAAABNTIjxsPuL5hkId7TBpnKPAAAAGjGFxQABRCithaWrlobk52sdWwLytZ9eSq22cKHhIEV-_OxbHa6HHboMOOgwkWNkSoEIiB--1fWcDt1O02CrSjqJTZ03CaE4Lrf5YK5UfoHGLjDtwfMPKC9Fl3XI3eYGsRCKBMdJQF71LUOg9IbmsXWdCvTpCRxLGPl4qrkF1fdX6VQ8AJmIa1e8Sb04EU7-7jvtlgkpXMTPD7zm-I0_TrtQbxbx31bnGHtKY0T-4XkhTt1tylIrAmdXPxgSRY-G48JShmD1ww_6Mz1p-Ud4qCJFAF855IoTjgVZRWQJm5mqqjaAjpopgdh2pNcyNcHC9gvpWmQF4jIIkLMe0H_aR6rd17JCjTL3vf0jogsHOQ0JLQrkwFExP2xnHcP_50pKsp0srzsWUEgN0vnn5lSBPoZzfvynX6A6vRWUq230LAat1rneRAz55tqTyhAwpucYneHhby06uXaXk-vo8E-40lhEswdHBYXwR4Hvc1wRHOYZAQCIqfiUuercoTHyzD3k3KuOPaGAzf8Se0F0hZQlCirpSy_W91bFSR6FcE2Qc9CSpzCsa9nXzJne7Q3ow1cB1-kIxvcfCkTqnS9r4CLosLfSz9SWdhv_gx-SUxBqxMACXpPL_xvCJvtPlfiPZOdbFlWr1bBvkiakzWimmsv382NinaRd0jL-r_q47g6xCQ2ShuE7OMIB_BA9FpWWV6qw30ppGaezQP258aoIFkDMmgEWjnbstNh4E4gASXKjH0VhviYZVwO6AoX3c3yZxwJPuG_KBbIlxyeAEDnOzBvCI_Ezw2wWSOPq7yrqXxsMeCHSW_B8oP62_1UNvpjCKDkWIOb4SY7ifGS8il3pT1HWP0q6Zm3rz--8ix-eq2hufK7YYARR_YH0YEk25XMo_T9ZGr-vupsuuvohc4EyvAOoMG4dv7kZLhB_CBHCzsxPawbLsPcQevPc8f8ZkQbl2k-KKsfUT7NMDDLp2cnDE5ziIKd2T9YyI1Q7L1ynYdjU_DBSObPzYdF2DDPL3N5iB0h6Dx0mdrqmlaAocBLdEK_bPUGYtAuTJqSoBP8qORCFybYi2fuPMHa23036_dzFzihoPMxXa-n17tVm0JdQSmYbBA2S2aA7efF0xP59keS_yWzwxICSmFVp2JgF8ibIqNyDh32Uu7HBu4JzK2wgiVNlYVQh5Fsz1gtzaAT882NmvMJdayyfYTgtO20a-RJeOFJmGBjFs4lsf2A8FmHA3QUM0J6N2OQ1Xjh-ZtladvtL0mIZRyHFHlcL1BdJ4Q7pwrISoWbXdaqTsRx9-4ANX72Oa7WcM0ILKbn5wujumf73YiGX7Ct-9hYJmQp756Z3KyQR5UH4Yhg1hSZ90POmtkP7Px-pNB8SY_TN9GFM0Sh5IClqweIjAldoBiTrAw45-ocZXOLzuhKLkMASsbAP4ohNAzTH2QkZ8MGI1SF2RSRlwt06I"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "accepted": true,
+                "n": 1
+              },
+              {
+                "ok": true,
+                "accepted": true,
+                "n": 1
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

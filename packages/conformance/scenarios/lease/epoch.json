@@ -1,0 +1,422 @@
+{
+  "suite": "v1",
+  "cases": [
+    {
+      "name": "a lease epoch is accepted at most 1000 above the highest seen, 10,000 and 2^41 are refused",
+      "requirements": [
+        15
+      ],
+      "description": "refused announcements are logged and change nothing",
+      "steps": [
+        {
+          "cmd": "lease.run",
+          "kind": "agent-vm",
+          "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+          "relay": {
+            "status": {
+              "lease": {
+                "state": "FREE",
+                "epoch": 1
+              },
+              "offer": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            },
+            "acquire": {
+              "epoch": 5,
+              "ttlMs": 45000
+            },
+            "renew": {
+              "ttlMs": 45000,
+              "yield": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            }
+          },
+          "steps": [
+            {
+              "op": "handle",
+              "message": {
+                "kind": "lease",
+                "lease": {
+                  "state": "HELD",
+                  "holder": "kxv7oiqvfyl74jolh4a7olac2y",
+                  "epoch": 10
+                }
+              }
+            },
+            {
+              "op": "handle",
+              "message": {
+                "kind": "lease",
+                "lease": {
+                  "state": "HELD",
+                  "holder": "kxv7oiqvfyl74jolh4a7olac2y",
+                  "epoch": 1010
+                }
+              }
+            },
+            {
+              "op": "handle",
+              "message": {
+                "kind": "lease",
+                "lease": {
+                  "state": "HELD",
+                  "holder": "kxv7oiqvfyl74jolh4a7olac2y",
+                  "epoch": 2011
+                }
+              }
+            },
+            {
+              "op": "handle",
+              "message": {
+                "kind": "lease",
+                "lease": {
+                  "state": "HELD",
+                  "holder": "kxv7oiqvfyl74jolh4a7olac2y",
+                  "epoch": 11010
+                }
+              }
+            },
+            {
+              "op": "handle",
+              "message": {
+                "kind": "lease",
+                "lease": {
+                  "state": "HELD",
+                  "holder": "kxv7oiqvfyl74jolh4a7olac2y",
+                  "epoch": 2199023255552
+                }
+              }
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "knownEpoch": 10,
+                "refusals": 0
+              },
+              {
+                "knownEpoch": 1010,
+                "refusals": 0
+              },
+              {
+                "knownEpoch": 1010,
+                "refusals": 1
+              },
+              {
+                "knownEpoch": 1010,
+                "refusals": 2
+              },
+              {
+                "knownEpoch": 1010,
+                "refusals": 3
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "another 0.2 epochs are allowed for every elapsed second",
+      "requirements": [
+        15
+      ],
+      "description": "10 s allow 2 more",
+      "steps": [
+        {
+          "cmd": "lease.run",
+          "kind": "agent-vm",
+          "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+          "relay": {
+            "status": {
+              "lease": {
+                "state": "FREE",
+                "epoch": 1
+              },
+              "offer": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            },
+            "acquire": {
+              "epoch": 5,
+              "ttlMs": 45000
+            },
+            "renew": {
+              "ttlMs": 45000,
+              "yield": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            }
+          },
+          "steps": [
+            {
+              "op": "handle",
+              "message": {
+                "kind": "lease",
+                "lease": {
+                  "state": "HELD",
+                  "holder": "kxv7oiqvfyl74jolh4a7olac2y",
+                  "epoch": 10
+                }
+              }
+            },
+            {
+              "op": "advance",
+              "ms": 10000
+            },
+            {
+              "op": "handle",
+              "message": {
+                "kind": "lease",
+                "lease": {
+                  "state": "HELD",
+                  "holder": "kxv7oiqvfyl74jolh4a7olac2y",
+                  "epoch": 1012
+                }
+              }
+            },
+            {
+              "op": "handle",
+              "message": {
+                "kind": "lease",
+                "lease": {
+                  "state": "HELD",
+                  "holder": "kxv7oiqvfyl74jolh4a7olac2y",
+                  "epoch": 2013
+                }
+              }
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "knownEpoch": 10,
+                "refusals": 0
+              },
+              {},
+              {
+                "knownEpoch": 1012,
+                "refusals": 0
+              },
+              {
+                "knownEpoch": 1012,
+                "refusals": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "after a restart the baseline is the epoch the receiver persisted",
+      "requirements": [
+        15
+      ],
+      "description": "floor 500: 1600 is too far, 1500 is fine",
+      "steps": [
+        {
+          "cmd": "lease.run",
+          "kind": "agent-vm",
+          "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+          "relay": {
+            "status": {
+              "lease": {
+                "state": "FREE",
+                "epoch": 1
+              },
+              "offer": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            },
+            "acquire": {
+              "epoch": 5,
+              "ttlMs": 45000
+            },
+            "renew": {
+              "ttlMs": 45000,
+              "yield": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            }
+          },
+          "floor": 500,
+          "steps": [
+            {
+              "op": "handle",
+              "message": {
+                "kind": "lease",
+                "lease": {
+                  "state": "HELD",
+                  "holder": "kxv7oiqvfyl74jolh4a7olac2y",
+                  "epoch": 1600
+                }
+              }
+            },
+            {
+              "op": "handle",
+              "message": {
+                "kind": "lease",
+                "lease": {
+                  "state": "HELD",
+                  "holder": "kxv7oiqvfyl74jolh4a7olac2y",
+                  "epoch": 1500
+                }
+              }
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "knownEpoch": null,
+                "refusals": 1
+              },
+              {
+                "knownEpoch": 1500,
+                "refusals": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "an epoch above 2^40 is refused even as the first one seen",
+      "requirements": [
+        15,
+        12
+      ],
+      "description": "hard ceiling",
+      "steps": [
+        {
+          "cmd": "lease.run",
+          "kind": "agent-vm",
+          "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+          "relay": {
+            "status": {
+              "lease": {
+                "state": "FREE",
+                "epoch": 1
+              },
+              "offer": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            },
+            "acquire": {
+              "epoch": 5,
+              "ttlMs": 45000
+            },
+            "renew": {
+              "ttlMs": 45000,
+              "yield": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            }
+          },
+          "steps": [
+            {
+              "op": "handle",
+              "message": {
+                "kind": "lease",
+                "lease": {
+                  "state": "HELD",
+                  "holder": "kxv7oiqvfyl74jolh4a7olac2y",
+                  "epoch": 1099511627777
+                }
+              }
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "knownEpoch": null,
+                "refusals": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a grant whose epoch is refused never makes this device holder",
+      "requirements": [
+        15
+      ],
+      "description": "a follower stays a follower",
+      "steps": [
+        {
+          "cmd": "lease.run",
+          "kind": "agent-vm",
+          "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+          "relay": {
+            "status": {
+              "lease": {
+                "state": "FREE",
+                "epoch": 1
+              },
+              "offer": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            },
+            "acquire": {
+              "epoch": 2199023255552,
+              "ttlMs": 45000
+            },
+            "renew": {
+              "ttlMs": 45000,
+              "yield": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            }
+          },
+          "steps": [
+            {
+              "op": "start"
+            },
+            {
+              "op": "tick"
+            },
+            {
+              "op": "tick"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {},
+              {},
+              {
+                "state": "follower",
+                "mayRequestGitHub": false
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

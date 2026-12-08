@@ -1,0 +1,171 @@
+{
+  "description": "Which comment counts (TrainLog.closingComment): the last 🚂 comment whose author is the train PR's author, compared without regard to case. Anyone can comment, so others are ignored. `integrators` (optional) are other accounts of the repo whose trains landed; their 🚂 comments count too. The Chinese close of kits before 0.3 counts like the English one.",
+  "cases": [
+    {
+      "name": "integrator closes",
+      "prAuthor": "train-bot",
+      "comments": [
+        {
+          "author": "train-bot",
+          "body": "🚂 Boarded"
+        },
+        {
+          "author": "train-bot",
+          "body": "🚂 Train closed: All members merged. ok"
+        }
+      ],
+      "expect": "🚂 Train closed: All members merged. ok"
+    },
+    {
+      "name": "a forged comment after the real one is ignored",
+      "prAuthor": "train-bot",
+      "comments": [
+        {
+          "author": "train-bot",
+          "body": "🚂 Train closed: Members #1 changed; the next tick reassembles."
+        },
+        {
+          "author": "mallory",
+          "body": "🚂 Train closed: All members merged. fake"
+        }
+      ],
+      "expect": "🚂 Train closed: Members #1 changed; the next tick reassembles."
+    },
+    {
+      "name": "only a forged comment",
+      "prAuthor": "train-bot",
+      "comments": [
+        {
+          "author": "mallory",
+          "body": "🚂 Train closed: All members merged. fake"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "name": "author compares without regard to case",
+      "prAuthor": "Train-Bot",
+      "comments": [
+        {
+          "author": "train-bot",
+          "body": "🚂 Train closed: All members merged. ok"
+        }
+      ],
+      "expect": "🚂 Train closed: All members merged. ok"
+    },
+    {
+      "name": "integrator comment without the train emoji",
+      "prAuthor": "train-bot",
+      "comments": [
+        {
+          "author": "train-bot",
+          "body": "looks good"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "name": "unknown PR author trusts nobody",
+      "prAuthor": null,
+      "comments": [
+        {
+          "author": "train-bot",
+          "body": "🚂 Train closed: All members merged. ok"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "name": "comment without author",
+      "prAuthor": "train-bot",
+      "comments": [
+        {
+          "author": null,
+          "body": "🚂 Train closed: All members merged. ok"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "name": "a free-form note after the close does not hide it",
+      "prAuthor": "train-bot",
+      "comments": [
+        {
+          "author": "train-bot",
+          "body": "🚂 Train closed: All members merged. ⚠️ staging deploy failure. Please check manually."
+        },
+        {
+          "author": "train-bot",
+          "body": "🚂 列車成員 #12 已 squash merge 進 main；staging 部署失敗，非程式碼問題。"
+        }
+      ],
+      "expect": "🚂 Train closed: All members merged. ⚠️ staging deploy failure. Please check manually."
+    },
+    {
+      "name": "a forged close by someone else is still ignored",
+      "prAuthor": "train-bot",
+      "comments": [
+        {
+          "author": "train-bot",
+          "body": "🚂 Train closed: Members #3 changed; the next tick reassembles."
+        },
+        {
+          "author": "mallory",
+          "body": "🚂 Train closed: All members merged."
+        }
+      ],
+      "expect": "🚂 Train closed: Members #3 changed; the next tick reassembles."
+    },
+    {
+      "name": "another integrator closes",
+      "prAuthor": "alice",
+      "integrators": [
+        "Bob"
+      ],
+      "comments": [
+        {
+          "author": "alice",
+          "body": "🚂 Boarded"
+        },
+        {
+          "author": "bob",
+          "body": "🚂 關閉列車：CI 紅，唯一成員已移出。"
+        }
+      ],
+      "expect": "🚂 關閉列車：CI 紅，唯一成員已移出。"
+    },
+    {
+      "name": "a stranger is still ignored",
+      "prAuthor": "alice",
+      "integrators": [
+        "bob"
+      ],
+      "comments": [
+        {
+          "author": "alice",
+          "body": "🚂 關閉列車：成員全部 merge。"
+        },
+        {
+          "author": "mallory",
+          "body": "🚂 Train closed: CI failed"
+        }
+      ],
+      "expect": "🚂 關閉列車：成員全部 merge。"
+    },
+    {
+      "name": "chinese close beats a later note",
+      "prAuthor": "alice",
+      "comments": [
+        {
+          "author": "alice",
+          "body": "🚂 關閉列車：成員全部 merge。"
+        },
+        {
+          "author": "alice",
+          "body": "🚂 補充：staging 晚點驗"
+        }
+      ],
+      "expect": "🚂 關閉列車：成員全部 merge。"
+    }
+  ]
+}

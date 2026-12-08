@@ -1,0 +1,466 @@
+{
+  "suite": "v1",
+  "cases": [
+    {
+      "name": "a legacy trust record (plain id to role table) stops the session",
+      "requirements": [
+        22
+      ],
+      "description": "unreadable or of another format stops the session",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "storeInit": {
+            "trust": {
+              "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+            }
+          },
+          "steps": [],
+          "expect": {
+            "ok": false,
+            "error": "legacyTrustRecord"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a trust record of another version stops the session",
+      "requirements": [
+        22
+      ],
+      "description": "one format only",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "storeInit": {
+            "trust": {
+              "version": 1,
+              "relayId": "a4dqobyha4dqobyha4dqobyha4",
+              "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+              "seeds": {},
+              "revoked": []
+            }
+          },
+          "steps": [],
+          "expect": {
+            "ok": false,
+            "error": "legacyTrustRecord"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a trust record bound to another relay stops the session",
+      "requirements": [
+        22
+      ],
+      "description": "bound to relayId",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "storeInit": {
+            "trust": {
+              "version": 2,
+              "relayId": "other",
+              "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+              "seeds": {},
+              "revoked": []
+            }
+          },
+          "steps": [],
+          "expect": {
+            "ok": false,
+            "error": "trustRecordMismatch"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a trust record bound to another device stops the session",
+      "requirements": [
+        22
+      ],
+      "description": "bound to deviceId",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "storeInit": {
+            "trust": {
+              "version": 2,
+              "relayId": "a4dqobyha4dqobyha4dqobyha4",
+              "deviceId": "kxv7oiqvfyl74jolh4a7olac2y",
+              "seeds": {},
+              "revoked": []
+            }
+          },
+          "steps": [],
+          "expect": {
+            "ok": false,
+            "error": "trustRecordMismatch"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a trust record that is not JSON stops the session",
+      "requirements": [
+        22
+      ],
+      "description": "corrupt",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "storeInitRaw": {
+            "trust": "{nope"
+          },
+          "steps": [],
+          "expect": {
+            "ok": false,
+            "error": "corruptTrustRecord"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a trust record with an unknown role stops the session",
+      "requirements": [
+        22
+      ],
+      "description": "roles are owner or agent",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "storeInit": {
+            "trust": {
+              "version": 2,
+              "relayId": "a4dqobyha4dqobyha4dqobyha4",
+              "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+              "seeds": {
+                "2tei6gypxc7gdeehpngbuzzi6a": "admin"
+              },
+              "revoked": []
+            }
+          },
+          "steps": [],
+          "expect": {
+            "ok": false,
+            "error": "corruptTrustRecord"
+          }
+        }
+      ]
+    },
+    {
+      "name": "the session writes only the roots and the chain revoked set",
+      "requirements": [
+        21,
+        22
+      ],
+      "description": "derived trust is never stored",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "1414141414141414141414141414141414141414141414141414141414141414",
+            "kxSeed": "9494949494949494949494949494949494949494949494949494949494949494"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 1,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "4rwy4fzpntoqxqrgpuvvztqlfi",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "mac"
+                    },
+                    "role": "owner",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AZ6UwBK5FGCa2cc8dglx1kgn3wn_eRmyfJTXP0u7_c1TB32O1warxWS1VlFPnz5QVkTTddtZFNPSzcDG6Zwf9cgmFoE7trPQp9C_0pquP_N5ffbUplhAxUUrz3PP"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "keat3javhlGTuxN2HqOwRl3CwhrjcmQhMfxJqNM3m57COH6NHivdR9FuDvRojcSCIAh2cRgYFtg_5PWmPzn-Cw",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a"
+                }
+              ]
+            }
+          },
+          "steps": [
+            {
+              "op": "updateTrust",
+              "report": [
+                "trusted"
+              ]
+            },
+            {
+              "op": "report",
+              "report": [
+                "trustRecord"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "trusted": [
+                  "2tei6gypxc7gdeehpngbuzzi6a",
+                  "gz6ltydeeg46zsaehlsmejdety",
+                  "xre7oq5pgyyrofx7xis4rpyjfy"
+                ]
+              },
+              {
+                "ok": true,
+                "trustRecord": {
+                  "version": 2,
+                  "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                  "deviceId": "xre7oq5pgyyrofx7xis4rpyjfy",
+                  "seeds": {
+                    "2tei6gypxc7gdeehpngbuzzi6a": "owner",
+                    "xre7oq5pgyyrofx7xis4rpyjfy": "agent"
+                  },
+                  "revoked": []
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a stored root outlives the caller: roots from the record are kept",
+      "requirements": [
+        22
+      ],
+      "description": "the stored record wins over the argument",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "1414141414141414141414141414141414141414141414141414141414141414",
+            "kxSeed": "9494949494949494949494949494949494949494949494949494949494949494"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {},
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 1,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                }
+              ]
+            }
+          },
+          "storeInit": {
+            "trust": {
+              "version": 2,
+              "relayId": "a4dqobyha4dqobyha4dqobyha4",
+              "deviceId": "xre7oq5pgyyrofx7xis4rpyjfy",
+              "seeds": {
+                "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+              },
+              "revoked": []
+            }
+          },
+          "steps": [
+            {
+              "op": "report",
+              "report": [
+                "trusted",
+                "owners"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "trusted": [
+                  "2tei6gypxc7gdeehpngbuzzi6a",
+                  "xre7oq5pgyyrofx7xis4rpyjfy"
+                ],
+                "owners": [
+                  "2tei6gypxc7gdeehpngbuzzi6a"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

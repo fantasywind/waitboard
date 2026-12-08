@@ -1,0 +1,249 @@
+{
+  "suite": "v1",
+  "cases": [
+    {
+      "name": "2020-01-01 is the earliest plausible time",
+      "requirements": [
+        7
+      ],
+      "steps": [
+        {
+          "cmd": "time.plausible",
+          "ms": 1577836800000,
+          "now": 1800000000000,
+          "expect": {
+            "plausible": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "one ms earlier is not plausible",
+      "requirements": [
+        7
+      ],
+      "steps": [
+        {
+          "cmd": "time.plausible",
+          "ms": 1577836799999,
+          "now": 1800000000000,
+          "expect": {
+            "plausible": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "now plus one year is plausible",
+      "requirements": [
+        7
+      ],
+      "steps": [
+        {
+          "cmd": "time.plausible",
+          "ms": 1831536000000,
+          "now": 1800000000000,
+          "expect": {
+            "plausible": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "one ms later is not",
+      "requirements": [
+        7
+      ],
+      "steps": [
+        {
+          "cmd": "time.plausible",
+          "ms": 1831536000001,
+          "now": 1800000000000,
+          "expect": {
+            "plausible": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "120 s ahead is not future",
+      "requirements": [
+        7
+      ],
+      "steps": [
+        {
+          "cmd": "time.isFuture",
+          "createdAt": 1800000120000,
+          "now": 1800000000000,
+          "offsetMs": 0,
+          "expect": {
+            "future": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "121 s ahead is future",
+      "requirements": [
+        7
+      ],
+      "steps": [
+        {
+          "cmd": "time.isFuture",
+          "createdAt": 1800000120001,
+          "now": 1800000000000,
+          "offsetMs": 0,
+          "expect": {
+            "future": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "a +60 s relay offset moves the limit",
+      "requirements": [
+        7
+      ],
+      "steps": [
+        {
+          "cmd": "time.isFuture",
+          "createdAt": 1800000180000,
+          "now": 1800000000000,
+          "offsetMs": 60000,
+          "expect": {
+            "future": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a relay offset beyond 60 s is clamped to 60 s",
+      "requirements": [
+        7
+      ],
+      "steps": [
+        {
+          "cmd": "time.isFuture",
+          "createdAt": 1800000180001,
+          "now": 1800000000000,
+          "offsetMs": 10000000000,
+          "expect": {
+            "future": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "an implausible sealed time is future",
+      "requirements": [
+        7
+      ],
+      "steps": [
+        {
+          "cmd": "time.isFuture",
+          "createdAt": 0,
+          "now": 1800000000000,
+          "offsetMs": 0,
+          "expect": {
+            "future": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "updatedAt is the older of sealed and received",
+      "requirements": [
+        7
+      ],
+      "steps": [
+        {
+          "cmd": "time.updatedAt",
+          "sealedAt": 1799999990000,
+          "receivedAt": 1799999980000,
+          "alive": false,
+          "offsetMs": 0,
+          "now": 1800000000000,
+          "expect": {
+            "ms": 1799999980000
+          }
+        }
+      ]
+    },
+    {
+      "name": "updatedAt never passes the sealed time without grace",
+      "requirements": [
+        7
+      ],
+      "steps": [
+        {
+          "cmd": "time.updatedAt",
+          "sealedAt": 1799999990000,
+          "receivedAt": 1800000000000,
+          "alive": false,
+          "offsetMs": 0,
+          "now": 1800000000000,
+          "expect": {
+            "ms": 1799999990000
+          }
+        }
+      ]
+    },
+    {
+      "name": "updatedAt allows 90 s grace after an unchanged post, never past now",
+      "requirements": [
+        7
+      ],
+      "steps": [
+        {
+          "cmd": "time.updatedAt",
+          "sealedAt": 1799999900000,
+          "receivedAt": 1800000000000,
+          "alive": true,
+          "offsetMs": 0,
+          "now": 1800000000000,
+          "expect": {
+            "ms": 1799999990000
+          }
+        }
+      ]
+    },
+    {
+      "name": "updatedAt is null for an implausible sealed time",
+      "requirements": [
+        7
+      ],
+      "steps": [
+        {
+          "cmd": "time.updatedAt",
+          "sealedAt": 5,
+          "receivedAt": 1800000000000,
+          "alive": false,
+          "offsetMs": 0,
+          "now": 1800000000000,
+          "expect": {
+            "ms": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "updatedAt is null for an implausible receivedAt",
+      "requirements": [
+        7
+      ],
+      "steps": [
+        {
+          "cmd": "time.updatedAt",
+          "sealedAt": 1800000000000,
+          "receivedAt": 5,
+          "alive": false,
+          "offsetMs": 0,
+          "now": 1800000000000,
+          "expect": {
+            "ms": null
+          }
+        }
+      ]
+    }
+  ]
+}

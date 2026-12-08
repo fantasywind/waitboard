@@ -1,0 +1,50 @@
+{
+  "name": "waitboard-relay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WaitBoard relay: lease arbiter and encrypted blob store for multi-device mode",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node scripts/build-node.mjs",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.workers.json",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "test:workers": "vitest run --config vitest.workers.config.ts",
+    "test:all": "npm run test && npm run test:workers",
+    "dev": "wrangler dev --local --persist-to .wrangler/state",
+    "dev:node": "tsx src/node/server.ts",
+    "start": "node dist/server.js",
+    "e2e": "tsx scripts/e2e.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@noble/ciphers": "2.2.0",
+    "@waitboard/agent": "0.1.0",
+    "@waitboard/engine": "0.1.0",
+    "@waitboard/relay-crypto": "0.1.0",
+    "better-sqlite3": "^13.2.0",
+    "hono": "^4.13.23",
+    "ws": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.10.3",
+    "@cloudflare/workers-types": "^5",
+    "@eslint/js": "^9",
+    "@types/better-sqlite3": "^7",
+    "@types/node": "^24",
+    "@types/ws": "^8",
+    "esbuild": "^0.25",
+    "eslint": "^9",
+    "prettier": "^3",
+    "tsx": "^4",
+    "typescript": "^5",
+    "typescript-eslint": "^8",
+    "vitest": "^4.1.0",
+    "wrangler": "^4.171.0"
+  }
+}

@@ -134,6 +134,24 @@ final class BoardTests: LocalizedTestCase {
         XCTAssertEqual(build(i).ci[0].rowStatus, "排隊 · 第 5 位")
     }
 
+    func testRowCarriesTheRunnerWaitAndEtaNumbersForTheLiveCard() {
+        // queued: the oldest queued job of the CI names the runner architecture and how long it has waited
+        let s = makeSession(prs: [25])
+        let queued = snapshot(pr: 25, sha: "sha25", checks: [check("gate/test", .queue)])
+        let jobs = [makeJob(25, created: -300, sha: "sha25", labels: ["self-hosted", "ARM64"]), makeJob(26, created: -100, sha: "sha25")]
+        let q = build(input(sessions: [s], snaps: [queued], queue: QueueSnapshot(jobs: jobs, runners: [], runnerOrgsDenied: [], fetchedAt: t0))).ci[0]
+        XCTAssertEqual(q.runnerLabel, "ARM64"); XCTAssertEqual(q.waitedSeconds, 300)
+        XCTAssertNil(q.etaSeconds)
+        // running: the seconds left come from the median of the workflow's recent runs, and only with enough samples
+        let running = snapshot(pr: 25, sha: "sha25", checks: [check("gate/test", .run, start: -600)])
+        var i = input(sessions: [s], snaps: [running])
+        i.medianRun = { _, _ in (900, 8) }
+        let r = build(i).ci[0]
+        XCTAssertEqual(r.etaSeconds, 300); XCTAssertNil(r.runnerLabel); XCTAssertNil(r.waitedSeconds)
+        i.medianRun = { _, _ in (900, 2) }
+        XCTAssertNil(build(i).ci[0].etaSeconds, "too little history: no number is invented")
+    }
+
     func testTrainClassification() {
         let s = makeSession("a", name: "Release Helper", prs: [101, 102])
         var out = snapshot(pr: 101, checks: [], labels: ["merge-train", "train-failed"])

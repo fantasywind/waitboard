@@ -78,7 +78,9 @@ final class LocalizationTableTests: XCTestCase {
     }
 
     func testEveryKeyAskedForInTheSourcesExists() throws {
-        let en = try table("en")
+        // the iOS-only strings (ios/Strings) count too: the phone libraries under Sources ask for them
+        let iosURL = resourcesURL.deletingLastPathComponent().appendingPathComponent("ios/Strings/en.strings")
+        let en = try table("en").merging(NSDictionary(contentsOf: iosURL) as? [String: String] ?? [:]) { a, _ in a }
         let sources = resourcesURL.deletingLastPathComponent().appendingPathComponent("Sources")
         let re = try NSRegularExpression(pattern: "\\bLF?\\(\"((?:[^\"\\\\]|\\\\.)*)\"")
         var found = 0

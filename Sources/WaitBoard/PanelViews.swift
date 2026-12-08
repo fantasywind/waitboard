@@ -7,6 +7,13 @@ import WaitBoardCore
 enum Metrics {
     static let panelWidth: CGFloat = 440
     static let detailWidth: CGFloat = 460
+    /// The train card holds the departure dashboard and is wider than the other pop-ups.
+    static let trainCardWidth: CGFloat = 680
+
+    static func detailWidth(for target: DetailTarget) -> CGFloat {
+        if case .trainLine = target { return trainCardWidth }
+        return detailWidth
+    }
     static let pad: CGFloat = 16
 }
 
@@ -274,7 +281,7 @@ struct TrainStatusRowView: View {
     @ObservedObject var model: PanelModel
     let row: TrainStatusRow
 
-    var icon: String { row.stalled ? "exclamationmark.triangle" : (row.unreadable ? "lock" : "tram.fill") }
+    var icon: String { row.stalled ? "exclamationmark.triangle" : (row.unreadable ? "lock" : "list.bullet.indent") }
     var iconColor: Color {
         if row.stalled { return Ink.attention }
         switch row.tone { case .fail: return Ink.fail; case .neutral: return row.unreadable ? Ink.tertiary : Ink.secondary; default: return Ink.secondary }

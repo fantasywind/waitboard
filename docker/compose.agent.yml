@@ -1,0 +1,31 @@
+# Relay and agent on one VM (relay DESIGN 8.2). TLS is terminated by Caddy; replace relay.example.com.
+# The GitHub token file must hold a read-only fine-grained personal access token.
+services:
+  relay:
+    image: waitboard-relay:local
+    restart: unless-stopped
+    environment:
+      WB_SETUP_SECRET_FILE: /run/secrets/wb_setup_secret
+      WB_PUBLIC_URL: https://relay.example.com
+    volumes: [relay-data:/data]
+    secrets: [wb_setup_secret]
+  agent:
+    image: waitboard-agent:local
+    restart: unless-stopped
+    environment:
+      GH_TOKEN_FILE: /run/secrets/gh_token
+      WB_PAIRING_LINK: ${WB_PAIRING_LINK:-}
+      WB_AGENT_NAME: ${WB_AGENT_NAME:-vm-agent}
+    volumes: [agent-data:/data]
+    secrets: [gh_token]
+    depends_on: [relay]
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["443:443", "80:80"]
+    command: caddy reverse-proxy --from relay.example.com --to relay:8080
+    volumes: [caddy-data:/data]
+volumes: {relay-data: {}, agent-data: {}, caddy-data: {}}
+secrets:
+  wb_setup_secret: {file: ./wb_setup_secret.txt}
+  gh_token: {file: ./gh_token.txt}

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// merge-train kit v0.3.2
+// merge-train kit v0.4.1
 // tools/merge-train/train.mjs: merge train integrator.
 //
 // Why: when CI capacity is limited (few self-hosted runners, long queues), running CI once per PR mostly means waiting in line.
@@ -14,12 +14,19 @@
 //   - Optional `assembleChecks` (fast repo commands) run after each member is merged into the train branch: a member that fails them alone is dropped,
 //     one that only fails together with earlier members is deferred to the next train (dropped after `maxDeferrals` in a row).
 //   - A PR that was dropped and gets the member label again with the same head (or only unrelated new commits) is not boarded blindly: see the drop marker below.
+//   - Optional `autoResolve` (whitelisted files, see the README): a member whose conflicts all fall on whitelisted files is merged with the conflicts resolved instead of being removed.
+//     A clash with the base is fixed by a plain merge commit pushed to the member branch (GitHub squash-merges the member's own head); a clash with earlier members of the same train is
+//     resolved on the train branch, and when the member lands (the earlier ones are in the base by then) the base is merged into its branch the same way.
+//   - Seats are filled after assembly: members that conflict, break a check or are deferred do not use one of the `maxMembers` seats (at most maxMembers*3 are tried).
+//   - Whenever a tick closes the train (voided, dropped, landed) it assembles the next one in the same tick. A green train idle for `greenIdleMinutes`, or a red one for `redIdleMinutes`, is reported by `status`.
+//   - With `deploy.pipeline` the deploy branch is pushed after landing, the train is closed at once and the deploy is tracked in the background; the next train does not land before it succeeded.
 //   - Red => print the failed jobs; the integrator decides who is at fault (`drop <PR>`), or `run --bisect` rebuilds with only the first half.
 //   - At most one train is open at a time, so `run` is idempotent and safe to schedule.
 //
 // Usage:
 //   node tools/merge-train/train.mjs status
 //   node tools/merge-train/train.mjs run [--dry-run [--simulate 12,34]] [--no-deploy] [--bisect]
+//   node tools/merge-train/train.mjs deploy-ack          (deploy.pipeline only: clear a failed background deploy after handling it by hand)
 //   node tools/merge-train/train.mjs drop <PR> --reason "<reason>" [--files a,b]
 //
 // Drop comments end with a machine-readable line `<!-- merge-train-drop {"v":1,"sha":"<head sha>","files":[...]} -->` (only comments by the integrator's own gh account are trusted).
@@ -28,7 +35,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { assembleMembers, GIT_SAFE, NO_HOOKS } from './assemble.mjs';
+import { assembleMembers, buildMemberMerge, overlapOf, detectSandbox, GIT_SAFE, NO_HOOKS, pushMemberMerge, runChecks } from './assemble.mjs';
 import {
   latestDropMarker,
   mustDropDeferred,
@@ -41,8 +48,20 @@ import {
   reboardVerdict,
   changedMembers,
   memberStillValid,
+  needsLandingResolve,
+  renderAutoResolveComment,
+  decideDeploy,
+  deployGateVerdict,
+  parseDeployRecord,
+  renderDeployState,
+  isReservedBranch,
+  renderGreenWatchdogComment,
+  hasWatchdogComment,
+  renderWatchdogWarning,
+  watchdogMarker,
+  watchdogVerdict,
+  withHeadOverrides,
   splitForks,
-  computeCovered,
   firstHalf,
   formatNotifyLine,
   hasLabel,
@@ -62,16 +81,19 @@ import {
   sanitizeText,
   selectCandidates,
   sortByNumber,
-  splitRiders,
+  ATTEMPT_FACTOR,
+  identityFromGithub,
+  renderCarriesComment,
   summarizeChecks,
   trainBranchName,
   trainTitle,
-  validateCovered,
 } from './lib.mjs';
 
 const POLL_MS = 30 * 1000;
+/** With deploy.pipeline, how long a train that is ready to land waits in one tick for the previous deploy to finish. */
+const PIPELINE_WAIT_MS = 10 * 60 * 1000;
 
-/** Filled by init() before any subcommand runs. @type {{config: ReturnType<typeof loadConfig>, repo: string, repoRoot: string, workDir: string, lockFile: string, stateFile: string, deferFile: string, checkLogFile: string, selfLogin: string, gitCommonDir: string}} */
+/** Filled by init() before any subcommand runs. @type {{config: ReturnType<typeof loadConfig>, repo: string, repoRoot: string, workDir: string, lockFile: string, stateFile: string, deployFile: string, mismatchFile: string, deferFile: string, unverifiableFile: string, checkLogFile: string, selfLogin: string, identity: {name: string, email: string}, gitCommonDir: string}} */
 let ctx;
 
 /** @param {string} cmd @param {readonly string[]} args @param {{cwd?: string, allowFail?: boolean}} [opts] @returns {string} */
@@ -137,12 +159,15 @@ function init() {
   }
   if (!repo) throw new Error('gh repo view returned no nameWithOwner');
   let selfLogin;
+  let selfId;
   try {
-    selfLogin = run('gh', ['api', 'user', '--jq', '.login']);
+    [selfLogin, selfId] = run('gh', ['api', 'user', '--jq', '[.login, .id] | join("\t")']).split('\t');
   } catch (error) {
     throw new Error(`Cannot determine the integrator's gh identity (gh api user; GitHub App installation tokens are not supported, log in as a user or with a PAT): ${error instanceof Error ? error.message : String(error)}`, { cause: error });
   }
   if (!selfLogin) throw new Error('gh api user returned no login');
+  // Commit identity: configured, else derived from the gh account, resolved once per tick. Never the git config of this machine: no identity => refuse to assemble.
+  const identity = config.integratorIdentity ?? identityFromGithub(selfLogin, selfId ?? '');
   const gitCommonDir = path.resolve(repoRoot, run('git', ['rev-parse', '--git-common-dir']));
   ctx = {
     config,
@@ -152,9 +177,13 @@ function init() {
     workDir: path.join(gitCommonDir, 'merge-train-work'),
     lockFile: path.join(gitCommonDir, 'merge-train.lock'),
     stateFile: path.join(gitCommonDir, 'merge-train-state.json'),
+    deployFile: path.join(gitCommonDir, 'merge-train-deploy.json'),
+    mismatchFile: path.join(gitCommonDir, 'merge-train-mismatch.json'),
     deferFile: path.join(gitCommonDir, 'merge-train-defer.json'),
+    unverifiableFile: path.join(gitCommonDir, 'merge-train-unverifiable.json'),
     checkLogFile: path.join(gitCommonDir, 'merge-train-checks.log'),
     selfLogin,
+    identity,
   };
 }
 
@@ -188,9 +217,9 @@ function findOpenTrain() {
   return trains[0] ?? null;
 }
 
-/** @param {number} number @returns {{name: string, bucket: string, link: string}[]} */
+/** @param {number} number @returns {{name: string, bucket: string, link: string, completedAt?: string}[]} */
 function prChecks(number) {
-  const out = run('gh', ['pr', 'checks', String(number), '--repo', ctx.repo, '--json', 'name,bucket,link'], { allowFail: true });
+  const out = run('gh', ['pr', 'checks', String(number), '--repo', ctx.repo, '--json', 'name,bucket,link,completedAt'], { allowFail: true });
   return out ? JSON.parse(out) : [];
 }
 
@@ -254,20 +283,36 @@ function dropMember(number, reason, opts = {}) {
   notifySession(number, reason);
 }
 
-/** @typedef {{base: string, members: {number: number, sha: string}[], covered: Record<string, number>}} LocalMeta */
+/** @typedef {{base: string, members: {number: number, sha: string}[]}} LocalMeta */
 
 /** Local state (next to the lock): written when assembling, authoritative when landing; the PR body is display only. @param {string} branch @param {LocalMeta} meta @returns {void} */
-function saveState(branch, meta, coveredHeads = {}) {
-  writeFileSync(ctx.stateFile, JSON.stringify({ branch, meta, coveredHeads }));
+function saveState(branch, meta, landingHeads = {}, trainTip = null) {
+  writeFileSync(ctx.stateFile, JSON.stringify({ branch, meta, landingHeads, trainTip }));
 }
 
-/** Heads of covered PRs recorded at assembly time (local only); malformed entries are dropped. @returns {Record<string, string>} */
-function coveredHeads() {
-  const heads = loadState()?.coveredHeads;
+/**
+ * Heads the integrator itself pushed to member branches while landing (a merge of the new base into the member, see `resolveBeforeLanding`), PR number -> SHA.
+ * Kept next to `meta` in the local state, never in the PR body, so the meta comparison in `trustedMeta` is not affected. Malformed entries are dropped.
+ * @returns {Record<string, string>}
+ */
+function landingHeads() {
+  const heads = loadState()?.landingHeads;
   if (!heads || typeof heads !== 'object') return {};
-  return Object.fromEntries(
-    Object.entries(heads).filter(([n, sha]) => /^[0-9]+$/.test(n) && typeof sha === 'string' && /^[0-9a-f]{40,64}$/.test(sha)),
-  );
+  return Object.fromEntries(Object.entries(heads).filter(([n, sha]) => /^[0-9]+$/.test(n) && typeof sha === 'string' && /^[0-9a-f]{40,64}$/.test(sha)));
+}
+
+/** @param {number} number @returns {void} */
+function clearLandingHead(number) {
+  const state = loadState();
+  if (!state) return;
+  const { [String(number)]: _gone, ...rest } = landingHeads();
+  writeFileSync(ctx.stateFile, JSON.stringify({ ...state, landingHeads: rest }));
+}
+
+/** @param {number} number @param {string} sha @returns {void} */
+function recordLandingHead(number, sha) {
+  const state = loadState();
+  if (state) writeFileSync(ctx.stateFile, JSON.stringify({ ...state, landingHeads: { ...landingHeads(), [String(number)]: sha } }));
 }
 
 /** @returns {{branch: string, meta: LocalMeta} | null} */
@@ -293,7 +338,6 @@ function trustedMeta(train) {
   if (problem || !local) return { problem: problem ?? 'local state unavailable' };
   try {
     if (!local.members.every(m => isPrNumber(m.number) && /^[0-9a-f]{40,64}$/.test(m.sha))) throw new Error('member data is malformed');
-    local.covered = validateCovered(local.covered, local.members.map(m => m.number));
   } catch (error) {
     return { problem: `local state is invalid: ${error instanceof Error ? error.message : String(error)}` };
   }
@@ -367,6 +411,11 @@ function status() {
   log(
     `Members (${members.length}): ${members.map(pr => `#${pr.number}${pr.isDraft ? '(draft)' : ''}${hasLabel(pr, failedLabel) ? `(${failedLabel})` : ''}`).join(' ') || 'none'}`,
   );
+  if (ctx.config.deploy?.pipeline) {
+    const record = loadDeploy();
+    const live = record?.status === 'pending' ? observeDeploy(record) : null;
+    log(`Deploy: ${renderDeployState(live ? { ...record, ...live.patch, status: live.status, detail: live.detail } : record, Date.now())}`);
+  }
   if (!train) {
     log('No train is open');
     return;
@@ -375,6 +424,22 @@ function status() {
   const checks = prChecks(train.number);
   log(`train #${train.number} (${train.headRefName}) members: ${meta ? meta.members.map(m => `#${m.number}`).join(' ') : '(meta unreadable)'}`);
   log(`CI: ${summarizeChecks(checks)} — ${checks.map(c => `${c.name}=${c.bucket}`).join(', ')}`);
+  const verdict = ctx.config.watchdog ? trainWatchdog(checks) : { kind: 'ok' };
+  if (verdict.kind !== 'ok') log(renderWatchdogWarning(verdict, verdict.kind === 'green-idle' ? ctx.config.greenIdleMinutes : ctx.config.redIdleMinutes));
+}
+
+/** @param {{bucket: string, completedAt?: string}[]} checks @returns {ReturnType<typeof watchdogVerdict>} */
+function trainWatchdog(checks) {
+  return watchdogVerdict({ state: summarizeChecks(/** @type {any} */ (checks)), checks, now: Date.now(), greenIdleMinutes: ctx.config.greenIdleMinutes, redIdleMinutes: ctx.config.redIdleMinutes });
+}
+
+/**
+ * Post a watchdog comment on the train PR once per kind.
+ * @param {{number: number}} train @param {'green' | 'red' | 'deploy'} kind @param {string} text @returns {void}
+ */
+function watchdogComment(train, kind, text) {
+  if (hasWatchdogComment(prComments(train.number), ctx.selfLogin, kind)) return;
+  comment(train.number, `${text}\n\n${watchdogMarker(kind)}`);
 }
 
 /** Files changed between a dropped head and the current head; null when the old head is no longer available locally. @param {string} fromSha @param {string} toSha @returns {string[] | null} */
@@ -387,27 +452,97 @@ function changedSince(fromSha, toSha) {
 /**
  * The assemble check settings, read from the base branch commit (what has been reviewed and merged), never from the train tree or the working checkout.
  * A missing or invalid file there means no checks.
- * @param {string} baseSha @returns {{commands: readonly string[], timeoutMs: number, maxDeferrals: number}}
+ * @param {string} baseSha @returns {{commands: readonly string[], timeoutMs: number, maxDeferrals: number, autoResolve: ReturnType<typeof parseConfig>['autoResolve']}}
  */
 function baseCheckSettings(baseSha) {
-  const none = { commands: [], timeoutMs: 60 * 1000, maxDeferrals: ctx.config.maxDeferrals };
+  const none = { commands: [], timeoutMs: 60 * 1000, maxDeferrals: ctx.config.maxDeferrals, autoResolve: /** @type {ReturnType<typeof parseConfig>['autoResolve']} */ ([]) };
   const text = run('git', ['show', `${baseSha}:${CONFIG_RELATIVE_PATH}`], { allowFail: true });
   if (!text) return none;
   try {
     const c = parseConfig(JSON.parse(text));
-    return { commands: c.assembleChecks, timeoutMs: c.assembleCheckTimeoutSeconds * 1000, maxDeferrals: c.maxDeferrals };
+    return { commands: c.assembleChecks, timeoutMs: c.assembleCheckTimeoutSeconds * 1000, maxDeferrals: c.maxDeferrals, autoResolve: c.autoResolve };
   } catch (error) {
     log(`${CONFIG_RELATIVE_PATH} on ${baseSha.slice(0, 9)} is not usable (${error instanceof Error ? error.message : String(error)}); assemble checks are skipped`);
     return none;
   }
 }
 
+/** gh pr list returns at most this many open PRs; at the limit the list may be incomplete. */
+const OPEN_PR_LIMIT = 2000;
+/** After this many consecutive ticks in which an open PR's head cannot be verified, the log says so as a warning. */
+const UNVERIFIABLE_WARN_TICKS = 6;
+
+/**
+ * Which members contain every unmerged commit of another open PR of this repo on the same base (members and non-members; fork PRs are ignored, they could be crafted
+ * to block anyone). All open PRs are listed once and their heads fetched in one `git fetch`. This only guards against accidents: a member that cherry-picks the commits gets past it, so review of the diff stays necessary.
+ * Fail closed without punishing the member: when git fails on a pair the member is `deferred` (it keeps its label and rides a later train); when the list may be incomplete nothing is assembled (`incomplete`).
+ * An other PR whose head cannot be verified (pull ref stale, branch and commit not fetchable) is skipped for that tick and logged, with a warning after repeated ticks; it never stops the members.
+ * @param {readonly {number: number}[]} members @param {ReadonlyMap<number, string>} heads @param {string} base sha of the base branch
+ * @returns {{carried: Map<number, number[]>, deferred: Set<number>, incomplete: boolean}}
+ */
+function carriedBy(members, heads, base) {
+  const open = /** @type {any[]} */ (ghJson(['pr', 'list', '--repo', ctx.repo, '--state', 'open', '--base', ctx.config.base, '--limit', String(OPEN_PR_LIMIT), '--json', 'number,headRefOid,title,headRefName,author,isCrossRepository'])) ?? [];
+  const result = { carried: new Map(), deferred: new Set(), incomplete: open.length >= OPEN_PR_LIMIT };
+  if (result.incomplete) {
+    log(`${open.length} open PRs on ${ctx.config.base} reach the list limit (${OPEN_PR_LIMIT}); the check for carried commits may be incomplete, so no train is assembled this tick`);
+    return result;
+  }
+  // Only same-repo PRs count. A fork PR can have any head (for example a member's `head~1`), so letting it block a member would let anyone keep members off the train.
+  for (const pr of open.filter(p => p.isCrossRepository !== false)) log(`#${pr.number} comes from a fork (or its origin is unknown); not used to check whether members carry other PRs' commits`);
+  const others = open.filter(pr => pr.isCrossRepository === false && isPrNumber(pr.number) && /^[0-9a-f]{40,64}$/.test(pr.headRefOid) && !isTrainPr(pr, ctx.config, ctx.selfLogin));
+  if (others.length === 0) return result;
+  // A member's head was already fetched and verified against headRefOid when the train was prepared (possibly from its branch, not its pull ref): no second fetch.
+  const known = pr => heads.get(pr.number) === pr.headRefOid;
+  const localRef = pr => `refs/merge-train/other-${pr.number}`;
+  const verified = pr => run('git', ['rev-parse', '--verify', '--quiet', `${localRef(pr)}^{commit}`], { allowFail: true }) === pr.headRefOid;
+  const specs = others.filter(pr => !known(pr)).map(pr => `+refs/pull/${pr.number}/head:${localRef(pr)}`);
+  // One fetch for all; if it fails (one PR ref vanished), retry one by one so a single bad ref does not blind the check for the others.
+  if (specs.length > 0 && !succeeds('git', ['fetch', '--quiet', 'origin', ...specs])) for (const spec of specs) run('git', ['fetch', '--quiet', 'origin', spec], { allowFail: true });
+  const usable = others.filter(pr => {
+    if (known(pr) || verified(pr)) return true;
+    // The pull ref can be stale (a PR closed and reopened); fall back to the branch, then to the commit itself, as for members.
+    if (isSafeRefName(pr.headRefName)) run('git', ['fetch', '--quiet', 'origin', `+refs/heads/${pr.headRefName}:${localRef(pr)}`], { allowFail: true });
+    if (verified(pr)) return true;
+    run('git', ['fetch', '--quiet', 'origin', `+${pr.headRefOid}:${localRef(pr)}`], { allowFail: true });
+    return verified(pr);
+  });
+  // An other PR whose head cannot be verified is skipped (a deliberately crafted PR is not stopped by this check anyway, and it must not stall every train); only the members' own heads fail closed.
+  const unverified = others.filter(pr => !usable.includes(pr));
+  let counts = {};
+  try {
+    if (existsSync(ctx.unverifiableFile)) counts = JSON.parse(readFileSync(ctx.unverifiableFile, 'utf8') || '{}') ?? {};
+  } catch {
+    counts = {};
+  }
+  const nextCounts = /** @type {Record<string, number>} */ ({});
+  for (const pr of unverified) {
+    const n = (Number.isInteger(counts[pr.number]) ? counts[pr.number] : 0) + 1;
+    nextCounts[pr.number] = n;
+    log(`${n >= UNVERIFIABLE_WARN_TICKS ? 'WARNING: ' : ''}#${pr.number}: head ${pr.headRefOid.slice(0, 10)} cannot be fetched or does not match GitHub; not used to check members this tick (${n} tick${n === 1 ? '' : 's'} in a row)`);
+  }
+  writeFileSync(ctx.unverifiableFile, JSON.stringify(nextCounts));
+  for (const m of members) {
+    const sha = /** @type {string} */ (heads.get(m.number));
+    try {
+      const kinds = new Map(usable.filter(pr => pr.number !== m.number && pr.headRefOid !== sha).map(pr => [pr.number, overlapOf(ctx.repoRoot, base, sha, pr.headRefOid)]));
+      for (const [n, kind] of kinds) if (kind === 'partial') log(`#${m.number} shares unmerged commits with #${n} without containing all of them; not grounds to remove it`);
+      const list = [...kinds].filter(([, kind]) => kind === 'carries').map(([n]) => n).sort((x, y) => x - y);
+      if (list.length > 0) result.carried.set(m.number, list);
+    } catch (error) {
+      log(`#${m.number}: cannot compare it with the other open PRs (${sanitizeText(error instanceof Error ? error.message : String(error), 200)}); it waits for a later train`);
+      result.deferred.add(m.number);
+    }
+  }
+  return result;
+}
+
 /**
  * @param {{dryRun: boolean, simulate: readonly number[]}} opts
  * @param {readonly number[] | null} only use only these members (for --bisect)
+ * @param {readonly number[]} [excluded] members left out of this build (their auto-resolve push was refused)
  * @returns {void}
  */
-function buildTrain(opts, only) {
+function buildTrain(opts, only, excluded = []) {
   const { config, repo, workDir, gitCommonDir } = ctx;
   const { base: baseBranch, failedLabel, maxMembers } = config;
   fetchAll();
@@ -415,10 +550,10 @@ function buildTrain(opts, only) {
   const everyone = opts.simulate.length > 0 ? opts.simulate.map(viewPr) : listMembers();
   const { allowed: pool, forks } = splitForks(everyone);
   for (const pr of forks) log(`#${pr.number} comes from a fork (or its origin is unknown); excluded from this train`);
-  const unsafe = pool.filter(pr => !isSafeRefName(pr.headRefName) || !/^[0-9a-f]{40,64}$/.test(pr.headRefOid));
-  for (const pr of unsafe) log(`#${pr.number} has a branch name or head SHA with disallowed content; excluded from this train`);
+  const unsafe = pool.filter(pr => !isSafeRefName(pr.headRefName) || !/^[0-9a-f]{40,64}$/.test(pr.headRefOid) || isReservedBranch(pr.headRefName, config));
+  for (const pr of unsafe) log(`#${pr.number} has a branch name or head SHA with disallowed content, or its head branch is the base, the deploy branch or a train branch; excluded from this train`);
   const candidates = selectCandidates(
-    pool.filter(pr => !unsafe.includes(pr)),
+    pool.filter(pr => !unsafe.includes(pr) && !excluded.includes(pr.number)),
     failedLabel,
     only,
   );
@@ -458,12 +593,17 @@ function buildTrain(opts, only) {
     }
   }
   const boardable = fresh.filter(pr => !refused.has(pr.number));
-  // Ancestry pre-check: if A's head is an ancestor of B's => A is covered by B, board only B.
-  const covered = computeCovered(boardable, heads, (a, b) => succeeds('git', ['merge-base', '--is-ancestor', a, b]));
-  for (const [a, b] of covered) log(`#${a} is covered by #${b}; boarding only #${b}. The integrator closes #${a} after #${b} merges`);
-
-  const { riders, deferred } = splitRiders(boardable, covered, maxMembers);
-  if (deferred.length > 0) log(`More than ${maxMembers} members; the rest ride the next train: ${deferred.map(pr => `#${pr.number}`).join(' ')}`);
+  // A member that contains all the unmerged commits of another open PR of this repo (a member or a non-member; fork PRs are ignored) must not board: landing it would land that PR's commits without their own
+  // review and CI. Nothing is ever closed automatically; the member goes back to its author like a conflict.
+  const { carried, deferred: unjudged, incomplete } = carriedBy(boardable, heads, base);
+  if (incomplete) return;
+  for (const [number, others] of carried) {
+    log(`#${number} contains all unmerged commits of other open PR(s) ${others.map(n => `#${n}`).join(' ')}; removing`);
+    if (!opts.dryRun) dropMember(number, renderCarriesComment(others), { sha: heads.get(number) });
+  }
+  for (const number of unjudged) log(`#${number} could not be checked against the other open PRs; it keeps its label and waits for a later train`);
+  // Seats are counted after assembly: every eligible member is a candidate and the integrator stops once maxMembers have boarded (or maxMembers * ATTEMPT_FACTOR were tried).
+  const riders = boardable.filter(pr => !carried.has(pr.number) && !unjudged.has(pr.number));
 
   prepareWorkTree(base);
   const checkSettings = baseCheckSettings(base);
@@ -471,12 +611,19 @@ function buildTrain(opts, only) {
     workDir,
     base,
     riders: riders.map(pr => ({ number: pr.number, sha: /** @type {string} */ (heads.get(pr.number)), title: pr.title })),
+    baseName: baseBranch,
+    identity: ctx.identity,
+    autoResolve: checkSettings.autoResolve,
+    maxBoard: maxMembers,
+    maxAttempts: maxMembers * ATTEMPT_FACTOR,
     commands: checkSettings.commands,
     timeoutMs: checkSettings.timeoutMs,
     log,
     fullLog: text => appendFileSync(ctx.checkLogFile, `[${new Date().toISOString()}] ${text}`),
   });
   const { boarded, baseBroken } = assembled;
+  const deferred = assembled.untried;
+  if (deferred.length > 0) log(`${boarded.length >= maxMembers ? `All ${maxMembers} seats are taken` : `Stopped after ${maxMembers * ATTEMPT_FACTOR} attempts`}; the rest ride the next train: ${deferred.map(pr => `#${pr.number}`).join(' ')}`);
   const headOf = number => /** @type {string} */ (heads.get(number));
   for (const { number, files } of assembled.conflicted) {
     const earlier = boarded.filter(m => m.number < number);
@@ -521,15 +668,37 @@ function buildTrain(opts, only) {
     return;
   }
 
-  const meta = {
-    base,
-    members: boarded,
-    covered: validateCovered(
-      // Keep only entries whose covering PR actually boarded; if the covering PR is deferred or dropped for conflicts, the covered PR must not be closed.
-      Object.fromEntries([...covered].filter(([, superset]) => boarded.some(m => m.number === superset))),
-      boarded.map(m => m.number),
-    ),
-  };
+  // A member that clashed with base alone gets the integrator's merge commit on its own branch (GitHub squash-merges the member head, so resolving on the train alone would not help).
+  const refusedPushes = /** @type {number[]} */ ([]);
+  for (const item of assembled.resolved.filter(r => r.againstBase)) {
+    const branchName = riders.find(pr => pr.number === item.number)?.headRefName;
+    if (!branchName) continue;
+    if (opts.dryRun) {
+      log(`[dry-run] would push merge commit ${item.sha.slice(0, 9)} (auto-resolve ${item.files.join(', ')} against ${baseBranch}) to #${item.number} (${branchName})`);
+      continue;
+    }
+    // Fast-forward only (the commit has the member head as its first parent), with a lease on the head recorded at assembly. A refused push means the author or
+    // another agent pushed meanwhile: it is not retried, the member counts as changed.
+    const pushed = pushMemberMerge(workDir, { branch: branchName, sha: item.sha, expected: item.originalSha });
+    if (pushed.ok) {
+      log(`#${item.number} auto-resolved ${item.files.join(', ')} against ${baseBranch}; pushed ${item.sha.slice(0, 9)} to ${branchName}`);
+    } else {
+      log(`#${item.number}: the auto-resolve push to ${branchName} was refused (the branch moved after assembly); not retrying: ${pushed.reason}`);
+      refusedPushes.push(item.number);
+    }
+  }
+  if (refusedPushes.length > 0) {
+    // Deferred, not removed: it keeps its label, the new head is picked up by the next build. Members already pushed to keep their new heads, which a fresh build fetches.
+    for (const number of refusedPushes)
+      comment(number, `🚂 Merge train could not push its auto-resolve merge commit to this branch because the branch changed after the train was assembled (someone pushed). Nothing was overwritten. This PR keeps its \`${config.memberLabel}\` label and rides the next train with its new head; \`git pull\` before you push more.`);
+    if (excluded.length === 0) {
+      log(`Building again without ${refusedPushes.map(n => `#${n}`).join(' ')}`);
+      buildTrain(opts, only, refusedPushes);
+    }
+    return;
+  }
+
+  const meta = { base, members: boarded };
   const branch = trainBranchName(config.trainBranchPrefix, new Date());
   const title = trainTitle(config.trainTitlePrefix, boarded);
   if (opts.dryRun) {
@@ -537,9 +706,7 @@ function buildTrain(opts, only) {
     return;
   }
   run('git', [...NO_HOOKS, '-C', workDir, 'push', '--quiet', 'origin', `HEAD:refs/heads/${branch}`]);
-  // Also record the heads of covered PRs: if one pushes a new commit before landing, it must not be closed.
-  const subsetHeads = Object.fromEntries(Object.keys(meta.covered).map(n => [n, heads.get(Number(n))]));
-  saveState(branch, /** @type {LocalMeta} */ (meta), subsetHeads);
+  saveState(branch, meta, {}, run('git', ['-C', workDir, 'rev-parse', 'HEAD']));
   const bodyFile = path.join(gitCommonDir, 'merge-train-body.md');
   const bodyLines = [
     ...(deferred.length > 0 ? [`Next train: ${deferred.map(pr => `#${pr.number}`).join(' ')}`] : []),
@@ -559,6 +726,14 @@ function buildTrain(opts, only) {
         ...(reboardNotes.has(member.number) ? ['', reboardNotes.get(member.number)] : []),
       ].join('\n'),
     );
+  for (const item of assembled.resolved) {
+    if (item.againstBase) comment(item.number, renderAutoResolveComment({ files: item.files, against: baseBranch, sha: item.sha, baseSha: base }));
+    else
+      comment(
+        item.number,
+        `🚂 This PR clashes with earlier members of train ${url} only in ${item.files.map(f => `\`${sanitizeText(f, 120).replace(/`/g, "'")}\``).join(', ')}; the integrator resolved it on the train branch, and when it lands it merges ${baseBranch} into your branch the same way (you will see one merge commit then).`,
+      );
+  }
   for (const item of waiting)
     comment(
       item.number,
@@ -596,11 +771,121 @@ function mergedPrefix(members) {
   return mergedPrefixOf(members.map(m => ({ number: m.number, ...prMergeState(m.number) })));
 }
 
+/** @param {number} number @returns {string | null} GitHub's verdict: MERGEABLE, CONFLICTING or UNKNOWN (still computing) */
+function prMergeable(number) {
+  return /** @type {{mergeable?: string} | null} */ (ghJson(['pr', 'view', String(number), '--repo', ctx.repo, '--json', 'mergeable']))?.mergeable ?? null;
+}
+
+/**
+ * `prMergeable`, retried while GitHub is still computing (UNKNOWN right after the previous member landed). Without autoResolve rules nothing is waited for.
+ * @param {number} number @param {readonly unknown[]} rules @returns {Promise<string | null>}
+ */
+async function settledMergeable(number, rules) {
+  if (rules.length === 0) return null;
+  let verdict = prMergeable(number);
+  for (let attempt = 0; attempt < 6 && (verdict === 'UNKNOWN' || verdict === null); attempt++) {
+    await wait(10 * 1000);
+    verdict = prMergeable(number);
+  }
+  return verdict;
+}
+
+/**
+ * The commit on the train branch's first-parent chain that merged one member (subject `train: merge #N ...`, made by `mergeMember`). The train is built member by member, so
+ * the tree of that commit is the base plus the members up to and including this one. Null when the chain has none.
+ * @param {number} number @param {string} tip @param {string} base @returns {string | null}
+ */
+function trainCommitOf(number, tip, base) {
+  const out = run('git', ['log', '--first-parent', '--format=%H%x09%s', `${base}..${tip}`], { allowFail: true });
+  const prefix = `train: merge #${number}`;
+  for (const line of out.split('\n')) {
+    const [sha, subject] = line.split('\t');
+    if (/^[0-9a-f]{40,64}$/.test(sha ?? '') && (subject === prefix || subject?.startsWith(`${prefix} `))) return sha;
+  }
+  return null;
+}
+
+/**
+ * GitHub squash-merges the member's own head, so a clash with the base that only appeared now (the members before it just landed) has to be fixed on the member branch:
+ * merge the current base into the member branch (a plain merge commit, no rebase, no force push; `--force-with-lease` on the head the train verified), resolving
+ * only whitelisted files. The assemble checks must pass on the result. Then wait until GitHub has the new head and says MERGEABLE.
+ * Only the tip content matters at the end: `landTrain` still compares the base with the train tip after the last merge.
+ * @param {{number: number, sha: string}} member the head the train verified (or the one we pushed earlier)
+ * @param {{headRefName: string}} pr
+ * @param {{base: string}} meta @param {{headRefName: string, headRefOid: string}} train
+ * @returns {Promise<{ok: true, sha: string} | {ok: false, reason: string, clean?: boolean}>}
+ */
+async function resolveBeforeLanding(member, pr, meta, train) {
+  const { config, workDir } = ctx;
+  fetchAll();
+  const mainSha = run('git', ['rev-parse', `origin/${config.base}`]);
+  if (fetchPrHead(/** @type {any} */ ({ number: member.number, headRefOid: member.sha, headRefName: pr.headRefName })) === null) return { ok: false, reason: 'cannot fetch the member head' };
+  run('git', ['fetch', '--quiet', 'origin', `+refs/heads/${train.headRefName}:refs/merge-train/train-tip`]);
+  if (run('git', ['rev-parse', 'refs/merge-train/train-tip']) !== train.headRefOid) return { ok: false, reason: 'the train branch moved or cannot be fetched' };
+  prepareWorkTree(mainSha);
+  // Settings (whitelist, checks) come from the base the train was verified against, never from the current main, which earlier members of this train may have changed.
+  const settings = baseCheckSettings(meta.base);
+  // Whitelisted files take the content of the train commit that merged this member (base + the members up to and including this one, verified by CI as part
+  // of the train), never the train tip: that would carry the lines of later members, whose own changes are not in the base yet.
+  const commit = trainCommitOf(member.number, train.headRefOid, meta.base);
+  if (!commit) return { ok: false, reason: `the train branch has no merge commit for #${member.number}` };
+  const built = buildMemberMerge(workDir, member, { sha: mainSha, name: config.base }, { identity: ctx.identity, autoResolve: settings.autoResolve, takeFrom: commit });
+  if (!built.ok) return { ok: false, reason: built.reason ?? `conflicts outside the auto-resolve whitelist: ${built.files.join(', ')}` };
+  if (built.sha === null) return { ok: false, clean: true, reason: 'GitHub reports a conflict but the merge is clean locally' };
+  // The resolved member tree must be exactly the tree the train built for this member (base plus the members up to it), which CI verified.
+  if (!succeeds('git', ['diff', '--quiet', built.sha, commit], { cwd: workDir })) return { ok: false, reason: `the resolved tree differs from the verified train commit ${commit.slice(0, 9)}` };
+  const checked = runChecks({ repoDir: workDir, treeRef: built.sha, scriptRef: meta.base, commands: settings.commands, timeoutMs: settings.timeoutMs, sandbox: detectSandbox(), env: { MERGE_TRAIN_BASE: meta.base } });
+  if (!checked.ok) return { ok: false, reason: `the resolved merge fails the assemble check \`${checked.command}\`: ${checked.output.split('\n')[0]}` };
+  // Nothing may have moved the base while we built and checked: the squash must happen on the base the resolution was made against.
+  fetchAll();
+  if (run('git', ['rev-parse', `origin/${config.base}`]) !== mainSha) return { ok: false, reason: `${config.base} moved while the resolution was built` };
+  // Record the new head first: if this process dies right after the push, the next tick must not mistake it for an author push.
+  recordLandingHead(member.number, built.sha);
+  const pushed = pushMemberMerge(workDir, { branch: pr.headRefName, sha: built.sha, expected: member.sha });
+  if (!pushed.ok) {
+    clearLandingHead(member.number);
+    // Not retried: the branch moved after the train verified it, so the member counts as changed (the train is voided and it rides the next one with its new head).
+    comment(member.number, `🚂 Merge train could not push its auto-resolve merge commit to this branch because it changed after the train was assembled (someone pushed). Nothing was overwritten; this PR rides the next train with its new head. \`git pull\` before you push more.`);
+    return { ok: false, reason: `push to the member branch refused (the branch moved after assembly): ${pushed.reason}` };
+  }
+  recordLandingHead(member.number, built.sha);
+  log(`#${member.number} auto-resolved ${built.files.join(', ')} against ${config.base} after the earlier members landed; pushed ${built.sha.slice(0, 9)}`);
+  comment(member.number, renderAutoResolveComment({ files: built.files, against: config.base, sha: built.sha, baseSha: mainSha }));
+  const deadline = Date.now() + 3 * 60 * 1000;
+  for (;;) {
+    const view = /** @type {{headRefOid: string, mergeable: string} | null} */ (ghJson(['pr', 'view', String(member.number), '--repo', ctx.repo, '--json', 'headRefOid,mergeable']));
+    if (view?.headRefOid === built.sha && view.mergeable === 'MERGEABLE') return { ok: true, sha: built.sha };
+    if (view?.headRefOid === built.sha && view.mergeable === 'CONFLICTING') return { ok: false, reason: 'GitHub still reports a conflict after the push' };
+    if (Date.now() > deadline) return { ok: false, reason: 'GitHub did not recompute mergeability within 3 minutes' };
+    await wait(POLL_MS / 6);
+  }
+}
+
+/**
+ * Everything the landing decision depends on, re-read: the train PR is still open, the base only advanced by this train's own merged leading members,
+ * and no member changed (head, base, label, failed label). Called after every wait and before every member merge.
+ * @param {{number: number}} train @param {NonNullable<ReturnType<typeof parseMeta>>} meta @returns {string | null} the reason to void the train, or null
+ */
+function landingProblem(train, meta) {
+  const baseBranch = ctx.config.base;
+  const state = /** @type {{state?: string} | null} */ (ghJson(['pr', 'view', String(train.number), '--repo', ctx.repo, '--json', 'state']))?.state;
+  if (state !== 'OPEN') return `train #${train.number} is no longer open`;
+  fetchAll();
+  const main = run('git', ['rev-parse', `origin/${baseBranch}`]);
+  const resumed = mergedPrefix(meta.members);
+  if (main !== meta.base) {
+    const advanced = run('git', ['rev-list', '--reverse', `${meta.base}..${main}`]).split('\n').filter(Boolean);
+    if (!isOwnAdvance(advanced, resumed)) return `${baseBranch} moved (${main.slice(0, 9)}) other than by this train's own merges`;
+  }
+  const changed = changedMembers(withHeadOverrides(meta.members, landingHeads()), listMembers(), new Set(resumed.map(r => r.number)), baseBranch, ctx.config.failedLabel);
+  return changed.length > 0 ? `members changed: ${changed.map(m => `#${m.number}`).join(' ')}` : null;
+}
+
 /**
  * @param {any} train
  * @param {NonNullable<ReturnType<typeof parseMeta>>} meta
  * @param {{dryRun: boolean, deploy: boolean}} opts
- * @returns {Promise<void>}
+ * @returns {Promise<'landed' | 'voided' | 'dry' | 'blocked'>}
  */
 async function landTrain(train, meta, opts) {
   const { config, repo } = ctx;
@@ -615,33 +900,95 @@ async function landTrain(train, meta, opts) {
     if (!isOwnAdvance(advanced, resumed)) {
       log(`${baseBranch} advanced from ${meta.base.slice(0, 9)} to ${main.slice(0, 9)} (someone merged directly); voiding this train to reassemble`);
       if (!opts.dryRun) closeTrain(train, `${baseBranch} advanced from a direct merge while CI was running, so the members must be re-verified against the new ${baseBranch}; the next tick reassembles.`);
-      return;
+      return 'voided';
     }
     log(`${baseBranch} only advanced by this train's already merged ${resumed.map(r => `#${r.number}`).join(' ')}; resuming with the remaining members`);
   }
   const resumedNumbers = new Set(resumed.map(r => r.number));
   const members = listMembers();
-  const changed = changedMembers(meta.members, members, resumedNumbers, baseBranch);
+  // Heads the integrator pushed itself while landing replace the assembled ones (an author push is still a change).
+  const expected = withHeadOverrides(meta.members, landingHeads());
+  const changed = changedMembers(expected, members, resumedNumbers, baseBranch, config.failedLabel);
   if (changed.length > 0) {
     log(`Members changed (new push or label removed): ${changed.map(m => `#${m.number}`).join(' ')}; voiding this train to reassemble`);
     if (!opts.dryRun) closeTrain(train, `Members ${changed.map(m => `#${m.number}`).join(' ')} changed while CI was running; the next tick reassembles.`);
-    return;
+    return 'voided';
   }
   const trainTip = train.headRefOid;
+  const recordedTip = loadState()?.trainTip;
+  if (typeof recordedTip === 'string' && recordedTip !== trainTip) {
+    log(`The train branch is at ${trainTip.slice(0, 9)} but the integrator pushed ${recordedTip.slice(0, 9)}; someone changed it, voiding this train`);
+    if (!opts.dryRun) closeTrain(train, `The train branch no longer matches what the integrator pushed (${recordedTip.slice(0, 9)} vs ${trainTip.slice(0, 9)}); voided, the next tick reassembles.`);
+    return 'voided';
+  }
   if (opts.dryRun) {
     log(`[dry-run] would squash-merge in order: ${meta.members.map(m => `#${m.number}`).join(' ')}`);
-    return;
+    return 'dry';
+  }
+
+  // With deploy.pipeline the previous deploy runs in the background: nothing may land before it succeeded.
+  // `--no-deploy` skips pushing the deploy branch, not the check that the previous deploy succeeded.
+  if (config.deploy?.pipeline && !(await deployGate(train))) return 'blocked';
+  {
+    const problem = landingProblem(train, meta);
+    if (problem) {
+      log(`${problem}; voiding this train to reassemble`);
+      closeTrain(train, `${neutralizeMarkup(problem)} while the train waited to land; the next tick reassembles.`);
+      return 'voided';
+    }
   }
 
   const landed = resumed.map(r => r.number);
-  for (const member of meta.members) {
-    if (resumedNumbers.has(member.number)) continue;
-    // Re-read the PR right before merging: a head or base change after the check above must void the train, not land.
-    const pr = viewPr(member.number);
-    if (!memberStillValid(pr, member, baseBranch)) {
-      log(`#${member.number} changed (head, base or origin) since assembly; voiding this train to reassemble. Already merged: ${landed.map(n => `#${n}`).join(' ') || 'none'}`);
+  for (const assembledMember of meta.members) {
+    if (resumedNumbers.has(assembledMember.number)) continue;
+    {
+      const problem = landed.length > resumed.length ? landingProblem(train, meta) : null;
+      if (problem) {
+        log(`${problem}; voiding this train. Already merged: ${landed.map(n => `#${n}`).join(' ') || 'none'}`);
+        closeTrain(train, `${neutralizeMarkup(problem)} before #${assembledMember.number} merged; the next tick reassembles. Already merged: ${landed.map(n => `#${n}`).join(' ') || 'none'}.`);
+        return 'voided';
+      }
+    }
+    let member = withHeadOverrides([assembledMember], landingHeads())[0];
+    // Re-read the PR right before merging: a head, base or label change after the check above must void the train, not land.
+    let pr = viewPr(member.number);
+    const labels = { memberLabel: config.memberLabel, failedLabel: config.failedLabel };
+    const landingRules = baseCheckSettings(meta.base).autoResolve;
+    if (memberStillValid(pr, member, baseBranch, labels) && needsLandingResolve(await settledMergeable(member.number, landingRules), landingRules)) {
+      // The earlier members of this train are in base now, so a clash that was resolved on the train branch only shows up on GitHub as CONFLICTING.
+      const resolved = await resolveBeforeLanding(member, pr, meta, train);
+      if (resolved.ok) {
+        member = { ...member, sha: resolved.sha };
+        pr = viewPr(member.number);
+        // The resolution waited for GitHub (up to minutes): everything must still hold before the merge.
+        const after = landingProblem(train, meta);
+        if (after) {
+          log(`${after} while #${member.number} was being resolved; voiding this train. Already merged: ${landed.map(n => `#${n}`).join(' ') || 'none'}`);
+          closeTrain(train, `${neutralizeMarkup(after)} while #${member.number} was being resolved; the next tick reassembles. Already merged: ${landed.map(n => `#${n}`).join(' ') || 'none'}.`);
+          return 'voided';
+        }
+      } else {
+        if (resolved.clean) {
+          // GitHub says CONFLICTING but the local merge is clean. Three times in a row for the same head: stop looping and remove the PR.
+          const counts = existsSync(ctx.mismatchFile) ? parseDeferCounts(readFileSync(ctx.mismatchFile, 'utf8')) : {};
+          const count = nextDeferCount(counts, member.number, member.sha);
+          writeFileSync(ctx.mismatchFile, JSON.stringify(pruneDeferCounts({ ...counts, [String(member.number)]: { count, sha: member.sha } }, [member.number])));
+          if (mustDropDeferred(count, 3)) {
+            rmSync(ctx.mismatchFile, { force: true });
+            dropMember(member.number, `GitHub reported a merge conflict ${count} times in a row while the integrator's local merge of ${baseBranch} was clean; it cannot be landed automatically. Merge ${baseBranch} into the branch yourself, push, then ride again.`, { sha: member.sha });
+            closeTrain(train, `#${member.number} was removed after ${count} conflict verdicts GitHub and the local merge disagreed on; the next tick reassembles without it.`);
+            return 'voided';
+          }
+        }
+        log(`#${member.number} conflicts with ${baseBranch} after the earlier members landed and cannot be auto-resolved (${resolved.reason}); voiding this train. Already merged: ${landed.map(n => `#${n}`).join(' ') || 'none'}`);
+        closeTrain(train, `#${member.number} conflicts with ${baseBranch} after the earlier members landed and could not be auto-resolved (${neutralizeMarkup(resolved.reason)}); the next tick reassembles and removes it with the conflicting files. Already merged: ${landed.map(n => `#${n}`).join(' ') || 'none'}.`);
+        return 'voided';
+      }
+    }
+    if (!memberStillValid(pr, member, baseBranch, labels)) {
+      log(`#${member.number} changed (head, base, label or origin) since assembly; voiding this train to reassemble. Already merged: ${landed.map(n => `#${n}`).join(' ') || 'none'}`);
       closeTrain(train, `#${member.number} changed (head or base) just before its merge; the next tick reassembles. Already merged: ${landed.map(n => `#${n}`).join(' ') || 'none'}.`);
-      return;
+      return 'voided';
     }
     if (pr.isDraft) run('gh', ['pr', 'ready', String(member.number), '--repo', repo]);
     try {
@@ -664,22 +1011,6 @@ async function landTrain(train, meta, opts) {
     }
   }
 
-  const subsetHeads = coveredHeads();
-  for (const [subset, superset] of Object.entries(validateCovered(meta.covered, meta.members.map(m => m.number)))) {
-    // The number is verified numeric and a candidate for this train. Re-check before closing: still open, still carries the member label, head equals the one at assembly,
-    // and that head is really contained in the merged train; if any check fails, leave it open and handle it on the next train as usual.
-    const target = /** @type {any} */ (ghJson(['pr', 'view', subset, '--repo', repo, '--json', 'state,labels,headRefOid']));
-    if (!target || target.state !== 'OPEN' || !hasLabel(target, config.memberLabel)) continue;
-    const recorded = subsetHeads[subset];
-    if (!recorded || target.headRefOid !== recorded || !succeeds('git', ['merge-base', '--is-ancestor', recorded, trainTip])) {
-      log(`#${subset}: head changed after assembly or is not in the train; not closing`);
-      continue;
-    }
-    run('gh', ['pr', 'close', subset, '--repo', repo, '--comment', `Content covered by #${superset} (merged by the merge train).`], {
-      allowFail: true,
-    });
-  }
-
   fetchAll();
   const diff = run('git', ['diff', '--stat', trainTip, `origin/${baseBranch}`]);
   if (diff) {
@@ -692,11 +1023,129 @@ async function landTrain(train, meta, opts) {
   log(`${baseBranch} matches the train tip`);
 
   let deployLine = '';
-  if (config.deploy) deployLine = opts.deploy ? await deployBranch(config.deploy) : `${config.deploy.branch} not pushed (--no-deploy).`;
+  if (config.deploy) {
+    if (!opts.deploy) deployLine = `${config.deploy.branch} not pushed (--no-deploy).`;
+    else deployLine = config.deploy.pipeline ? startPipelineDeploy(config.deploy, train.number, landed) : await deployBranch(config.deploy);
+  }
   const suffix = deployLine ? ` ${deployLine}` : '';
   for (const number of landed)
     comment(number, `🚂 Squash-merged into ${baseBranch} by merge train #${train.number}. ${suffix}\n\nThis branch is retired; start follow-up work from a new branch off the latest ${baseBranch}.`);
   closeTrain(train, `All members merged. ${deployLine}`.trim());
+  return 'landed';
+}
+
+/**
+ * Fast-forward the deploy branch to the base tip. Refuses (with a message for the PR comment) when the deploy branch is not an ancestor of the base.
+ * @param {{branch: string}} deploy @returns {{ok: true, sha: string} | {ok: false, message: string}}
+ */
+function pushDeployBranch(deploy) {
+  const { config } = ctx;
+  const { branch } = deploy;
+  fetchAll();
+  if (!succeeds('git', ['merge-base', '--is-ancestor', `origin/${branch}`, `origin/${config.base}`])) {
+    return { ok: false, message: `⚠️ ${branch} is not an ancestor of ${config.base} (someone pushed ${branch} directly); ${branch} was not pushed. Please handle it manually.` };
+  }
+  const main = run('git', ['rev-parse', `origin/${config.base}`]);
+  run('git', [...NO_HOOKS, 'push', '--quiet', 'origin', `origin/${config.base}:refs/heads/${branch}`]);
+  log(`Pushed ${branch} ${main.slice(0, 9)}`);
+  return { ok: true, sha: main };
+}
+
+// ---------- pipelined deploy (deploy.pipeline): the deploy is tracked in a state file while the next train builds ----------
+
+/** @returns {import('./lib.mjs').DeployRecord | null} */
+function loadDeploy() {
+  return existsSync(ctx.deployFile) ? parseDeployRecord(readFileSync(ctx.deployFile, 'utf8')) : null;
+}
+
+/** @param {import('./lib.mjs').DeployRecord} record @returns {void} */
+function saveDeploy(record) {
+  writeFileSync(ctx.deployFile, JSON.stringify(record));
+}
+
+/**
+ * Look at the background deploy once (one `gh run list`, and the healthcheck once the run succeeded) and return the judgement; nothing is written.
+ * @param {import('./lib.mjs').DeployRecord} record @returns {ReturnType<typeof decideDeploy>}
+ */
+function observeDeploy(record) {
+  const deploy = /** @type {NonNullable<typeof ctx.config.deploy>} */ (ctx.config.deploy);
+  const listArgs = ['run', 'list', '--repo', ctx.repo, '--branch', record.branch, '--limit', '10', '--json', 'databaseId,headSha,status,conclusion'];
+  if (deploy.workflow) listArgs.push('--workflow', deploy.workflow);
+  const runs = /** @type {{databaseId: number, headSha: string, status: string, conclusion: string | null}[]} */ (ghJson(listArgs) ?? []);
+  const found = runs.find(r => (record.runId ? String(r.databaseId) === record.runId : r.headSha === record.sha));
+  const run_ = found ? { id: String(found.databaseId), status: found.status, conclusion: found.conclusion } : null;
+  const health = run_?.status === 'completed' && run_.conclusion === 'success' && deploy.healthcheckUrl ? run('curl', ['-s', '-m', '20', deploy.healthcheckUrl], { allowFail: true }) : null;
+  return decideDeploy({ record, run: run_, health, now: Date.now(), timeoutMinutes: deploy.timeoutMinutes, hasHealthcheck: Boolean(deploy.healthcheckUrl) });
+}
+
+/**
+ * Observe a pending background deploy and persist the result; on success or failure tell every member PR that landed with it.
+ * @returns {import('./lib.mjs').DeployRecord | null} the record after the update
+ */
+function refreshDeploy() {
+  const record = loadDeploy();
+  if (!record || record.status !== 'pending') return record;
+  const verdict = observeDeploy(record);
+  const next = { ...record, ...verdict.patch, status: verdict.status, detail: verdict.detail };
+  saveDeploy(next);
+  if (verdict.status !== 'pending') {
+    log(`Background deploy ${verdict.status}: ${verdict.detail}`);
+    const text = verdict.status === 'success' ? `${verdict.detail}; please verify your own changes.` : `⚠️ ${verdict.detail}. Please check manually; the next train will not land until this is resolved.`;
+    for (const number of record.members) comment(number, `🚂 Deploy result of merge train #${record.train}: ${text}`);
+  }
+  return next;
+}
+
+/**
+ * The previous deploy must have succeeded before another member is squash-merged. Pending: wait a bounded time in this tick (the lock is held), then give up for this tick.
+ * Failed: re-check once (a re-run may have fixed it), otherwise block and say so on the train PR.
+ * @param {{number: number}} train @returns {Promise<boolean>} true when landing may go on
+ */
+async function deployGate(train) {
+  const deadline = Date.now() + PIPELINE_WAIT_MS;
+  for (;;) {
+    let record = loadDeploy();
+    if (record && record.status === 'pending') {
+      record = refreshDeploy();
+    } else if (record && record.status === 'failed') {
+      // Look at a failed deploy again: the run may have been re-run, or the healthcheck may be back. Only a success unblocks; a still-pending re-run keeps it blocked.
+      const verdict = observeDeploy({ ...record, status: 'pending', successSeenAt: undefined });
+      if (verdict.status === 'success') {
+        record = { ...record, ...verdict.patch, status: 'success', detail: verdict.detail };
+        saveDeploy(record);
+        log(`The previously failed deploy has succeeded since: ${verdict.detail}`);
+      }
+    }
+    const gate = deployGateVerdict(record);
+    if (gate === 'open') return true;
+    if (gate === 'blocked') {
+      log(`Landing is blocked: the previous deploy failed (${record?.detail})`);
+      watchdogComment(train, 'deploy', `⚠️ Merge train: landing is blocked because the previous deploy failed: ${record ? neutralizeMarkup(record.detail) : ''}. Fix the deploy (or re-run it to success), or run \`deploy-ack\` after handling it by hand; this train lands on the next tick.`);
+      return false;
+    }
+    if (Date.now() > deadline) {
+      log(`The previous deploy is still running (${record?.detail}); not landing in this tick`);
+      return false;
+    }
+    log(`Waiting for the previous deploy before landing: ${record?.detail}`);
+    await wait(POLL_MS);
+  }
+}
+
+/**
+ * Push the deploy branch and record it as pending; the train is closed right after, so the next train builds while this deploys.
+ * A refused push (the deploy branch is not an ancestor of the base) is recorded as failed so that it blocks the next landing until a human handles it.
+ * @param {{branch: string}} deploy @param {number} trainNumber @param {readonly number[]} members @returns {string} text for the PR comments
+ */
+function startPipelineDeploy(deploy, trainNumber, members) {
+  const pushed = pushDeployBranch(deploy);
+  const base = { branch: deploy.branch, pushedAt: Date.now(), train: trainNumber, members: [...members] };
+  if (!pushed.ok) {
+    saveDeploy({ ...base, sha: run('git', ['rev-parse', `origin/${ctx.config.base}`]), status: 'failed', detail: pushed.message.replace(/^⚠️ /, '') });
+    return pushed.message;
+  }
+  saveDeploy({ ...base, sha: pushed.sha, status: 'pending', detail: 'waiting for the deploy run to start' });
+  return `${deploy.branch} pushed \`${pushed.sha.slice(0, 9)}\`; the deploy runs in the background and its result is posted here when it finishes (the next train does not land before it succeeds).`;
 }
 
 /**
@@ -706,13 +1155,10 @@ async function landTrain(train, meta, opts) {
 async function deployBranch(deploy) {
   const { repo, config } = ctx;
   const { branch } = deploy;
-  fetchAll();
-  if (!succeeds('git', ['merge-base', '--is-ancestor', `origin/${branch}`, `origin/${config.base}`])) {
-    return `⚠️ ${branch} is not an ancestor of ${config.base} (someone pushed ${branch} directly); ${branch} was not pushed. Please handle it manually.`;
-  }
-  const main = run('git', ['rev-parse', `origin/${config.base}`]);
-  run('git', [...NO_HOOKS, 'push', '--quiet', 'origin', `origin/${config.base}:refs/heads/${branch}`]);
-  log(`Pushed ${branch} ${main.slice(0, 9)}; waiting for the deploy`);
+  const pushed = pushDeployBranch(deploy);
+  if (!pushed.ok) return pushed.message;
+  const main = pushed.sha;
+  log(`Waiting for the deploy`);
   const timeoutMs = deploy.timeoutMinutes * 60 * 1000;
   const deadline = Date.now() + timeoutMs;
   let runId = '';
@@ -751,18 +1197,32 @@ async function deployBranch(deploy) {
   return `⚠️ ${branch} deploy did not finish within ${deploy.timeoutMinutes} minutes (run ${runId || 'not seen'}). Please check manually.`;
 }
 
-/** @param {{dryRun: boolean, deploy: boolean, bisect: boolean, simulate: readonly number[]}} opts @returns {Promise<number>} */
+/**
+ * One tick. Whenever this tick closes the train (voided, dropped, landed), the next train is assembled right away in the same tick instead of waiting for the next one.
+ * @param {{dryRun: boolean, deploy: boolean, bisect: boolean, simulate: readonly number[]}} opts @returns {Promise<number>}
+ */
 async function tick(opts) {
+  const outcome = await tickOnce(opts);
+  if (outcome.rebuild && !opts.dryRun) {
+    log('The train was closed; assembling the next one in this same tick');
+    buildTrain(opts, null);
+  }
+  return outcome.code;
+}
+
+/** @param {{dryRun: boolean, deploy: boolean, bisect: boolean, simulate: readonly number[]}} opts @returns {Promise<{code: number, rebuild: boolean}>} */
+async function tickOnce(opts) {
+  if (ctx.config.deploy?.pipeline && !opts.dryRun) refreshDeploy();
   const train = findOpenTrain();
   if (!train) {
     buildTrain(opts, null);
-    return 0;
+    return { code: 0, rebuild: false };
   }
   const trusted = trustedMeta(train);
   if ('problem' in trusted) {
     log(`Meta of train #${train.number} is not trustworthy; not landing: ${trusted.problem}. Voiding this train; the next tick reassembles.`);
     if (!opts.dryRun) closeTrain(train, `Meta is not trustworthy (${trusted.problem}); voided, the next tick reassembles.`);
-    return 0;
+    return { code: 0, rebuild: true };
   }
   const meta = trusted.meta;
   const checks = prChecks(train.number);
@@ -771,25 +1231,38 @@ async function tick(opts) {
 
   if (state === 'pending') {
     // If members change while CI runs, void early instead of wasting the run.
-    const changed = changedMembers(meta.members, listMembers(), new Set(), ctx.config.base);
+    const changed = changedMembers(withHeadOverrides(meta.members, landingHeads()), listMembers(), new Set(), ctx.config.base, ctx.config.failedLabel);
     if (changed.length > 0 && !opts.dryRun) {
       closeTrain(train, `Members ${changed.map(m => `#${m.number}`).join(' ')} changed; the next tick reassembles.`);
+      return { code: 0, rebuild: true };
     }
-    return 0;
+    return { code: 0, rebuild: false };
   }
+  const verdict = ctx.config.watchdog ? trainWatchdog(checks) : { kind: 'ok' };
   if (state === 'success') {
-    await landTrain(train, meta, opts);
-    return 0;
+    if (verdict.kind === 'green-idle') {
+      log(renderWatchdogWarning(verdict, ctx.config.greenIdleMinutes));
+      const gate = ctx.config.deploy?.pipeline ? deployGateVerdict(loadDeploy()) : 'open';
+      if (!opts.dryRun) watchdogComment(train, 'green', renderGreenWatchdogComment(verdict.minutes, gate));
+    }
+    const landed = await landTrain(train, meta, opts);
+    return { code: 0, rebuild: landed !== 'dry' && landed !== 'blocked' };
   }
 
   const failed = checks.filter(c => c.bucket === 'fail' || c.bucket === 'cancel');
   log(`Failed jobs:\n${failed.map(c => `  - ${c.name}: ${c.link}`).join('\n')}`);
+  if (verdict.kind === 'red-idle') {
+    log(renderWatchdogWarning(verdict, ctx.config.redIdleMinutes));
+    if (!opts.dryRun)
+      watchdogComment(train, 'red', `🚂 Watchdog: this train's CI has been red for ${verdict.minutes} minutes with no drop or bisect. The integrator needs to attribute the failure (\`drop\`) or run \`run --bisect\`.`);
+  }
   if (meta.members.length === 1) {
     if (!opts.dryRun) {
       dropMember(meta.members[0].number, `Train #${train.number} CI failed (${failed.map(c => c.name).join(', ')}); this was the only member on the train.`, { sha: meta.members[0].sha });
       closeTrain(train, 'CI failed; the only member was removed.');
+      return { code: 0, rebuild: true };
     }
-    return 0;
+    return { code: 0, rebuild: false };
   }
   if (opts.bisect) {
     const half = firstHalf(meta.members).map(m => m.number);
@@ -798,10 +1271,10 @@ async function tick(opts) {
       closeTrain(train, `CI failed and the log does not say who is at fault; bisecting: first ride with only ${half.map(n => `#${n}`).join(' ')}.`);
       buildTrain(opts, half);
     }
-    return 0;
+    return { code: 0, rebuild: false };
   }
-  log('Read the log above to decide which PR is responsible and remove it with `drop <PR> --reason` (this closes the train; the next tick reassembles). If you cannot tell, use `run --bisect`.');
-  return 2;
+  log('Read the log above to decide which PR is responsible and remove it with `drop <PR> --reason` (this closes the train), then run `run` again at once (it assembles the next train). If you cannot tell, use `run --bisect`.');
+  return { code: 2, rebuild: false };
 }
 
 /** @param {number} number @param {string} reason @param {readonly string[]} files culprit files for the drop marker (optional) @returns {void} */
@@ -821,12 +1294,15 @@ function drop(number, reason, files) {
 
 // ---------- entry point ----------
 
-/** @returns {() => void} */
-function acquireLock() {
+/** @param {boolean} [soft] return null instead of throwing when another integrator holds the lock @returns {(() => void) | null} */
+function acquireLock(soft = false) {
   const { lockFile } = ctx;
   if (existsSync(lockFile)) {
     const pid = Number(readFileSync(lockFile, 'utf8'));
-    if (pid && succeeds('kill', ['-0', String(pid)])) throw new Error(`Another integrator (pid ${pid}) is running`);
+    if (pid && succeeds('kill', ['-0', String(pid)])) {
+      if (soft) return null;
+      throw new Error(`Another integrator (pid ${pid}) is running; wait for it to finish and run this again`);
+    }
   }
   mkdirSync(path.dirname(lockFile), { recursive: true });
   writeFileSync(lockFile, String(process.pid));
@@ -845,9 +1321,36 @@ async function main() {
     // --simulate 12,34: ignore labels and try assembling a train from the given PRs (only with --dry-run; for validating the script or estimating conflicts).
     if (args.simulate.length > 0 && !args.dryRun) throw new Error('--simulate can only be used with --dry-run');
     init();
-    const release = acquireLock();
+    const release = acquireLock(true);
+    if (!release) {
+      log('Another integrator run holds the lock; nothing to do in this tick');
+      return 0;
+    }
     try {
       return await tick(args);
+    } finally {
+      release();
+    }
+  }
+  if (args.command === 'deploy-ack') {
+    // A failed background deploy blocks the next landing; after a human handled it, clear the record.
+    init();
+    const release = /** @type {() => void} */ (acquireLock());
+    try {
+      const record = loadDeploy();
+      if (record?.status === 'pending') {
+        const text = `deploy-ack refused: the ${record.branch} deploy of ${record.sha.slice(0, 9)} is still pending; acknowledge only a failed one`;
+        appendFileSync(ctx.checkLogFile, `[${new Date().toISOString()}] ${text}\n`);
+        throw new Error(text);
+      }
+      if (record?.status === 'success') {
+        log('The last deploy succeeded; nothing to acknowledge');
+        return 0;
+      }
+      appendFileSync(ctx.checkLogFile, `[${new Date().toISOString()}] deploy-ack cleared ${record ? `${record.branch} ${record.sha}` : 'nothing'}\n`);
+      rmSync(ctx.deployFile, { force: true });
+      log(record ? `Cleared the ${record.status} deploy record (${record.branch} ${record.sha.slice(0, 9)}); landing is no longer blocked by it` : 'No deploy record');
+      return 0;
     } finally {
       release();
     }
@@ -855,7 +1358,12 @@ async function main() {
   if (args.command === 'drop') {
     if (!isPrNumber(args.dropNumber) || !args.reason) throw new Error('Usage: drop <PR> --reason "<reason>" [--files a,b]');
     init();
-    drop(args.dropNumber, args.reason, args.files);
+    const release = /** @type {() => void} */ (acquireLock());
+    try {
+      drop(args.dropNumber, args.reason, args.files);
+    } finally {
+      release();
+    }
     return 0;
   }
   process.stdout.write(

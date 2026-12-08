@@ -1,7 +1,11 @@
 // Small shared helpers: time formatting, ISO dates, median.
 import Foundation
 
+#if os(macOS)
 public let homeDirectory: String = FileManager.default.homeDirectoryForCurrentUser.path
+#else
+public let homeDirectory: String = NSHomeDirectory()
+#endif
 
 public enum Fmt {
     /// How long ago / how long it has been: "8 sec", "35 min" (under an hour), "5 hr" (floored, up to 48 hours), "3 d".

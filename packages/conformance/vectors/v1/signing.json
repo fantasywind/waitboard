@@ -1,0 +1,102 @@
+{
+  "suite": "v1",
+  "cases": [
+    {
+      "name": "the signed string of the Swift request",
+      "requirements": [
+        5
+      ],
+      "steps": [
+        {
+          "cmd": "signing.string",
+          "method": "POST",
+          "path": "/v1/status",
+          "timestamp": "1800000000000",
+          "nonce": "CQkJCQkJCQkJCQkJCQkJCQ",
+          "body": "7b22656c696769626c65223a747275657d",
+          "expect": {
+            "ok": true,
+            "string": "WB1\nPOST\n/v1/status\n1800000000000\nCQkJCQkJCQkJCQkJCQkJCQ\n0dc7de62b436670e1b602c4838149e0945ba097f00aee8749ca38836228f3eba",
+            "path": "/v1/status"
+          }
+        }
+      ]
+    },
+    {
+      "name": "the fragment is stripped from the signed path",
+      "requirements": [
+        5
+      ],
+      "steps": [
+        {
+          "cmd": "signing.string",
+          "method": "GET",
+          "path": "/v1/events?after=1&limit=2#x",
+          "timestamp": "1",
+          "nonce": "n",
+          "body": "",
+          "expect": {
+            "path": "/v1/events?after=1&limit=2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "an empty query is stripped",
+      "requirements": [
+        5
+      ],
+      "steps": [
+        {
+          "cmd": "signing.string",
+          "method": "GET",
+          "path": "/v1/events?",
+          "timestamp": "1",
+          "nonce": "n",
+          "body": "",
+          "expect": {
+            "path": "/v1/events"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a question mark after the fragment is part of the fragment",
+      "requirements": [
+        5
+      ],
+      "steps": [
+        {
+          "cmd": "signing.string",
+          "method": "GET",
+          "path": "/v1/events#frag?",
+          "timestamp": "1",
+          "nonce": "n",
+          "body": "",
+          "expect": {
+            "path": "/v1/events"
+          }
+        }
+      ]
+    },
+    {
+      "name": "the body hash is over the exact bytes and there is no trailing newline",
+      "requirements": [
+        5
+      ],
+      "steps": [
+        {
+          "cmd": "signing.string",
+          "method": "PUT",
+          "path": "/v1/x",
+          "timestamp": "5",
+          "nonce": "N",
+          "body": "00ff",
+          "expect": {
+            "string": "WB1\nPUT\n/v1/x\n5\nN\n06eb7d6a69ee19e5fbdf749018d3d2abfa04bcbd1365db312eb86dc7169389b8"
+          }
+        }
+      ]
+    }
+  ]
+}

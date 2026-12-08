@@ -1,0 +1,29 @@
+# Relay on a VM with Caddy for TLS (DESIGN 8.2). The VM agent is a separate image and is added to this file when it exists.
+#
+#   openssl rand -base64 32 | tr '+/' '-_' | tr -d '=' > wb_setup_secret.txt
+#   docker compose up -d
+#
+# Replace relay.example.com with your own domain before use.
+services:
+  relay:
+    image: ghcr.io/fantasywind/waitboard-relay:1
+    restart: unless-stopped
+    environment:
+      WB_SETUP_SECRET_FILE: /run/secrets/wb_setup_secret
+      WB_PUBLIC_URL: https://relay.example.com
+      # Rate limits use the TCP peer address. Behind Caddy every request comes from the proxy, so list its network;
+      # x-forwarded-for is then read only from those peers (rightmost untrusted hop). Never set this without a proxy.
+      TRUST_PROXY: 172.16.0.0/12
+      # WB_ALLOW_RESET: "false"      # disable POST /v1/admin/reset once you have saved the setup secret
+    volumes: [relay-data:/data]
+    secrets: [wb_setup_secret]
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ['443:443', '80:80']
+    command: caddy reverse-proxy --from relay.example.com --to relay:8080
+    volumes: [caddy-data:/data]
+    depends_on: [relay]
+volumes: { relay-data: {}, caddy-data: {} }
+secrets:
+  wb_setup_secret: { file: ./wb_setup_secret.txt }

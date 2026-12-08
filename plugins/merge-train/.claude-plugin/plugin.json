@@ -1,6 +1,6 @@
 {
   "name": "merge-train",
-  "version": "0.3.2",
+  "version": "0.4.1",
   "description": "Adopt or upgrade a merge train in a GitHub repo: stack many PRs into one train PR, run CI once, then squash-merge them one by one.",
   "author": {
     "name": "fantasywind"

@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["@cloudflare/workers-types"]
+  },
+  "include": [
+    "src/core",
+    "src/http",
+    "src/cloudflare",
+    "test/workers",
+    "test/support",
+    "vitest.workers.config.ts",
+    "../node_modules/@cloudflare/vitest-plugin/types/cloudflare-test.d.ts"
+  ],
+  "exclude": ["src/node"]
+}

@@ -44,6 +44,8 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
 
     func deliver(_ notices: [Notice]) {
         guard !notices.isEmpty else { return }
+        // a second instance run for measuring (shadow mode) must not toast what the real app already announces
+        guard ProcessInfo.processInfo.environment["WB_NO_NOTIFY"] != "1" else { return }
         guard isBundled else {
             notices.forEach { print("notify:", $0.title, "|", $0.body) }
             return

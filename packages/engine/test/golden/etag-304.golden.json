@@ -1,0 +1,1345 @@
+{
+  "handoff" : {
+    "backfilledAt" : "2027-01-15T08:01:30Z",
+    "deadRepos" : [
+
+    ],
+    "knownJobs" : [
+      {
+        "createdAt" : "2027-01-15T07:56:40Z",
+        "headBranch" : "feat-login",
+        "headSHA" : "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "id" : 1,
+        "labels" : [
+          "self-hosted",
+          "Linux",
+          "X64"
+        ],
+        "name" : "gate/test",
+        "repo" : {
+          "name" : "Widget",
+          "owner" : "Acme"
+        },
+        "runID" : 101,
+        "runnerName" : "runner-1",
+        "runNumber" : 25,
+        "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+        "startedAt" : "2027-01-15T07:58:00Z",
+        "status" : "in_progress",
+        "workflow" : "Required gates"
+      },
+      {
+        "createdAt" : "2027-01-15T07:56:40Z",
+        "headBranch" : "feat-login",
+        "headSHA" : "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "id" : 2,
+        "labels" : [
+          "self-hosted",
+          "Linux",
+          "X64"
+        ],
+        "name" : "gate/test",
+        "repo" : {
+          "name" : "Widget",
+          "owner" : "Acme"
+        },
+        "runID" : 102,
+        "runNumber" : 25,
+        "runURL" : "https://github.com/Acme/Widget/actions/runs/102",
+        "status" : "queued",
+        "workflow" : "Required gates"
+      }
+    ],
+    "listedAt" : {
+
+    },
+    "liveSummary" : {
+
+    },
+    "queueAskedAt" : {
+      "Acme/Widget" : "2027-01-15T08:01:30Z"
+    },
+    "runnerOrgsGone" : [
+
+    ],
+    "runnersAskedAt" : {
+      "Acme" : "2027-01-15T08:01:30Z"
+    },
+    "tracker" : {
+      "acks" : {
+
+      },
+      "failedJobs" : {
+
+      },
+      "firstSeen" : {
+        "101" : "2027-01-15T08:00:00Z"
+      },
+      "listedAt" : {
+        "acme/widget" : "2027-01-15T08:01:30Z"
+      },
+      "prSnapshots" : [
+
+      ],
+      "runs" : [
+        {
+          "branch" : "feat-login",
+          "createdAt" : "2027-01-15T07:55:00Z",
+          "event" : "pull_request",
+          "failedJobs" : [
+
+          ],
+          "headSha" : "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "id" : 101,
+          "pr" : 12,
+          "repo" : "Acme/Widget",
+          "status" : "in_progress",
+          "updatedAt" : "2027-01-15T07:59:50Z",
+          "url" : "https://github.com/Acme/Widget/actions/runs/101",
+          "workflow" : "Required gates"
+        }
+      ]
+    },
+    "trainAskedAt" : {
+
+    },
+    "view" : {
+      "closedPRs" : [
+
+      ],
+      "discoveredTrains" : [
+
+      ],
+      "graphqlRate" : {
+        "limit" : 5000,
+        "remaining" : 4900,
+        "resetAt" : "2027-01-15T08:30:00Z"
+      },
+      "knownArchs" : {
+        "Acme" : [
+          "x64"
+        ]
+      },
+      "lastOK" : "2027-01-15T08:01:30Z",
+      "nextInterval" : 15,
+      "polledAt" : "2027-01-15T08:01:30Z",
+      "queue" : {
+        "fetchedAt" : "2027-01-15T08:01:30Z",
+        "jobs" : [
+          {
+            "createdAt" : "2027-01-15T07:56:40Z",
+            "headBranch" : "feat-login",
+            "headSHA" : "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "id" : 2,
+            "labels" : [
+              "self-hosted",
+              "Linux",
+              "X64"
+            ],
+            "name" : "gate/test",
+            "repo" : {
+              "name" : "Widget",
+              "owner" : "Acme"
+            },
+            "runID" : 102,
+            "runNumber" : 25,
+            "runURL" : "https://github.com/Acme/Widget/actions/runs/102",
+            "status" : "queued",
+            "workflow" : "Required gates"
+          },
+          {
+            "createdAt" : "2027-01-15T07:56:40Z",
+            "headBranch" : "feat-login",
+            "headSHA" : "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "id" : 1,
+            "labels" : [
+              "self-hosted",
+              "Linux",
+              "X64"
+            ],
+            "name" : "gate/test",
+            "repo" : {
+              "name" : "Widget",
+              "owner" : "Acme"
+            },
+            "runID" : 101,
+            "runnerName" : "runner-1",
+            "runNumber" : 25,
+            "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+            "startedAt" : "2027-01-15T07:58:00Z",
+            "status" : "in_progress",
+            "workflow" : "Required gates"
+          }
+        ],
+        "runnerOrgsDenied" : [
+
+        ],
+        "runners" : [
+          {
+            "busy" : true,
+            "id" : 1,
+            "labels" : [
+              "self-hosted",
+              "Linux",
+              "X64"
+            ],
+            "name" : "runner-1",
+            "online" : true,
+            "org" : "Acme"
+          },
+          {
+            "busy" : false,
+            "id" : 2,
+            "labels" : [
+              "self-hosted",
+              "Linux",
+              "X64"
+            ],
+            "name" : "runner-2",
+            "online" : true,
+            "org" : "Acme"
+          }
+        ]
+      },
+      "quota" : {
+        "limit" : 5000,
+        "remaining" : 4890,
+        "resetAt" : "2027-01-15T08:30:00Z",
+        "usedThisHour" : 13
+      },
+      "quotaLow" : false,
+      "restRate" : {
+        "limit" : 5000,
+        "remaining" : 4890,
+        "resetAt" : "2027-01-15T08:30:00Z"
+      },
+      "runnerHistories" : [
+        {
+          "capacityEstimated" : false,
+          "counts" : [
+            {
+              "arch" : "x64",
+              "busy" : 1,
+              "online" : 2,
+              "ts" : "2027-01-15T08:00:00Z"
+            }
+          ],
+          "estimatedNow" : [
+
+          ],
+          "hiddenArchs" : [
+
+          ],
+          "jobs" : [
+            {
+              "branch" : "feat-login",
+              "id" : 1,
+              "jobName" : "gate/test",
+              "labels" : [
+                "self-hosted",
+                "Linux",
+                "X64"
+              ],
+              "queuedAt" : "2027-01-15T07:56:40Z",
+              "repo" : "Acme/Widget",
+              "runner" : "runner-1",
+              "startedAt" : "2027-01-15T07:58:00Z",
+              "workflow" : "Required gates"
+            },
+            {
+              "branch" : "feat-login",
+              "id" : 2,
+              "jobName" : "gate/test",
+              "labels" : [
+                "self-hosted",
+                "Linux",
+                "X64"
+              ],
+              "queuedAt" : "2027-01-15T07:56:40Z",
+              "repo" : "Acme/Widget",
+              "runner" : "",
+              "workflow" : "Required gates"
+            }
+          ],
+          "now" : "2027-01-15T08:01:30Z",
+          "org" : "Acme",
+          "util" : [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0.5
+          ]
+        }
+      ],
+      "snapshots" : [
+        {
+          "checks" : [
+            {
+              "name" : "build",
+              "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+              "startedAt" : "2027-01-15T07:58:00Z",
+              "status" : "run",
+              "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+              "workflow" : "CI"
+            },
+            {
+              "name" : "test",
+              "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+              "status" : "queue",
+              "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+              "workflow" : "CI"
+            }
+          ],
+          "comments" : [
+
+          ],
+          "committedAt" : "2027-01-15T07:50:00Z",
+          "fetchedAt" : "2027-01-15T08:01:30Z",
+          "headline" : "Fix the login redirect",
+          "headRef" : "feat-login",
+          "isDraft" : false,
+          "labels" : [
+
+          ],
+          "prOpen" : true,
+          "prTitle" : "Fix the login redirect",
+          "prURL" : "https://github.com/Acme/Widget/pull/12",
+          "sha" : "sha1",
+          "target" : {
+            "pr" : {
+              "_0" : {
+                "name" : "Widget",
+                "owner" : "Acme"
+              },
+              "_1" : 12
+            }
+          }
+        },
+        {
+          "checks" : [
+            {
+              "name" : "build",
+              "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+              "startedAt" : "2027-01-15T07:58:00Z",
+              "status" : "run",
+              "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+              "workflow" : "CI"
+            },
+            {
+              "name" : "test",
+              "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+              "status" : "queue",
+              "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+              "workflow" : "CI"
+            }
+          ],
+          "comments" : [
+
+          ],
+          "committedAt" : "2027-01-15T07:50:00Z",
+          "fetchedAt" : "2027-01-15T08:01:30Z",
+          "headline" : "Fix the login redirect",
+          "isDraft" : false,
+          "labels" : [
+
+          ],
+          "prOpen" : true,
+          "sha" : "sha1",
+          "target" : {
+            "branch" : {
+              "_0" : {
+                "name" : "Widget",
+                "owner" : "Acme"
+              },
+              "_1" : "feat-login"
+            }
+          }
+        }
+      ],
+      "trainData" : [
+
+      ],
+      "trainSnapshots" : [
+
+      ],
+      "waitState" : {
+        "pollInterval" : 15,
+        "prs" : [
+
+        ],
+        "rate" : {
+          "graphql" : {
+            "limit" : 5000,
+            "remaining" : 4900,
+            "resetAt" : "2027-01-15T08:30:00Z"
+          },
+          "rest" : {
+            "limit" : 5000,
+            "remaining" : 4890,
+            "resetAt" : "2027-01-15T08:30:00Z"
+          }
+        },
+        "runs" : [
+          {
+            "branch" : "feat-login",
+            "createdAt" : "2027-01-15T07:55:00Z",
+            "event" : "pull_request",
+            "failedJobs" : [
+
+            ],
+            "headSha" : "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "id" : 101,
+            "pr" : 12,
+            "repo" : "Acme/Widget",
+            "status" : "in_progress",
+            "updatedAt" : "2027-01-15T07:59:50Z",
+            "url" : "https://github.com/Acme/Widget/actions/runs/101",
+            "workflow" : "Required gates"
+          }
+        ],
+        "trains" : [
+
+        ],
+        "updatedAt" : "2027-01-15T08:01:30Z",
+        "version" : 1,
+        "waits" : [
+
+        ]
+      }
+    },
+    "waiterPolledAt" : "2027-01-15T08:01:30Z",
+    "waiters" : [
+
+    ]
+  },
+  "rounds" : [
+    {
+      "at" : "2027-01-15T08:00:00Z",
+      "events" : [
+
+      ],
+      "nextInterval" : 15,
+      "requests" : [
+        "GET /orgs/Acme/actions/runners?per_page=100",
+        "GET /repos/Acme/Widget/actions/runs/101/jobs?per_page=100",
+        "GET /repos/Acme/Widget/actions/runs/102/jobs?per_page=100",
+        "GET /repos/Acme/Widget/actions/runs?per_page=30",
+        "GET /repos/Acme/Widget/actions/runs?status=completed&per_page=100&created=%3E%3D2027-01-14T05:00:00Z",
+        "GET /repos/Acme/Widget/actions/runs?status=in_progress&per_page=30",
+        "GET /repos/Acme/Widget/actions/runs?status=queued&per_page=30",
+        "GET /repos/Acme/Widget/contents/.github/merge-train.json",
+        "POST /graphql\nquery { t0: repository(owner: \"Acme\", name: \"Widget\") { pullRequest(number: 12) {\n  title url state isDraft headRefName labels(first: 10) { nodes { name } }\n  comments(last: 5) { nodes { body createdAt } }\n  commits(last: 1) { nodes { commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } }\nt1: repository(owner: \"Acme\", name: \"Widget\") { ref(qualifiedName: \"refs/heads/feat-login\") { target { ... on Commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } rateLimit { cost remaining limit resetAt } }"
+      ],
+      "usage" : {
+        "graphqlPointsHour" : 1,
+        "restCallsHour" : 6
+      },
+      "view" : {
+        "closedPRs" : [
+
+        ],
+        "discoveredTrains" : [
+
+        ],
+        "graphqlRate" : {
+          "limit" : 5000,
+          "remaining" : 4900,
+          "resetAt" : "2027-01-15T08:30:00Z"
+        },
+        "knownArchs" : {
+          "Acme" : [
+            "x64"
+          ]
+        },
+        "lastOK" : "2027-01-15T08:00:00Z",
+        "nextInterval" : 15,
+        "polledAt" : "2027-01-15T08:00:00Z",
+        "queue" : {
+          "fetchedAt" : "2027-01-15T08:00:00Z",
+          "jobs" : [
+            {
+              "createdAt" : "2027-01-15T07:56:40Z",
+              "headBranch" : "feat-login",
+              "headSHA" : "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "id" : 2,
+              "labels" : [
+                "self-hosted",
+                "Linux",
+                "X64"
+              ],
+              "name" : "gate/test",
+              "repo" : {
+                "name" : "Widget",
+                "owner" : "Acme"
+              },
+              "runID" : 102,
+              "runNumber" : 25,
+              "runURL" : "https://github.com/Acme/Widget/actions/runs/102",
+              "status" : "queued",
+              "workflow" : "Required gates"
+            },
+            {
+              "createdAt" : "2027-01-15T07:56:40Z",
+              "headBranch" : "feat-login",
+              "headSHA" : "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "id" : 1,
+              "labels" : [
+                "self-hosted",
+                "Linux",
+                "X64"
+              ],
+              "name" : "gate/test",
+              "repo" : {
+                "name" : "Widget",
+                "owner" : "Acme"
+              },
+              "runID" : 101,
+              "runnerName" : "runner-1",
+              "runNumber" : 25,
+              "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+              "startedAt" : "2027-01-15T07:58:00Z",
+              "status" : "in_progress",
+              "workflow" : "Required gates"
+            }
+          ],
+          "runnerOrgsDenied" : [
+
+          ],
+          "runners" : [
+            {
+              "busy" : true,
+              "id" : 1,
+              "labels" : [
+                "self-hosted",
+                "Linux",
+                "X64"
+              ],
+              "name" : "runner-1",
+              "online" : true,
+              "org" : "Acme"
+            },
+            {
+              "busy" : false,
+              "id" : 2,
+              "labels" : [
+                "self-hosted",
+                "Linux",
+                "X64"
+              ],
+              "name" : "runner-2",
+              "online" : true,
+              "org" : "Acme"
+            }
+          ]
+        },
+        "quota" : {
+          "limit" : 5000,
+          "remaining" : 4890,
+          "resetAt" : "2027-01-15T08:30:00Z",
+          "usedThisHour" : 7
+        },
+        "quotaLow" : false,
+        "restRate" : {
+          "limit" : 5000,
+          "remaining" : 4890,
+          "resetAt" : "2027-01-15T08:30:00Z"
+        },
+        "runnerHistories" : [
+          {
+            "capacityEstimated" : false,
+            "counts" : [
+              {
+                "arch" : "x64",
+                "busy" : 1,
+                "online" : 2,
+                "ts" : "2027-01-15T08:00:00Z"
+              }
+            ],
+            "estimatedNow" : [
+
+            ],
+            "hiddenArchs" : [
+
+            ],
+            "jobs" : [
+              {
+                "branch" : "feat-login",
+                "id" : 1,
+                "jobName" : "gate/test",
+                "labels" : [
+                  "self-hosted",
+                  "Linux",
+                  "X64"
+                ],
+                "queuedAt" : "2027-01-15T07:56:40Z",
+                "repo" : "Acme/Widget",
+                "runner" : "runner-1",
+                "startedAt" : "2027-01-15T07:58:00Z",
+                "workflow" : "Required gates"
+              },
+              {
+                "branch" : "feat-login",
+                "id" : 2,
+                "jobName" : "gate/test",
+                "labels" : [
+                  "self-hosted",
+                  "Linux",
+                  "X64"
+                ],
+                "queuedAt" : "2027-01-15T07:56:40Z",
+                "repo" : "Acme/Widget",
+                "runner" : "",
+                "workflow" : "Required gates"
+              }
+            ],
+            "now" : "2027-01-15T08:00:00Z",
+            "org" : "Acme",
+            "util" : [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          }
+        ],
+        "snapshots" : [
+          {
+            "checks" : [
+              {
+                "name" : "build",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "startedAt" : "2027-01-15T07:58:00Z",
+                "status" : "run",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              },
+              {
+                "name" : "test",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "status" : "queue",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              }
+            ],
+            "comments" : [
+
+            ],
+            "committedAt" : "2027-01-15T07:50:00Z",
+            "fetchedAt" : "2027-01-15T08:00:00Z",
+            "headline" : "Fix the login redirect",
+            "headRef" : "feat-login",
+            "isDraft" : false,
+            "labels" : [
+
+            ],
+            "prOpen" : true,
+            "prTitle" : "Fix the login redirect",
+            "prURL" : "https://github.com/Acme/Widget/pull/12",
+            "sha" : "sha1",
+            "target" : {
+              "pr" : {
+                "_0" : {
+                  "name" : "Widget",
+                  "owner" : "Acme"
+                },
+                "_1" : 12
+              }
+            }
+          },
+          {
+            "checks" : [
+              {
+                "name" : "build",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "startedAt" : "2027-01-15T07:58:00Z",
+                "status" : "run",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              },
+              {
+                "name" : "test",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "status" : "queue",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              }
+            ],
+            "comments" : [
+
+            ],
+            "committedAt" : "2027-01-15T07:50:00Z",
+            "fetchedAt" : "2027-01-15T08:00:00Z",
+            "headline" : "Fix the login redirect",
+            "isDraft" : false,
+            "labels" : [
+
+            ],
+            "prOpen" : true,
+            "sha" : "sha1",
+            "target" : {
+              "branch" : {
+                "_0" : {
+                  "name" : "Widget",
+                  "owner" : "Acme"
+                },
+                "_1" : "feat-login"
+              }
+            }
+          }
+        ],
+        "trainData" : [
+
+        ],
+        "trainSnapshots" : [
+
+        ],
+        "waitState" : {
+          "pollInterval" : 15,
+          "prs" : [
+
+          ],
+          "rate" : {
+            "graphql" : {
+              "limit" : 5000,
+              "remaining" : 4900,
+              "resetAt" : "2027-01-15T08:30:00Z"
+            },
+            "rest" : {
+              "limit" : 5000,
+              "remaining" : 4890,
+              "resetAt" : "2027-01-15T08:30:00Z"
+            }
+          },
+          "runs" : [
+            {
+              "branch" : "feat-login",
+              "createdAt" : "2027-01-15T07:55:00Z",
+              "event" : "pull_request",
+              "failedJobs" : [
+
+              ],
+              "headSha" : "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "id" : 101,
+              "pr" : 12,
+              "repo" : "Acme/Widget",
+              "status" : "in_progress",
+              "updatedAt" : "2027-01-15T07:59:50Z",
+              "url" : "https://github.com/Acme/Widget/actions/runs/101",
+              "workflow" : "Required gates"
+            }
+          ],
+          "trains" : [
+
+          ],
+          "updatedAt" : "2027-01-15T08:00:00Z",
+          "version" : 1,
+          "waits" : [
+
+          ]
+        }
+      }
+    },
+    {
+      "at" : "2027-01-15T08:01:30Z",
+      "events" : [
+
+      ],
+      "nextInterval" : 15,
+      "requests" : [
+        "GET /orgs/Acme/actions/runners?per_page=100",
+        "GET /repos/Acme/Widget/actions/runs/101/jobs?per_page=100",
+        "GET /repos/Acme/Widget/actions/runs/102/jobs?per_page=100",
+        "GET /repos/Acme/Widget/actions/runs?per_page=30 [if-none-match]",
+        "GET /repos/Acme/Widget/actions/runs?status=completed&per_page=100&created=%3E%3D2027-01-14T05:01:30Z",
+        "GET /repos/Acme/Widget/actions/runs?status=in_progress&per_page=30",
+        "GET /repos/Acme/Widget/actions/runs?status=queued&per_page=30",
+        "POST /graphql\nquery { t0: repository(owner: \"Acme\", name: \"Widget\") { pullRequest(number: 12) {\n  title url state isDraft headRefName labels(first: 10) { nodes { name } }\n  comments(last: 5) { nodes { body createdAt } }\n  commits(last: 1) { nodes { commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } }\nt1: repository(owner: \"Acme\", name: \"Widget\") { ref(qualifiedName: \"refs/heads/feat-login\") { target { ... on Commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } rateLimit { cost remaining limit resetAt } }"
+      ],
+      "usage" : {
+        "graphqlPointsHour" : 2,
+        "restCallsHour" : 11
+      },
+      "view" : {
+        "closedPRs" : [
+
+        ],
+        "discoveredTrains" : [
+
+        ],
+        "graphqlRate" : {
+          "limit" : 5000,
+          "remaining" : 4900,
+          "resetAt" : "2027-01-15T08:30:00Z"
+        },
+        "knownArchs" : {
+          "Acme" : [
+            "x64"
+          ]
+        },
+        "lastOK" : "2027-01-15T08:01:30Z",
+        "nextInterval" : 15,
+        "polledAt" : "2027-01-15T08:01:30Z",
+        "queue" : {
+          "fetchedAt" : "2027-01-15T08:01:30Z",
+          "jobs" : [
+            {
+              "createdAt" : "2027-01-15T07:56:40Z",
+              "headBranch" : "feat-login",
+              "headSHA" : "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "id" : 2,
+              "labels" : [
+                "self-hosted",
+                "Linux",
+                "X64"
+              ],
+              "name" : "gate/test",
+              "repo" : {
+                "name" : "Widget",
+                "owner" : "Acme"
+              },
+              "runID" : 102,
+              "runNumber" : 25,
+              "runURL" : "https://github.com/Acme/Widget/actions/runs/102",
+              "status" : "queued",
+              "workflow" : "Required gates"
+            },
+            {
+              "createdAt" : "2027-01-15T07:56:40Z",
+              "headBranch" : "feat-login",
+              "headSHA" : "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "id" : 1,
+              "labels" : [
+                "self-hosted",
+                "Linux",
+                "X64"
+              ],
+              "name" : "gate/test",
+              "repo" : {
+                "name" : "Widget",
+                "owner" : "Acme"
+              },
+              "runID" : 101,
+              "runnerName" : "runner-1",
+              "runNumber" : 25,
+              "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+              "startedAt" : "2027-01-15T07:58:00Z",
+              "status" : "in_progress",
+              "workflow" : "Required gates"
+            }
+          ],
+          "runnerOrgsDenied" : [
+
+          ],
+          "runners" : [
+            {
+              "busy" : true,
+              "id" : 1,
+              "labels" : [
+                "self-hosted",
+                "Linux",
+                "X64"
+              ],
+              "name" : "runner-1",
+              "online" : true,
+              "org" : "Acme"
+            },
+            {
+              "busy" : false,
+              "id" : 2,
+              "labels" : [
+                "self-hosted",
+                "Linux",
+                "X64"
+              ],
+              "name" : "runner-2",
+              "online" : true,
+              "org" : "Acme"
+            }
+          ]
+        },
+        "quota" : {
+          "limit" : 5000,
+          "remaining" : 4890,
+          "resetAt" : "2027-01-15T08:30:00Z",
+          "usedThisHour" : 13
+        },
+        "quotaLow" : false,
+        "restRate" : {
+          "limit" : 5000,
+          "remaining" : 4890,
+          "resetAt" : "2027-01-15T08:30:00Z"
+        },
+        "runnerHistories" : [
+          {
+            "capacityEstimated" : false,
+            "counts" : [
+              {
+                "arch" : "x64",
+                "busy" : 1,
+                "online" : 2,
+                "ts" : "2027-01-15T08:00:00Z"
+              }
+            ],
+            "estimatedNow" : [
+
+            ],
+            "hiddenArchs" : [
+
+            ],
+            "jobs" : [
+              {
+                "branch" : "feat-login",
+                "id" : 1,
+                "jobName" : "gate/test",
+                "labels" : [
+                  "self-hosted",
+                  "Linux",
+                  "X64"
+                ],
+                "queuedAt" : "2027-01-15T07:56:40Z",
+                "repo" : "Acme/Widget",
+                "runner" : "runner-1",
+                "startedAt" : "2027-01-15T07:58:00Z",
+                "workflow" : "Required gates"
+              },
+              {
+                "branch" : "feat-login",
+                "id" : 2,
+                "jobName" : "gate/test",
+                "labels" : [
+                  "self-hosted",
+                  "Linux",
+                  "X64"
+                ],
+                "queuedAt" : "2027-01-15T07:56:40Z",
+                "repo" : "Acme/Widget",
+                "runner" : "",
+                "workflow" : "Required gates"
+              }
+            ],
+            "now" : "2027-01-15T08:01:30Z",
+            "org" : "Acme",
+            "util" : [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              0.5
+            ]
+          }
+        ],
+        "snapshots" : [
+          {
+            "checks" : [
+              {
+                "name" : "build",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "startedAt" : "2027-01-15T07:58:00Z",
+                "status" : "run",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              },
+              {
+                "name" : "test",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "status" : "queue",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              }
+            ],
+            "comments" : [
+
+            ],
+            "committedAt" : "2027-01-15T07:50:00Z",
+            "fetchedAt" : "2027-01-15T08:01:30Z",
+            "headline" : "Fix the login redirect",
+            "headRef" : "feat-login",
+            "isDraft" : false,
+            "labels" : [
+
+            ],
+            "prOpen" : true,
+            "prTitle" : "Fix the login redirect",
+            "prURL" : "https://github.com/Acme/Widget/pull/12",
+            "sha" : "sha1",
+            "target" : {
+              "pr" : {
+                "_0" : {
+                  "name" : "Widget",
+                  "owner" : "Acme"
+                },
+                "_1" : 12
+              }
+            }
+          },
+          {
+            "checks" : [
+              {
+                "name" : "build",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "startedAt" : "2027-01-15T07:58:00Z",
+                "status" : "run",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              },
+              {
+                "name" : "test",
+                "runURL" : "https://github.com/Acme/Widget/actions/runs/101",
+                "status" : "queue",
+                "url" : "https://github.com/Acme/Widget/actions/runs/101/job/1",
+                "workflow" : "CI"
+              }
+            ],
+            "comments" : [
+
+            ],
+            "committedAt" : "2027-01-15T07:50:00Z",
+            "fetchedAt" : "2027-01-15T08:01:30Z",
+            "headline" : "Fix the login redirect",
+            "isDraft" : false,
+            "labels" : [
+
+            ],
+            "prOpen" : true,
+            "sha" : "sha1",
+            "target" : {
+              "branch" : {
+                "_0" : {
+                  "name" : "Widget",
+                  "owner" : "Acme"
+                },
+                "_1" : "feat-login"
+              }
+            }
+          }
+        ],
+        "trainData" : [
+
+        ],
+        "trainSnapshots" : [
+
+        ],
+        "waitState" : {
+          "pollInterval" : 15,
+          "prs" : [
+
+          ],
+          "rate" : {
+            "graphql" : {
+              "limit" : 5000,
+              "remaining" : 4900,
+              "resetAt" : "2027-01-15T08:30:00Z"
+            },
+            "rest" : {
+              "limit" : 5000,
+              "remaining" : 4890,
+              "resetAt" : "2027-01-15T08:30:00Z"
+            }
+          },
+          "runs" : [
+            {
+              "branch" : "feat-login",
+              "createdAt" : "2027-01-15T07:55:00Z",
+              "event" : "pull_request",
+              "failedJobs" : [
+
+              ],
+              "headSha" : "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "id" : 101,
+              "pr" : 12,
+              "repo" : "Acme/Widget",
+              "status" : "in_progress",
+              "updatedAt" : "2027-01-15T07:59:50Z",
+              "url" : "https://github.com/Acme/Widget/actions/runs/101",
+              "workflow" : "Required gates"
+            }
+          ],
+          "trains" : [
+
+          ],
+          "updatedAt" : "2027-01-15T08:01:30Z",
+          "version" : 1,
+          "waits" : [
+
+          ]
+        }
+      }
+    }
+  ],
+  "scenario" : "etag-304"
+}

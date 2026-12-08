@@ -3,11 +3,13 @@
 import AppKit
 import SwiftUI
 import WaitBoardCore
+import WaitBoardHost
 
 final class SettingsModel: ObservableObject {
     @Published var prefs: Prefs { didSet { if prefs != oldValue { onChange(prefs) } } }
     @Published var account = "…"
     @Published var notifyPermission: NotifyPermission = .unsupported
+    let relay = RelayModel()
 
     var onChange: (Prefs) -> Void = { _ in }
     var sessionInfo: () -> (total: Int, running: Int, versions: [String]) = { (0, 0, []) }
@@ -64,7 +66,7 @@ final class SettingsModel: ObservableObject {
 }
 
 enum SettingsTab: Int, CaseIterable {
-    case general, github, advanced
+    case general, github, devices, advanced
 
     static let width: CGFloat = 560
 
@@ -72,6 +74,7 @@ enum SettingsTab: Int, CaseIterable {
         switch self {
         case .general: return L("General")
         case .github: return "GitHub"
+        case .devices: return L("Devices")
         case .advanced: return L("Advanced")
         }
     }
@@ -79,6 +82,7 @@ enum SettingsTab: Int, CaseIterable {
         switch self {
         case .general: return "gearshape"
         case .github: return "chevron.left.forwardslash.chevron.right"
+        case .devices: return "laptopcomputer.and.iphone"
         case .advanced: return "slider.horizontal.3"
         }
     }
@@ -87,6 +91,7 @@ enum SettingsTab: Int, CaseIterable {
         switch self {
         case .general: return 840
         case .github: return 660
+        case .devices: return 700
         case .advanced: return 610
         }
     }
@@ -94,6 +99,7 @@ enum SettingsTab: Int, CaseIterable {
         switch self {
         case .general: return "general"
         case .github: return "github"
+        case .devices: return "devices"
         case .advanced: return "advanced"
         }
     }
@@ -102,6 +108,7 @@ enum SettingsTab: Int, CaseIterable {
         switch self {
         case .general: GeneralPage(model: model)
         case .github: GitHubPage(model: model)
+        case .devices: DevicesPage(model: model.relay)
         case .advanced: AdvancedPage(model: model)
         }
     }
@@ -153,9 +160,24 @@ final class SettingsWindow {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
                 let content = window.contentView?.frame.size ?? .zero
                 print("settings tab=\(SettingsTab.allCases[i].title) windowTitle=\(window.title) window=\(Int(window.frame.width))x\(Int(window.frame.height)) content=\(Int(content.width))x\(Int(content.height))")
+                if let dir = ProcessInfo.processInfo.environment["WB_SELFTEST_SHOTS"], let view = window.contentView {
+                    SelfTestShot.write(view, to: dir + "/settings-\(SettingsTab.allCases[i].rawValue).png")
+                }
                 visit(i + 1)
             }
         }
         visit(0)
+    }
+}
+
+/// `--selftest` with `WB_SELFTEST_SHOTS=<dir>`: a PNG of a view, drawn by the view itself (no screen recording permission involved).
+enum SelfTestShot {
+    static func write(_ view: NSView, to path: String) {
+        guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        guard let data = rep.representation(using: .png, properties: [:]) else { return }
+        try? FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+        try? data.write(to: URL(fileURLWithPath: path))
+        print("shot \(path)")
     }
 }

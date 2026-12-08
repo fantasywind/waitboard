@@ -1,0 +1,516 @@
+{
+  "suite": "v1",
+  "cases": [
+    {
+      "name": "a wrap for the next epoch signed by a trusted owner is installed, with its chain digest and issuer",
+      "requirements": [
+        19
+      ],
+      "description": "the key, digest and issuer are those of the rotation",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 2,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "agent-vm",
+                  "role": "agent",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "vyv4zdkgvvtnbwur6bcmujqj2m",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "agent-vm"
+                    },
+                    "role": "agent",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AdMcZ3PT1RUBkTqn1_q1weLltY2bKBXClXCCEWukGI4FWfrYTeo0oRejDFGTm53wmZX_YThN6lK5fsK5nryJV4AXdXmfmhAPjrwcRswS0XiHNYkmKzT2xr5gwis1"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "4mykJhcFDleSpWqQ-a_MFTfdTyzMB0geFkPUslxUo9Ul3WPlHdqRuhq1fhEj3bYoamm63aYMx1ZHeU8IdlLwDA",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a"
+                }
+              ]
+            },
+            "wraps": {
+              "2": {
+                "epoch": 2,
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": "AUTcEIjp3lVblGz1kDTYUBexQeRPk7sazxh7cFgviO0Zn9987_5ipW_fBBNFUQglgGTEJ6A_9bBjirkVD3eCKR6CQ_5JPmm4iH_c01VWGtDZ0nxCXm9RUnQFtEYn",
+                "signer": "2tei6gypxc7gdeehpngbuzzi6a",
+                "sig": "kjkv13o8YwbWfNHpEQxGPp9IcsjyFDBtxTHWCDfz6zx-5kWUCmTpIsuHDTxHQPmtj6bVyh586tYSaDGhBQ5wAw",
+                "revoked": "kxv7oiqvfyl74jolh4a7olac2y",
+                "chain": {
+                  "prev": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg",
+                  "revokedSet": [
+                    "kxv7oiqvfyl74jolh4a7olac2y"
+                  ]
+                }
+              }
+            }
+          },
+          "steps": [
+            {
+              "op": "refreshVault",
+              "report": [
+                "epoch",
+                "key",
+                "digest",
+                "issuer",
+                "chainRevoked"
+              ]
+            },
+            {
+              "op": "report",
+              "report": [
+                "trustRecord"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "epoch": 2,
+                "key": "f51b465ed06783fa55d4746a7d96fde9da462b651af95196b97e07834219dc9d",
+                "digest": "227c3f5abea751d063be7ca65c0dd301dfd859591b36f99a11cf6ef6da871b96",
+                "issuer": "2tei6gypxc7gdeehpngbuzzi6a",
+                "chainRevoked": [
+                  "kxv7oiqvfyl74jolh4a7olac2y"
+                ]
+              },
+              {
+                "ok": true,
+                "trustRecord": {
+                  "revoked": [
+                    "kxv7oiqvfyl74jolh4a7olac2y"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a device that was offline catches up one epoch at a time",
+      "requirements": [
+        19
+      ],
+      "description": "each wrap chains to the digest of the epoch before",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 3,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "agent-vm",
+                  "role": "agent",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "vyv4zdkgvvtnbwur6bcmujqj2m",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "agent-vm"
+                    },
+                    "role": "agent",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AdMcZ3PT1RUBkTqn1_q1weLltY2bKBXClXCCEWukGI4FWfrYTeo0oRejDFGTm53wmZX_YThN6lK5fsK5nryJV4AXdXmfmhAPjrwcRswS0XiHNYkmKzT2xr5gwis1"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "4mykJhcFDleSpWqQ-a_MFTfdTyzMB0geFkPUslxUo9Ul3WPlHdqRuhq1fhEj3bYoamm63aYMx1ZHeU8IdlLwDA",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a"
+                }
+              ]
+            },
+            "wraps": {
+              "2": {
+                "epoch": 2,
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": "AWs88I7Vd-Wvs7zOr_Zc6jzXynNqGKI4YTrX5BjvG813Ip9AKzIB0axgZli47MRR5413rFXBbYN0mAwmf89aCYOf7rSOXg1eb-RCrgU_vo49H2RvFAzPbEF9_we7",
+                "signer": "2tei6gypxc7gdeehpngbuzzi6a",
+                "sig": "VHN276sP8RFcgS6rBwBKxcmxYRYlRhfQrrlJHAH2DHQTlsShUYHbNi7eK8o3d44ccXNG4nXGn34lT8Yk2COcBA",
+                "chain": {
+                  "prev": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg",
+                  "revokedSet": []
+                }
+              },
+              "3": {
+                "epoch": 3,
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": "AT0qyIAZgWT2tiZ34QM1-m4JgPIo_Km1JArrkaOp9xpwqZQrYzLxlJcSx8sso424wRK2kDEh9SZ-DsHKdL7uQpgWSm_HsLx8upg1GvD0qc3QGUsxRBdUBlZ7bgFX",
+                "signer": "2tei6gypxc7gdeehpngbuzzi6a",
+                "sig": "hsB_km-ueyRdmhxChsfhgK-KK7Ze6irSql1O57uGsUWg4yGsWy0qk5W0H60QMeDosxl9X6QaKX_eZLL9P70yBw",
+                "chain": {
+                  "prev": "u_kaxXIY8F7d__W0bglaXKUmJuqAJjKn4jt073piFdM",
+                  "revokedSet": []
+                }
+              }
+            }
+          },
+          "steps": [
+            {
+              "op": "refreshVault",
+              "report": [
+                "epoch",
+                "key"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "epoch": 3,
+                "key": "7395e4c2df8b72873c37b7c280631303df4b590c42b41c7c37226e439814cdb0"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "the previous epoch key is deleted from the store once the new one is installed",
+      "requirements": [
+        18,
+        19
+      ],
+      "description": "only the current epoch key is kept, also after a restart",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 2,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "agent-vm",
+                  "role": "agent",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "vyv4zdkgvvtnbwur6bcmujqj2m",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "agent-vm"
+                    },
+                    "role": "agent",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AdMcZ3PT1RUBkTqn1_q1weLltY2bKBXClXCCEWukGI4FWfrYTeo0oRejDFGTm53wmZX_YThN6lK5fsK5nryJV4AXdXmfmhAPjrwcRswS0XiHNYkmKzT2xr5gwis1"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "4mykJhcFDleSpWqQ-a_MFTfdTyzMB0geFkPUslxUo9Ul3WPlHdqRuhq1fhEj3bYoamm63aYMx1ZHeU8IdlLwDA",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a"
+                }
+              ]
+            },
+            "wraps": {
+              "2": {
+                "epoch": 2,
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": "AWs88I7Vd-Wvs7zOr_Zc6jzXynNqGKI4YTrX5BjvG813Ip9AKzIB0axgZli47MRR5413rFXBbYN0mAwmf89aCYOf7rSOXg1eb-RCrgU_vo49H2RvFAzPbEF9_we7",
+                "signer": "2tei6gypxc7gdeehpngbuzzi6a",
+                "sig": "VHN276sP8RFcgS6rBwBKxcmxYRYlRhfQrrlJHAH2DHQTlsShUYHbNi7eK8o3d44ccXNG4nXGn34lT8Yk2COcBA",
+                "chain": {
+                  "prev": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg",
+                  "revokedSet": []
+                }
+              }
+            }
+          },
+          "steps": [
+            {
+              "op": "report",
+              "report": [
+                "keyNames"
+              ]
+            },
+            {
+              "op": "refreshVault",
+              "report": [
+                "epoch",
+                "keyNames"
+              ]
+            },
+            {
+              "op": "restart"
+            },
+            {
+              "op": "report",
+              "report": [
+                "epoch",
+                "keyNames"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "keyNames": [
+                  "vault.key.1"
+                ]
+              },
+              {
+                "ok": true,
+                "epoch": 2,
+                "keyNames": [
+                  "vault.key.2"
+                ]
+              },
+              {
+                "ok": true
+              },
+              {
+                "ok": true,
+                "epoch": 2,
+                "keyNames": [
+                  "vault.key.2"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "nothing happens when the relay is at the epoch the device holds",
+      "requirements": [
+        19
+      ],
+      "description": "no wrap is asked for",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 1,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "agent-vm",
+                  "role": "agent",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "vyv4zdkgvvtnbwur6bcmujqj2m",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "agent-vm"
+                    },
+                    "role": "agent",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AdMcZ3PT1RUBkTqn1_q1weLltY2bKBXClXCCEWukGI4FWfrYTeo0oRejDFGTm53wmZX_YThN6lK5fsK5nryJV4AXdXmfmhAPjrwcRswS0XiHNYkmKzT2xr5gwis1"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "4mykJhcFDleSpWqQ-a_MFTfdTyzMB0geFkPUslxUo9Ul3WPlHdqRuhq1fhEj3bYoamm63aYMx1ZHeU8IdlLwDA",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a"
+                }
+              ]
+            },
+            "wraps": {}
+          },
+          "steps": [
+            {
+              "op": "refreshVault",
+              "report": [
+                "epoch",
+                "missedRotation"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "epoch": 1,
+                "missedRotation": false
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

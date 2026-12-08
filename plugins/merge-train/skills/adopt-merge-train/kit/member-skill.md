@@ -24,12 +24,14 @@ The train merges several PRs into one and runs full CI once.
    When a PR is dropped, the integrator uses this line to message your session; without it you only get a GitHub comment, which a session cannot receive.
 3. **Do not merge or deploy yourself.** The integrator assembles the train PR, runs CI, squash-merges your PR when green, pushes the deploy branch (if deploy is configured) and comments on your PR.
 4. **Do not push after boarding.** A push invalidates the train (the integrator sees the head changed) and it is rebuilt. If you must change something, push as usual; the next train carries the latest.
+   **The integrator may push to your branch.** If `autoResolve` is configured and your PR conflicts only in whitelisted files (lockfile, migration barrel, ledgers, notes), the integrator resolves it and pushes **one plain merge commit** (`chore(merge-train): auto-resolve <files> against <base>`) to your branch, either when it boards you or when you land (after the earlier members of the train are in `<base>`). It never rebases or force-pushes. A PR comment tells you when it did. **Before you change anything on a boarded branch, `git pull` first**; a push from a stale checkout is rejected, and any push voids the train anyway. Do not resolve those files yourself in the meantime.
 5. **Poll your own PR** for the result:
    ```bash
    gh pr view <N> --json state,labels,comments \
      -q '{state, labels: [.labels[].name], last: .comments[-1].body}'
    ```
    - `state == MERGED`: the comment reports the deploy result (when deploy is configured); verify your feature in the target environment and retire the branch.
+     With `deploy.pipeline` the first comment says the deploy is still running; a second comment `Deploy result of merge train #N` follows when it finishes (a ⚠️ one means the deploy failed and the integrator will look at it; the next train is held until then).
    - `<failedLabel>` appears: read the integrator's comment (conflicting files, failed assemble check or failed job) and **fix every related error, not only the one it names**:
      run the pre-board checks and the self-check again, and look for the same kind of mistake elsewhere in your diff.
      Then **push a new commit** and only after that
@@ -60,10 +62,12 @@ What `run` does:
 
 | State | Action |
 | --- | --- |
-| No open train, members exist | Merge members into the train branch in PR-number order (ancestry pre-check: a covered subset rides with its superset; conflicting members are dropped with a comment; anything beyond `maxMembers` waits for the next train). A PR re-labelled with the same head it was removed at is removed again; with `assembleChecks`, each merge is followed by the checks (see below). Then open the train PR |
+| No open train, members exist | Merge members into the train branch in PR-number order (a member whose branch contains commits of another open PR is removed with a comment naming that PR, and nothing is closed automatically; conflicting members are dropped with a comment, unless every conflicted file is whitelisted by `autoResolve`; a conflict, broken or deferred member does not use up a seat: members are tried until `maxMembers` have boarded or `maxMembers`*3 were tried, the rest wait for the next train). A PR re-labelled with the same head it was removed at is removed again; with `assembleChecks`, each merge is followed by the checks (see below). Then open the train PR |
 | Train CI running | Do nothing; invalidate early if a member pushed |
-| Train CI green | Confirm `<base>` and member heads did not move, then `gh pr merge --squash --match-head-commit` each member, verify `<base>` equals the train tip in content, push the deploy branch and wait for workflow and healthcheck (when deploy is configured), comment on every member, close the train |
-| Train CI red | Exit code 2 with the failed jobs printed. **Read the logs to decide which member caused it** and `drop` it; use `--bisect` only when you cannot tell |
+| Train CI green | Confirm `<base>` and member heads did not move (a head the integrator pushed itself is expected), then `gh pr merge --squash --match-head-commit` each member (a member GitHub reports as conflicting only in whitelisted files gets `<base>` merged into its branch first), verify `<base>` equals the train tip in content, push the deploy branch and wait for workflow and healthcheck (when deploy is configured), comment on every member, close the train. With `deploy.pipeline` it does not wait for the deploy: it closes the train, builds the next one in the same tick, and the next train lands only after the deploy succeeded |
+| Train CI red | Exit code 2 with the failed jobs printed. **Read the logs to decide which member caused it** and `drop` it, then run `run` again at once (it assembles the next train); use `--bisect` only when you cannot tell |
+
+Whenever a tick closes the train itself (a member pushed, the base moved, the only member failed, everything landed), it assembles the next train in the same tick. `status` also warns when a green train has not landed for `greenIdleMinutes` (default 20) or a red one has had no drop or bisect for `redIdleMinutes` (default 30), and `deploy.pipeline` adds a `Deploy:` line.
 
 To attribute a red run: check which member's diff (`gh pr diff <N> --name-only`) owns the failing test/lint file paths.
 If each member is fine alone but they fail together (schema files, migration number clashes), drop the higher-numbered PR and say so in the comment; when this keeps happening, add an `assembleChecks` command for that class of clash so the next train defers the latecomer automatically.
@@ -94,4 +98,6 @@ When the session column is `(unspecified)`, use `git worktree list` to match the
 - **`--match-head-commit`**: only the commit the train verified may be merged; a member pushed afterwards is rejected instead of landing unverified content.
 - **Invalidate when `<base>` moves**: the train verified "base + members"; if base changed the verification no longer holds. The one exception is base advancing only by the front members of this same train (resuming after an interrupted tick).
 - **Verify `<base>` equals the train tip after merging**: confirms what landed is what CI verified; if not, do not deploy.
+- **A member branch only ever receives the base**: GitHub merges the member's own head, so an auto-resolve has to be a merge commit on that branch; but an earlier member of the same train is not in the base yet, so a clash with it is resolved on the train branch; at landing time the member's whitelisted files take the content of its own merge commit on the train branch (what CI verified, without later members' lines).
+- **Pipelined deploy still gates landing**: closing the train early frees the lane, but the next squash-merge waits for the previous deploy and its healthcheck, so a failed deploy never gets built on top of.
 - **One train at a time**: makes `run` safe to call repeatedly; scheduled and manual runs do not fight.

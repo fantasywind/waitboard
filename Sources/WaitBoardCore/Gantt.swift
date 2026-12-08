@@ -3,7 +3,7 @@
 import Foundation
 
 /// A self-hosted job as the chart sees it: waiting (no `startedAt`), running (no `completedAt`) or finished.
-public struct GanttJob: Equatable, Identifiable {
+public struct GanttJob: Equatable, Identifiable, Codable {
     public let id: Int
     public let repo: String          // "owner/name"
     public let labels: [String]
@@ -32,7 +32,7 @@ public struct GanttJob: Equatable, Identifiable {
 }
 
 /// One reading of how many runners of an architecture were online, and how many of those were busy.
-public struct RunnerCountSample: Equatable {
+public struct RunnerCountSample: Equatable, Codable {
     public let ts: Date
     public let arch: String
     public let online: Int
@@ -41,7 +41,7 @@ public struct RunnerCountSample: Equatable {
 }
 
 /// Everything the chart and the panel's usage line need for one organization. Built by the engine after each poll.
-public struct RunnerHistory: Equatable {
+public struct RunnerHistory: Equatable, Codable {
     public var org: String
     public var jobs: [GanttJob]
     public var counts: [RunnerCountSample]
@@ -64,7 +64,7 @@ public struct RunnerHistory: Equatable {
 }
 
 /// Runners guessed for one architecture from the jobs seen: how many seem to exist and how many are running a job right now.
-public struct EstimatedCapacity: Equatable {
+public struct EstimatedCapacity: Equatable, Codable {
     public let arch: String
     public let total: Int
     public let busy: Int

@@ -1,0 +1,425 @@
+{
+  "suite": "v1",
+  "cases": [
+    {
+      "name": "a record of another version stops the session",
+      "requirements": [
+        13
+      ],
+      "description": "no migration: pair again",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "storeInit": {
+            "receiver": {
+              "version": 2,
+              "relayId": "a4dqobyha4dqobyha4dqobyha4",
+              "last": {},
+              "floor": {}
+            }
+          },
+          "steps": [],
+          "expect": {
+            "ok": false,
+            "error": "legacyReceiverRecord"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a record without a version stops the session",
+      "requirements": [
+        13
+      ],
+      "description": "the format before the ceilings were recorded",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "storeInit": {
+            "receiver": {
+              "relayId": "a4dqobyha4dqobyha4dqobyha4",
+              "last": {},
+              "floor": {}
+            }
+          },
+          "steps": [],
+          "expect": {
+            "ok": false,
+            "error": "legacyReceiverRecord"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a record that is not JSON stops the session",
+      "requirements": [
+        13
+      ],
+      "description": "the receiver would start with nothing to compare",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "storeInitRaw": {
+            "receiver": "not json"
+          },
+          "steps": [],
+          "expect": {
+            "ok": false,
+            "error": "corruptTrustRecord"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a stored lease epoch above 2^40 stops the session",
+      "requirements": [
+        12
+      ],
+      "description": "no honest receiver wrote it",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "storeInit": {
+            "receiver": {
+              "version": 3,
+              "relayId": "a4dqobyha4dqobyha4dqobyha4",
+              "last": {
+                "1": [
+                  1,
+                  2199023255552,
+                  1
+                ]
+              },
+              "floor": {}
+            }
+          },
+          "steps": [],
+          "expect": {
+            "ok": false,
+            "error": "legacyReceiverRecord"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a stored counter above 2^40 stops the session",
+      "requirements": [
+        12
+      ],
+      "description": "no honest receiver wrote it",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "storeInit": {
+            "receiver": {
+              "version": 3,
+              "relayId": "a4dqobyha4dqobyha4dqobyha4",
+              "last": {
+                "1": [
+                  1,
+                  1,
+                  2199023255552
+                ]
+              },
+              "floor": {}
+            }
+          },
+          "steps": [],
+          "expect": {
+            "ok": false,
+            "error": "legacyReceiverRecord"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a stored clock floor far beyond the clock plus 30 days stops the session",
+      "requirements": [
+        12
+      ],
+      "description": "loadSlack is 30 days; the floor is year 2096 so the case does not depend on the wall clock of the machine",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "storeInit": {
+            "receiver": {
+              "version": 3,
+              "relayId": "a4dqobyha4dqobyha4dqobyha4",
+              "last": {},
+              "floor": {
+                "1:4:2tei6gypxc7gdeehpngbuzzi6a": 4000000000000
+              }
+            }
+          },
+          "steps": [],
+          "expect": {
+            "ok": false,
+            "error": "legacyReceiverRecord"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a stored clock floor in the past is kept",
+      "requirements": [
+        12,
+        13
+      ],
+      "description": "a clock that was set back never lowers the floor",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "storeInit": {
+            "receiver": {
+              "version": 3,
+              "relayId": "a4dqobyha4dqobyha4dqobyha4",
+              "last": {},
+              "floor": {
+                "1:4:2tei6gypxc7gdeehpngbuzzi6a": 1774080000000
+              }
+            }
+          },
+          "steps": [
+            {
+              "op": "acceptNotOlder",
+              "header": {
+                "type": 4,
+                "vaultEpoch": 1,
+                "leaseEpoch": 1,
+                "seq": 1773216000000,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "epoch": 1
+            },
+            {
+              "op": "acceptNotOlder",
+              "header": {
+                "type": 4,
+                "vaultEpoch": 1,
+                "leaseEpoch": 1,
+                "seq": 1774080000000,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "epoch": 1
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": false,
+                "error": "staleSequence"
+              },
+              {
+                "ok": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a record for another relay is ignored",
+      "requirements": [
+        13
+      ],
+      "description": "the receiver starts empty",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "storeInit": {
+            "receiver": {
+              "version": 3,
+              "relayId": "other",
+              "last": {
+                "1": [
+                  1,
+                  9,
+                  9
+                ]
+              },
+              "floor": {}
+            }
+          },
+          "steps": [
+            {
+              "op": "check",
+              "header": {
+                "type": 1,
+                "vaultEpoch": 1,
+                "leaseEpoch": 1,
+                "seq": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a",
+              "trusted": [
+                "2tei6gypxc7gdeehpngbuzzi6a"
+              ],
+              "epoch": 1
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

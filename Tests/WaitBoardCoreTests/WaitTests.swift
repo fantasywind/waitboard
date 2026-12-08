@@ -1,5 +1,6 @@
 import XCTest
 @testable import WaitBoardCore
+@testable import WaitBoardHost
 
 final class WaitTests: XCTestCase {
     // MARK: arguments

@@ -1,0 +1,348 @@
+{
+  "suite": "v1",
+  "cases": [
+    {
+      "name": "the genesis digest",
+      "requirements": [
+        19
+      ],
+      "steps": [
+        {
+          "cmd": "vault.digest",
+          "relayId": "07070707070707070707070707070707",
+          "epoch": 1,
+          "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+          "revoked": null,
+          "revokedSet": [],
+          "expect": {
+            "ok": true,
+            "hex": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58"
+          }
+        }
+      ]
+    },
+    {
+      "name": "the digest of a rotation that revokes a device",
+      "requirements": [
+        19
+      ],
+      "steps": [
+        {
+          "cmd": "vault.digest",
+          "relayId": "07070707070707070707070707070707",
+          "epoch": 2,
+          "prev": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+          "revoked": "w7yuufmhzacizaoz4trxlm6qx4",
+          "revokedSet": [
+            "w7yuufmhzacizaoz4trxlm6qx4"
+          ],
+          "expect": {
+            "ok": true,
+            "hex": "fcf8861d121d229cd8ff6b1cf45f843bd839167af412ace1c1b9aaa448277e11"
+          }
+        }
+      ]
+    },
+    {
+      "name": "the revoked set is sorted and de-duplicated before it is hashed",
+      "requirements": [
+        19
+      ],
+      "steps": [
+        {
+          "cmd": "vault.digest",
+          "relayId": "07070707070707070707070707070707",
+          "epoch": 2,
+          "prev": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+          "revoked": "w7yuufmhzacizaoz4trxlm6qx4",
+          "revokedSet": [
+            "w7yuufmhzacizaoz4trxlm6qx4",
+            "w7yuufmhzacizaoz4trxlm6qx4"
+          ],
+          "expect": {
+            "ok": true,
+            "hex": "fcf8861d121d229cd8ff6b1cf45f843bd839167af412ace1c1b9aaa448277e11"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a previous digest of 31 bytes is refused",
+      "requirements": [
+        19
+      ],
+      "steps": [
+        {
+          "cmd": "vault.digest",
+          "relayId": "07070707070707070707070707070707",
+          "epoch": 2,
+          "prev": "00000000000000000000000000000000000000000000000000000000000000",
+          "revoked": null,
+          "revokedSet": [],
+          "expect": {
+            "ok": false,
+            "error": "unattested"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a revoked id that is not canonical is refused",
+      "requirements": [
+        19
+      ],
+      "steps": [
+        {
+          "cmd": "vault.digest",
+          "relayId": "07070707070707070707070707070707",
+          "epoch": 2,
+          "prev": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+          "revoked": "NOT-AN-ID",
+          "revokedSet": [],
+          "expect": {
+            "ok": false,
+            "error": "unattested"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a revoked set with a non-canonical id is refused",
+      "requirements": [
+        19
+      ],
+      "steps": [
+        {
+          "cmd": "vault.digest",
+          "relayId": "07070707070707070707070707070707",
+          "epoch": 2,
+          "prev": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+          "revoked": null,
+          "revokedSet": [
+            "zz"
+          ],
+          "expect": {
+            "ok": false,
+            "error": "unattested"
+          }
+        }
+      ]
+    },
+    {
+      "name": "the attestation message of the Swift rotation",
+      "requirements": [
+        19
+      ],
+      "steps": [
+        {
+          "cmd": "vault.attestation",
+          "relayId": "07070707070707070707070707070707",
+          "epoch": 2,
+          "recipientId": "w7yuufmhzacizaoz4trxlm6qx4",
+          "digest": "fcf8861d121d229cd8ff6b1cf45f843bd839167af412ace1c1b9aaa448277e11",
+          "wrap": "010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101",
+          "expect": {
+            "ok": true,
+            "hex": "57425641554c54320707070707070707070707070707070700000002b7f14a1587c8048c81d9e4e375b3d0bf9fa43c30d3f8d763ac2fedbb53f6a32275fa18cf31427436c7f5f107fa561640fcf8861d121d229cd8ff6b1cf45f843bd839167af412ace1c1b9aaa448277e11"
+          }
+        }
+      ]
+    },
+    {
+      "name": "an attestation over a digest of 31 bytes is refused",
+      "requirements": [
+        19
+      ],
+      "steps": [
+        {
+          "cmd": "vault.attestation",
+          "relayId": "07070707070707070707070707070707",
+          "epoch": 2,
+          "recipientId": "w7yuufmhzacizaoz4trxlm6qx4",
+          "digest": "f8861d121d229cd8ff6b1cf45f843bd839167af412ace1c1b9aaa448277e11",
+          "wrap": "010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101",
+          "expect": {
+            "ok": false,
+            "error": "unattested"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a 93 byte wrap opens for its recipient",
+      "requirements": [
+        19
+      ],
+      "steps": [
+        {
+          "cmd": "vault.unwrap",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "relayId": "07070707070707070707070707070707",
+          "epoch": 2,
+          "wrap": "017b0d47d93427f8311160781c7c733fd89f88970aef490d8aa0ee19a4cb8a1b144444444444444444444444447cfdbaa907f76c65715fa204dc6386ce1f03ef52bde38a48fe440c1602efd7f6fb6fe52fef528932e0ebdf1c7412ef21",
+          "expect": {
+            "ok": true,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a wrap for another epoch does not open",
+      "requirements": [
+        19
+      ],
+      "steps": [
+        {
+          "cmd": "vault.unwrap",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "relayId": "07070707070707070707070707070707",
+          "epoch": 3,
+          "wrap": "017b0d47d93427f8311160781c7c733fd89f88970aef490d8aa0ee19a4cb8a1b144444444444444444444444447cfdbaa907f76c65715fa204dc6386ce1f03ef52bde38a48fe440c1602efd7f6fb6fe52fef528932e0ebdf1c7412ef21",
+          "expect": {
+            "ok": false,
+            "error": "wrongRecipient"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a wrap for another relay does not open",
+      "requirements": [
+        19
+      ],
+      "steps": [
+        {
+          "cmd": "vault.unwrap",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "relayId": "08080808080808080808080808080808",
+          "epoch": 2,
+          "wrap": "017b0d47d93427f8311160781c7c733fd89f88970aef490d8aa0ee19a4cb8a1b144444444444444444444444447cfdbaa907f76c65715fa204dc6386ce1f03ef52bde38a48fe440c1602efd7f6fb6fe52fef528932e0ebdf1c7412ef21",
+          "expect": {
+            "ok": false,
+            "error": "wrongRecipient"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a wrap for another recipient does not open",
+      "requirements": [
+        19
+      ],
+      "steps": [
+        {
+          "cmd": "vault.unwrap",
+          "identity": {
+            "signSeed": "0404040404040404040404040404040404040404040404040404040404040404",
+            "kxSeed": "8484848484848484848484848484848484848484848484848484848484848484"
+          },
+          "relayId": "07070707070707070707070707070707",
+          "epoch": 2,
+          "wrap": "017b0d47d93427f8311160781c7c733fd89f88970aef490d8aa0ee19a4cb8a1b144444444444444444444444447cfdbaa907f76c65715fa204dc6386ce1f03ef52bde38a48fe440c1602efd7f6fb6fe52fef528932e0ebdf1c7412ef21",
+          "expect": {
+            "ok": false,
+            "error": "wrongRecipient"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a wrap of 92 bytes is badWrap",
+      "requirements": [
+        19
+      ],
+      "steps": [
+        {
+          "cmd": "vault.unwrap",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "relayId": "07070707070707070707070707070707",
+          "epoch": 2,
+          "wrap": "017b0d47d93427f8311160781c7c733fd89f88970aef490d8aa0ee19a4cb8a1b144444444444444444444444447cfdbaa907f76c65715fa204dc6386ce1f03ef52bde38a48fe440c1602efd7f6fb6fe52fef528932e0ebdf1c7412ef",
+          "expect": {
+            "ok": false,
+            "error": "badWrap"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a wrap of 94 bytes is badWrap",
+      "requirements": [
+        19
+      ],
+      "steps": [
+        {
+          "cmd": "vault.unwrap",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "relayId": "07070707070707070707070707070707",
+          "epoch": 2,
+          "wrap": "017b0d47d93427f8311160781c7c733fd89f88970aef490d8aa0ee19a4cb8a1b144444444444444444444444447cfdbaa907f76c65715fa204dc6386ce1f03ef52bde38a48fe440c1602efd7f6fb6fe52fef528932e0ebdf1c7412ef2100",
+          "expect": {
+            "ok": false,
+            "error": "badWrap"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a flipped wrap byte does not open",
+      "requirements": [
+        19
+      ],
+      "steps": [
+        {
+          "cmd": "vault.unwrap",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "relayId": "07070707070707070707070707070707",
+          "epoch": 2,
+          "wrap": "017b0d47d93427f8311160781c7c733fd89f88970aef490d8aa0ee19a4cb8a1b144444444444444444444444447cfdbaa907f76c65715fa204dc6386cf1f03ef52bde38a48fe440c1602efd7f6fb6fe52fef528932e0ebdf1c7412ef21",
+          "expect": {
+            "ok": false,
+            "error": "wrongRecipient"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a wrap with the wrong version byte is not a wrap",
+      "requirements": [
+        19
+      ],
+      "steps": [
+        {
+          "cmd": "vault.unwrap",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "relayId": "07070707070707070707070707070707",
+          "epoch": 2,
+          "wrap": "027b0d47d93427f8311160781c7c733fd89f88970aef490d8aa0ee19a4cb8a1b144444444444444444444444447cfdbaa907f76c65715fa204dc6386ce1f03ef52bde38a48fe440c1602efd7f6fb6fe52fef528932e0ebdf1c7412ef21",
+          "expect": {
+            "ok": false,
+            "error": "badWrap"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,4 +1,8 @@
 import XCTest
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 @testable import WaitBoardCore
 
 /// Answers by URL, so parallel requests do not depend on arrival order.

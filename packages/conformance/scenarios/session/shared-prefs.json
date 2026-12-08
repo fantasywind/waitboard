@@ -1,0 +1,993 @@
+{
+  "suite": "v1",
+  "cases": [
+    {
+      "name": "the first stamped copy is taken and remembered",
+      "requirements": [
+        9,
+        10
+      ],
+      "description": "the stamp is sealed in the body: revision, the writer's time, and the sender is the envelope's",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner",
+            "kxv7oiqvfyl74jolh4a7olac2y": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "steps": [
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAdTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAODsCoPVAWQujykbcQyv3CxENuyq7ZZKmdc236ZiLcoXjIID703oXyEb91Arj8J7UQvIBviSBxFoiT-n-9hrwTwEoRpStg8Fd3OwoBCDGuEw6vCwOeKK7q9ycihNOaa2DtFkKJI1U1B9BEWdQHGwrTXkIK69"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "result": "ok",
+                "n": 1,
+                "rev": 1,
+                "epoch": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "an older envelope of another owner is not taken back, with whatever relay version it comes",
+      "requirements": [
+        9,
+        10,
+        11
+      ],
+      "description": "freshness is the sealed stamp across senders; the per-sender counter alone would let A's old copy overwrite B's newer one",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner",
+            "kxv7oiqvfyl74jolh4a7olac2y": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "steps": [
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAdTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAJS3oOtnF3fUhN6qAQ8gqsXRSzWAp4dfOROd5D9EY0LUqqClN-PtxStN2lhxEm8WqKTDjkP7vkEoNq9_C2JRLaNwNISvr3r8nQ49Vmq_UOwgCRUQ98U10SNgU5Qi13yGYEkQZIDWQkOKBAKr_s3E2abRwcju"
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAVXr9yIVLhf-Jcs_AfcsAtYAAAGjGFxQAH2TUJy2ezttD9r5MQM_6l8R1EHKkDApFCnJVTkJ9gYa9QTKFP5F8hiaHYqeuzFZ1uGT7n3XM7pR4A7Nazv2gG-kvufuGhKD6VQoTegunXcpr0D5M8jOu8EBomLo0s-tJdqnrcu8FCQ7eqieesP-2_juLPkq"
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAdTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAGOcSSAHnVvM_5dkpvo72vurAwE7shWLXUXs259_kYhckTjJoEEhdG5-qZ2hfmLypVQFX2BsHGknX36awibHJ4946AGx9Ro3aIY8wSmdGLkr3Fq9Gh5Aq8IXrPo1H_LqvElRAIQf7Eg5nn01bzmdsN_upbSI"
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAABdTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAAGfQgO51zWbdXpmZaSg9zrV-htI8SfFJ60tjFRgGJMQ2BXjw5wzl18m8d7MKX18E3Uul_s_scJ9vs8ZukBCrN0PdHxBZdvwGxQF__x4L_inyKu-9OFLgALuJSM-D8t9nUCQM79pz0QPK2SeC-TSZsg50O_S"
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAABtTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAAxaxTqKUAlFGzsVaFMdKJO6qGAOlfCS-h1GFp5lG71BSCZOmYQePMlUgDmkzxsSHSznteRYfpwZZcsPD3tuvPaftNrPcU33a_af_YwJAes2XOxm2eCgCy3QFiGmgmmOgxe9qIAlIxwPLlyVu0_XxGcC9VhF"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "result": "ok",
+                "n": 1,
+                "rev": 1,
+                "epoch": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              {
+                "ok": true,
+                "result": "ok",
+                "n": 2,
+                "rev": 2,
+                "epoch": 1,
+                "sender": "kxv7oiqvfyl74jolh4a7olac2y"
+              },
+              {
+                "ok": true,
+                "result": "notNewer",
+                "n": 1,
+                "rev": 2,
+                "epoch": 1,
+                "sender": "kxv7oiqvfyl74jolh4a7olac2y"
+              },
+              {
+                "ok": true,
+                "result": "notNewer",
+                "n": 3,
+                "rev": 2,
+                "epoch": 1,
+                "sender": "kxv7oiqvfyl74jolh4a7olac2y"
+              },
+              {
+                "ok": true,
+                "result": "ok",
+                "n": 4,
+                "rev": 3,
+                "epoch": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "the same revision is settled by the writer's time, so every device reaches the same conclusion",
+      "requirements": [
+        9,
+        10,
+        11
+      ],
+      "description": "later time wins; an earlier one afterwards changes nothing",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner",
+            "kxv7oiqvfyl74jolh4a7olac2y": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "steps": [
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAdTIjxsPuL5hkId7TBpnKPAAAAGjGFxQALSKVoJnGNPcLVWTqPYjG2VnOJ74inwzEJG7IJlYSI89DkACHdTyFgKPyG_xGeJuRR0aGRm8FN2cwuCqLFqb9d5a3WcW7tdytncK_kswx-ZtcE-JvUT7IrIqL6pE3STO6yaEsTFhMi-AJpWgrjSKxRVlR6WM"
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAVXr9yIVLhf-Jcs_AfcsAtYAAAGjGFxQAGZTRlz5G3kROcnsrg1B9TnYPo77ZCdY2Au1GjCvyIa4qnC-XenjKbANRF4Z4ILZ4qdcbTQWC36ak5K6RPJMFLJDivcKaVU_SwFnkm0eRpfmCut23j9SnaKSZEE8q2dRUjPgmfSYNJMewMyVAyo11O3pYxUI"
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAtTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAPa2HKVVKvawopJWKoaQruO0_rQV3LGQ2OmXmcmoM7vPATML8V-GH-AEMtyRmgBzqCo2dHYfFIW8h9ovIdIKjWWyEDy4qNNhY0hz_UP8xG9BOCDyZfnz4GT4lOVdq8KiMVHp3-HwzpIfNySjMUZpb-6IVt7c"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "result": "ok",
+                "n": 1,
+                "rev": 4,
+                "epoch": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              {
+                "ok": true,
+                "result": "ok",
+                "n": 2,
+                "rev": 4,
+                "epoch": 1,
+                "sender": "kxv7oiqvfyl74jolh4a7olac2y"
+              },
+              {
+                "ok": true,
+                "result": "notNewer",
+                "n": 3,
+                "rev": 4,
+                "epoch": 1,
+                "sender": "kxv7oiqvfyl74jolh4a7olac2y"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "the same revision and time is settled by the sender id",
+      "requirements": [
+        9,
+        10,
+        11
+      ],
+      "description": "the larger sender id wins, whichever arrives first",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner",
+            "kxv7oiqvfyl74jolh4a7olac2y": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "steps": [
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAdTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAINfdK4bdRuVrCiQ0PkwEairm-OUDoSXjIQJdlTtsLAWknZ6CNldtIeSdjS_KNgbXYfUjJzAsdmc1yPof1hs7l_ih6RL8DT7MwDgJk7nf_jy5Ygi9aRkG4TzWeqeYiC_J8oubdMC3WI2Mh7w2zrLi20VsT6R"
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAVXr9yIVLhf-Jcs_AfcsAtYAAAGjGFxQACJJVSB3VvwnzfLUoGRSmBrafcOWK51DF7k2QtUQbRPMWH8FHvsLfl_tmUpjdtAK2WHvZhmp1bpxeb2xvXqp0alyTWyu_qbYSgkDJIXrfXwouEf06uB50-v6tLOYMNohDpxIeDwrG8prqWpw2rO6qm8YOJfz"
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAtTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAEGhNbHFKA_8oxd9OBZkyL9me6C6AtF0eAXZXbMOb5LCIeXbPQRPXI4BbR3io8kJriyPOs5RE1fMibUlBb6egYeVuocZE_YAsJUOU97djDhfBblrvT57YYlukg7x0IP2qn_VRyVF6iQ2W6yPsUGL4OAWCcDk"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "result": "ok",
+                "n": 1,
+                "rev": 5,
+                "epoch": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              {
+                "ok": true,
+                "result": "ok",
+                "n": 2,
+                "rev": 5,
+                "epoch": 1,
+                "sender": "kxv7oiqvfyl74jolh4a7olac2y"
+              },
+              {
+                "ok": true,
+                "result": "notNewer",
+                "n": 3,
+                "rev": 5,
+                "epoch": 1,
+                "sender": "kxv7oiqvfyl74jolh4a7olac2y"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "the newest stamp survives a restart: an older revision stays refused and a newer one is taken",
+      "requirements": [
+        9,
+        12,
+        13
+      ],
+      "description": "the accepted stamp is persisted",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner",
+            "kxv7oiqvfyl74jolh4a7olac2y": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "steps": [
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAdTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAKx7KP2qDqVU1A66lcBrNYhId7TCFIFGVNFffGfjsA0McJ3T4fFkW0ABJt8KJfzBhRPbVud2jGnAZrALc0XiciSM4cetVOCI2mEXLXii8XSqz9b1jrQicjJfSyk1eMu2Iu-L5ajUx22uNOaujrBB9m-dGr7B"
+            },
+            {
+              "op": "restart"
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAVXr9yIVLhf-Jcs_AfcsAtYAAAGjGFxQACv4X-2WWRe18UFfKfcmKsLizN0pXN0dkCiVBGZu8gYA2NC9LKKSUzhDd4rs5Ir9-jGBi1EPrWTxepEpsrGBOLcHP8SH8DHMK-Hxrk_KvmrETmdULLlo3mm8KVH5YC4xXQdm0wl5JcEfNng1A0HXy4TSTtaY"
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAlXr9yIVLhf-Jcs_AfcsAtYAAAGjGFxQAEQdKaaY8qMWGufSFURgv0VDvc5jY_aTzPiNUjWT2K3Q8wrFgOHdiaoGXQL5A9chYNz794XXPYLeLCG_ZIMRTUniE7L0syaWEBQvhoH6rQVy9zC_N5fsPz8xZJsa3XOaKkIhEYfJsLUUmV1mvoBFeuuDWy4"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "result": "ok",
+                "n": 1,
+                "rev": 7,
+                "epoch": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              {
+                "ok": true
+              },
+              {
+                "ok": true,
+                "result": "notNewer",
+                "n": 2,
+                "rev": 7,
+                "epoch": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              {
+                "ok": true,
+                "result": "ok",
+                "n": 3,
+                "rev": 8,
+                "epoch": 1,
+                "sender": "kxv7oiqvfyl74jolh4a7olac2y"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a copy without a usable stamp is refused and nothing is remembered",
+      "requirements": [
+        9,
+        10
+      ],
+      "description": "revision 1...2^53-1 and a time in 0...2^53-1, both whole numbers",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner",
+            "kxv7oiqvfyl74jolh4a7olac2y": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "steps": [
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAdTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAICzFJvXCLgNjS8IsSOz3KUiN3BYQq7YB0jdI-hsnXiWxCn7RmxYZdgTbya91yghA2LLeI5JXKmx7uh73UoF1BVVSHtmeZT3V-vvfKuJ0wycQbNc6B7Yog"
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAtTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAI0UE4vtxaZnA5q0nLyuxMoM4BgOqP7R1DDhkhypsAdrBuAZv5oBCgBeAMNE0aZQufsa0Pe4WP8G15rTxboEgC_Y5wACpzNiGwFBgwSBwU9f0PYtPBHMtSV1KLGts9001UWDTqB0rcajHl4YPZFaZ8NV3Q"
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAA9TIjxsPuL5hkId7TBpnKPAAAAGjGFxQAAHuvCGZWyuzSrcp8ff4bdvjX0ca9pBOYvKjJGx5PZ0iIZeRiyteFJSiJRXWEAXMJcr19rF1kurTjfPGYA6vQNk16QMG5e7twwYdVYXFjlbwzcRkDJVzXBiaHSPx_TcIGQRmTpfAWGg9FPR_CnDDP8yKh7A"
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAABNTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAHWUC2RfaH9qT0SVvaeSA7mDbbqjrkWl_Rch0uigIX0cbjFYhY_Er0cyTmPOOgKgTnVZHMfGY8DFitVN2agmWEhvq9kKp4S_WSo220A5pO81uVTNr6ep18-NBdWhBJSiPvt5aRbmJfwPe2NK3j0PimQhaJyXbrObSSBjOBLc3IRzZA"
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAABdTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAE_5L9mPXe2ZqM0sescHISDu0QGiRZuEJS_W0K7dI-lbi1SeoVIuJcB-9yXH_5z3oceVoyOaB1KUY9BEAgKAi2eXDYbvP2G-CUcTW8q5bRau6OIlOCTKLSc44ZpvUIEgKYlpHjDajCh1B_RFR8a4f2JIkC3z"
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAABtTIjxsPuL5hkId7TBpnKPAAAAGjGFxQABY8AoO3rqyNuDW43ZR7w1yqlz4RqALihbUNBCtHmn6p7CKcSRst6akUII_z3i1fFFtNQJyjiqPHz0t5woDQO3Zh2cQHgoEK47ofsHYTJu-obbzLXI-mwbrZs_xulWImeACfa--3adgrhCvy3_lnbezH4Q2yvxGdtmcm8yQXz6Wsew"
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAB9TIjxsPuL5hkId7TBpnKPAAAAGjGFxQAAFn1WCWlDx6S0zKcMWvSL0Px7VsjvR1S_MbWR3lgoFg7xBBV8C_nRX6rrdpFmVQa_j7WUPuejNfqtFpjaX3pdovs4XBTIpgG3st-LHy-ZDR1W6dgrq5GA2ZhRt-tXIcMGM-1fxaYTETUp07QnCJ7N0dEQ"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "result": "rejected",
+                "rev": null
+              },
+              {
+                "ok": true,
+                "result": "rejected",
+                "rev": null
+              },
+              {
+                "ok": true,
+                "result": "rejected",
+                "rev": null
+              },
+              {
+                "ok": true,
+                "result": "rejected",
+                "rev": null
+              },
+              {
+                "ok": true,
+                "result": "rejected",
+                "rev": null
+              },
+              {
+                "ok": true,
+                "result": "rejected",
+                "rev": null
+              },
+              {
+                "ok": true,
+                "result": "ok",
+                "n": 1,
+                "rev": 1,
+                "epoch": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a write time more than a day ahead of the clock is refused",
+      "requirements": [
+        7,
+        10
+      ],
+      "description": "the stamp time follows the same skew rule as the envelope counter",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner",
+            "kxv7oiqvfyl74jolh4a7olac2y": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "steps": [
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAdTIjxsPuL5hkId7TBpnKPAAAAGjGFxQACE0ypAD7-pNRR0t1NX4PPSuy3AJ7wFGjspgYeKWy_Kq9_nsSMOB0bTzImSmrAyQ-ot2P0WRqMCcUenuoj2gs4LQip5HgpT3YzkYJ7kg1OLYTo2QOf4eI659XNfX8LUSy_xnImaS0MoSKs-Jl6p_d-qDbWAOZppH5VFK_H9osg"
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAtTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAB5ydxEf3bPkKEuwFHSDPIEAQ8hD6uMH8sxdW__UxcAE_oLLw8dPZDqUl2uywGKdUoB5LPKDyPBITtEYitnitXuGYIBFmzwCXP4Qv03tXaEJ-tAdtVHn3IhAQSyuHV4VOxojzxVNDoGRjTiJXS3vszGffnkAiLT2nPPyZDhenw"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "result": "rejected",
+                "rev": null
+              },
+              {
+                "ok": true,
+                "result": "ok",
+                "n": 1,
+                "rev": 1,
+                "epoch": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a device that was offline takes the newest copy however many writes it missed",
+      "requirements": [
+        9,
+        10
+      ],
+      "description": "owners are trusted: no revision jump is refused",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner",
+            "kxv7oiqvfyl74jolh4a7olac2y": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "steps": [
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAdTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAGFr-h4khQZ6rpmOrwa_2XSrg9HccGv4_LQHhZ_Yrv4Hl-Fn-UygPnSGIs3a2EEyW38Dq-aciBOOrypy05pyPzYnS1LUjgSImJ9g3t_lKUp_E_MEZmx4mfjmGks_25BJhnNjTmh9RP24FgNAoa52c3iJ46Hy"
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAVXr9yIVLhf-Jcs_AfcsAtYAAAGjGFxQAE69UHdbJy1zT3GFkR8y9cQJxRCBSQ7fvCPaN63sWsTiLcMNKuxu6Ox1zQkJxqd-U4wuziDXB6J2JUCtyNK9Cpcf-6ez3QynzkEU21icouZCC6vBUBimi28bqH8oxZWBjI-Hwnb9o-ds7HrpVlBK4UZWoW9jPQ"
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAtTIjxsPuL5hkId7TBpnKPAAAAGjGFxQADzBGoRPcED_B1m7kuOGW2oSPt76YOV2B2Gkr_DsO4yK9psMn3TVw753wDkKw330FYYZOVMu30jk3RP3Lso5PQcv1wFUXOITXCyRy1LIze9Jw9X_9GEesB0sHam3i9V_ZSY_-QemVIpbVNQaCIOsKGYsW1fsInpEPHeD"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "result": "ok",
+                "n": 1,
+                "rev": 1,
+                "epoch": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              {
+                "ok": true,
+                "result": "ok",
+                "n": 2,
+                "rev": 11,
+                "epoch": 1,
+                "sender": "kxv7oiqvfyl74jolh4a7olac2y"
+              },
+              {
+                "ok": true,
+                "result": "ok",
+                "n": 3,
+                "rev": 5000000,
+                "epoch": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a write time more than a day ahead of the clock is rejected",
+      "requirements": [
+        7,
+        10
+      ],
+      "description": "the stamp time follows the same skew rule as the envelope counter",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner",
+            "kxv7oiqvfyl74jolh4a7olac2y": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "steps": [
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAdTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAJBJpmxJCqR9coEyM40Bf-vtV__DK9ARZRTiD-86-Uaid63gaPLbDcmJCUsQhu_uO640d8wjODEkStKwiodCzD7TgEXv7ifhdm9a6Evj0-8XPovqE8eQcdb72QN_IxIJfKOnXyCNdsv_mo0FoLMDEj97gLaZZxlnzJLXTvUk6w"
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAtTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAC8TE8V3rKXPekTFNIGRwJrpxYz58QCsyudDkFWtO9AhAsqK_BlDcIkJ9v2TclAEOJatkQpmIcVKuSvYrGGJxYCbcuJFizqUiFQBiIOY8OCwDYupdKvZf5EKEH7Ky7Nenzo5gwA0LTEPaqh-xe_IESjmU1txJ80OEXDkZHYKLw"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "result": "rejected",
+                "rev": null
+              },
+              {
+                "ok": true,
+                "result": "ok",
+                "n": 1,
+                "rev": 1,
+                "epoch": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "the same counter again is a replay when no stamp is known",
+      "requirements": [
+        9,
+        11
+      ],
+      "description": "a counter already seen, with nothing recorded about the stamp, is not accepted a second time",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner",
+            "kxv7oiqvfyl74jolh4a7olac2y": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "steps": [
+            {
+              "op": "acceptNotOlder",
+              "header": {
+                "type": 6,
+                "vaultEpoch": 1,
+                "leaseEpoch": 1,
+                "seq": 7,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              "epoch": 1
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAB9TIjxsPuL5hkId7TBpnKPAAAAGjGFxQAKSCkFkh0XzzjYN6bDMsvl99dlh_pcP_3O3qw7lsggRJfGWTO90QWsBQCM9MR9H8TIiBDniSG4_DlN75wJP0w8eYCenQbIbdNaYHfd3Yyi44B_hU2xIhDkxc8j5_uos44QqIz2l__-J7hWdY2G66aXmoYNVx"
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAACNTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAN4DWUM-wayKULRUx2Q0WtjHgY3n2CFypP5ChJuwXPpnfU0hNWZRn9mjMfMMDFLvmJv8bCAOWHpqzgF_1bssYGE3SE6vDM-ClDPYj5MgT06bUB-2egQjXuDkgMz8IuFVPpvPK2U0EXjHUWn65idj9lVC3qJt"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true
+              },
+              {
+                "ok": true,
+                "result": "rejected",
+                "rev": null
+              },
+              {
+                "ok": true,
+                "result": "ok",
+                "n": 1,
+                "rev": 1,
+                "epoch": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "after a rotation a copy of the new epoch wins from revision 1, and the old epoch is not read at all",
+      "requirements": [
+        9,
+        18,
+        19
+      ],
+      "description": "the order starts with the epoch (revocation brings a rotation), so the accepted stamp is never cleared and never blocks",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner",
+            "kxv7oiqvfyl74jolh4a7olac2y": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 2,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "agent-vm",
+                  "role": "agent",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "vyv4zdkgvvtnbwur6bcmujqj2m",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "agent-vm"
+                    },
+                    "role": "agent",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AdMcZ3PT1RUBkTqn1_q1weLltY2bKBXClXCCEWukGI4FWfrYTeo0oRejDFGTm53wmZX_YThN6lK5fsK5nryJV4AXdXmfmhAPjrwcRswS0XiHNYkmKzT2xr5gwis1"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "4mykJhcFDleSpWqQ-a_MFTfdTyzMB0geFkPUslxUo9Ul3WPlHdqRuhq1fhEj3bYoamm63aYMx1ZHeU8IdlLwDA",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a"
+                }
+              ]
+            },
+            "wraps": {
+              "2": {
+                "epoch": 2,
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": "AWs88I7Vd-Wvs7zOr_Zc6jzXynNqGKI4YTrX5BjvG813Ip9AKzIB0axgZli47MRR5413rFXBbYN0mAwmf89aCYOf7rSOXg1eb-RCrgU_vo49H2RvFAzPbEF9_we7",
+                "signer": "2tei6gypxc7gdeehpngbuzzi6a",
+                "sig": "VHN276sP8RFcgS6rBwBKxcmxYRYlRhfQrrlJHAH2DHQTlsShUYHbNi7eK8o3d44ccXNG4nXGn34lT8Yk2COcBA",
+                "chain": {
+                  "prev": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg",
+                  "revokedSet": []
+                }
+              }
+            }
+          },
+          "steps": [
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAdTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAD07vf-l470uYsHAhXQZVGEQ7Gu6685jcD82CmLjg57HY8L9PwwuVpdVZPMohwdhl-2iSGgsQXaZxRCdKtl7YBjBrLaMsqGIaSpF3SzbILpB4Abnkyl-wdv-_9CUhe_n5hQ97_5UzBaAUZSjTmBMNc5SaBDj7Fs"
+            },
+            {
+              "op": "refreshVault",
+              "report": [
+                "epoch",
+                "key"
+              ]
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAtTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAEncZpiAbalmPmbQcY9uzJpvGQrYmOLKhKTLO6TSV2px1XKTaL8kyDgBEnHC1KzoRsEIUS0ha233XmdjSi6EDKMrD5IOmAl2wYGe-k712LUQqeHs3y0cwJhPjxpYUom23loaW2F4nXLvTT5gmf1nwK3_PEGuMLo"
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAACAAAAAAAAAAEAAAAAAAAAAVXr9yIVLhf-Jcs_AfcsAtYAAAGjGFxQACwQZmnM6KZcFzdQtFqu6JYcYUnPvNry7_bBkJ75G1PNO5wmBsPorGZiDYNcrGYc1kpAXAsyCEDYVzjltD40Abex8TH7LkFWtumvklzrKiYx6XiS133n-1tmCMnKvFGge7_FguxU3MvTkycCSuk87uxfz-qn"
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAACAAAAAAAAAAEAAAAAAAAAA9TIjxsPuL5hkId7TBpnKPAAAAGjGFxQALJ1FHzvAD9ZPSad0_XKYtrjpXoN8uwe5iBNQtxNmSvAx7FCi9ZWs-15e5d-aCdSwmIBP7ycm9RXv6uUZ3tbMKW2aAoYkFOJ1u0_9gkw6xVCFTxTtoOgPUNQRL7GtIXj1YG0q-qbmBrCtZmDsWahLaHC5LFA"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "result": "ok",
+                "n": 1,
+                "rev": 900,
+                "epoch": 1,
+                "sender": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              {
+                "ok": true,
+                "epoch": 2,
+                "key": "e3fdf9e1ac7d56a966548def955e77a342d6f300b2ef34c09f856a1ee13b67ec"
+              },
+              {
+                "ok": true,
+                "result": "unreadable",
+                "rev": 900,
+                "epoch": 1
+              },
+              {
+                "ok": true,
+                "result": "ok",
+                "n": 3,
+                "rev": 1,
+                "epoch": 2,
+                "sender": "kxv7oiqvfyl74jolh4a7olac2y"
+              },
+              {
+                "ok": true,
+                "result": "notNewer",
+                "rev": 1,
+                "epoch": 2,
+                "sender": "kxv7oiqvfyl74jolh4a7olac2y"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a stamped copy from a device that is not a trusted owner, or sealed for another object, is refused",
+      "requirements": [
+        9,
+        10
+      ],
+      "description": "the stamp does not replace the sender and object checks",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner",
+            "kxv7oiqvfyl74jolh4a7olac2y": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "steps": [
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAZZIOh_tivxFskIXdiOczzIAAAGjGFxQALW6KiFD7ZgPsXp4QRzfW1MhdLKKN2qxTctAlRPB93G50571ede8v2E3tPAnGLVKv1LOfet9nj2uIK43B9SmYYpMQK9a43eWi_yV_u-fWZPdVf2IFZ8VKvUfTm76BT7lmSsGq4mYVHgJZKhumqGL4zY1zQ"
+            },
+            {
+              "op": "openStampedPrefs",
+              "envelope": "V0JFMQEGAAAAAAABAAAAAAAAAAEAAAAAAAAAAdTIjxsPuL5hkId7TBpnKPAAAAGjGFxQAN6p6refdIPP4Vr0SwVWoMIQInl3cosrcWpcp-e2opVyLrDiJeWVoe0s0jgtGRmYcGY4nLekSrAG6c2T6xe5OqsfPC-BHXzW3Bp8mgd3hCl67vp20Rmg6rRGhJFaCrypKJ3wMnUeLNsNZNtVKax7CXeeYg"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "result": "unreadable",
+                "rev": null
+              },
+              {
+                "ok": true,
+                "result": "unreadable",
+                "rev": null
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

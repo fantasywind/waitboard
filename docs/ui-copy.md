@@ -44,7 +44,7 @@ The section has two kinds of rows. The status rows come first, one per merge tra
 
 ### Train status row / 列車狀態列
 
-Row: `tram.fill` icon, repo name, status line (up to two lines) `driver driving · stage · N waiting · N removed · Last release HH:mm`, `›`. Pop-up: repo and driver, the status line, `Train PR`, `Members` (merged ones marked), `Waiting PRs`, `Removed PRs`, release time and last activity, `Open train PR`. Click opens the train PR (or the repo's pull requests).
+Row: `list.bullet.indent` icon, repo name, status line (up to two lines) `driver driving · stage · N waiting · N removed · Last release HH:mm`, `›`. Pop-up: repo and driver, the status line, `Train PR`, `Members` (merged ones marked), `Waiting PRs`, `Removed PRs`, release time and last activity, `Open train PR`. Click opens the train PR (or the repo's pull requests).
 
 | Stage | English | 繁體中文 |
 | --- | --- | --- |

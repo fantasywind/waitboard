@@ -1,0 +1,3976 @@
+{
+  "base": 1800000000000,
+  "scenarios": [
+    {
+      "name": "nothing starts without notify me",
+      "steps": [
+        {
+          "at": 0,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": false,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "run"],
+                ["deploy-preview", "queue"]
+              ],
+              "etaSeconds": 600,
+              "prURL": "https://github.com/acme/api/pull/219"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": null
+        }
+      ]
+    },
+    {
+      "name": "one CI: start, hold, throttled update, update, its result stays five minutes, then the card ends",
+      "steps": [
+        {
+          "at": 0,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "run"],
+                ["deploy-preview", "queue"]
+              ],
+              "etaSeconds": 600,
+              "prURL": "https://github.com/acme/api/pull/219"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "start",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "running",
+                  "done": 1,
+                  "total": 3,
+                  "etaAt": 1800000600000,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219"
+                }
+              ],
+              "waiting": 1,
+              "fastestEtaAt": 1800000600000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000000000
+            }
+          }
+        },
+        {
+          "at": 15000,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "run"],
+                ["deploy-preview", "queue"]
+              ],
+              "etaSeconds": 585,
+              "prURL": "https://github.com/acme/api/pull/219"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": null
+        },
+        {
+          "at": 30000,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "pass"],
+                ["deploy-preview", "run"]
+              ],
+              "etaSeconds": 570,
+              "prURL": "https://github.com/acme/api/pull/219"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": null
+        },
+        {
+          "at": 60000,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "pass"],
+                ["deploy-preview", "run"]
+              ],
+              "etaSeconds": 540,
+              "prURL": "https://github.com/acme/api/pull/219"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "running",
+                  "done": 2,
+                  "total": 3,
+                  "etaAt": 1800000600000,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219"
+                }
+              ],
+              "waiting": 1,
+              "fastestEtaAt": 1800000600000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000060000
+            }
+          }
+        },
+        {
+          "at": 75000,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "pass"],
+                ["deploy-preview", "run"]
+              ],
+              "etaSeconds": 525,
+              "prURL": "https://github.com/acme/api/pull/219"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": null
+        },
+        {
+          "at": 90000,
+          "ci": [],
+          "train": [],
+          "results": [
+            {
+              "key": "A",
+              "outcome": "passed",
+              "failedNames": []
+            }
+          ],
+          "expect": null
+        },
+        {
+          "at": 120000,
+          "ci": [],
+          "train": [],
+          "results": [
+            {
+              "key": "A",
+              "outcome": "passed",
+              "failedNames": []
+            }
+          ],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "passed",
+                  "done": 3,
+                  "total": 3,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219",
+                  "finishedAt": 1800000090000
+                }
+              ],
+              "waiting": 0,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000120000
+            }
+          }
+        },
+        {
+          "at": 200000,
+          "ci": [],
+          "train": [],
+          "results": [
+            {
+              "key": "A",
+              "outcome": "passed",
+              "failedNames": []
+            }
+          ],
+          "expect": null
+        },
+        {
+          "at": 419000,
+          "ci": [],
+          "train": [],
+          "results": [
+            {
+              "key": "A",
+              "outcome": "passed",
+              "failedNames": []
+            }
+          ],
+          "expect": {
+            "stage": "end",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "passed",
+                  "done": 3,
+                  "total": 3,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219",
+                  "finishedAt": 1800000090000
+                }
+              ],
+              "waiting": 0,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000419000
+            }
+          }
+        },
+        {
+          "at": 420000,
+          "ci": [],
+          "train": [],
+          "results": [
+            {
+              "key": "A",
+              "outcome": "passed",
+              "failedNames": []
+            }
+          ],
+          "expect": null
+        }
+      ]
+    },
+    {
+      "name": "a failure goes first and stays five minutes, a finished CI stays too, the card ends with the last of them",
+      "steps": [
+        {
+          "at": 0,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "run"]
+              ],
+              "etaSeconds": 300,
+              "prURL": "https://github.com/acme/api/pull/219"
+            },
+            {
+              "id": "B",
+              "title": "web · #7",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "run"],
+                ["lint", "queue"]
+              ],
+              "etaSeconds": 120,
+              "prURL": "https://github.com/acme/web/pull/7"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "start",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "B",
+                  "repo": "web",
+                  "ref": "#7",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 2,
+                  "etaAt": 1800000120000,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/web/pull/7"
+                },
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "running",
+                  "done": 1,
+                  "total": 2,
+                  "etaAt": 1800000300000,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219"
+                }
+              ],
+              "waiting": 2,
+              "fastestEtaAt": 1800000120000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000000000
+            }
+          }
+        },
+        {
+          "at": 60000,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "fail",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "fail"]
+              ],
+              "prURL": "https://github.com/acme/api/pull/219"
+            },
+            {
+              "id": "B",
+              "title": "web · #7",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "run"],
+                ["lint", "queue"]
+              ],
+              "etaSeconds": 60,
+              "prURL": "https://github.com/acme/web/pull/7"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "failed",
+                  "done": 1,
+                  "total": 2,
+                  "failedName": "integration",
+                  "failedCount": 1,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219",
+                  "finishedAt": 1800000060000
+                },
+                {
+                  "rowId": "B",
+                  "repo": "web",
+                  "ref": "#7",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 2,
+                  "etaAt": 1800000120000,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/web/pull/7"
+                }
+              ],
+              "waiting": 1,
+              "fastestEtaAt": 1800000120000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000060000
+            }
+          }
+        },
+        {
+          "at": 120000,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "fail",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "fail"]
+              ],
+              "prURL": "https://github.com/acme/api/pull/219"
+            }
+          ],
+          "train": [],
+          "results": [
+            {
+              "key": "B",
+              "outcome": "passed",
+              "failedNames": []
+            }
+          ],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "failed",
+                  "done": 1,
+                  "total": 2,
+                  "failedName": "integration",
+                  "failedCount": 1,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219",
+                  "finishedAt": 1800000060000
+                },
+                {
+                  "rowId": "B",
+                  "repo": "web",
+                  "ref": "#7",
+                  "phase": "passed",
+                  "done": 2,
+                  "total": 2,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/web/pull/7",
+                  "finishedAt": 1800000120000
+                }
+              ],
+              "waiting": 0,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000120000
+            }
+          }
+        },
+        {
+          "at": 360000,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "fail",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "fail"]
+              ],
+              "prURL": "https://github.com/acme/api/pull/219"
+            }
+          ],
+          "train": [],
+          "results": [
+            {
+              "key": "B",
+              "outcome": "passed",
+              "failedNames": []
+            }
+          ],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "B",
+                  "repo": "web",
+                  "ref": "#7",
+                  "phase": "passed",
+                  "done": 2,
+                  "total": 2,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/web/pull/7",
+                  "finishedAt": 1800000120000
+                }
+              ],
+              "waiting": 0,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000360000
+            }
+          }
+        },
+        {
+          "at": 420000,
+          "ci": [],
+          "train": [],
+          "results": [
+            {
+              "key": "B",
+              "outcome": "passed",
+              "failedNames": []
+            }
+          ],
+          "expect": {
+            "stage": "end",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "B",
+                  "repo": "web",
+                  "ref": "#7",
+                  "phase": "passed",
+                  "done": 2,
+                  "total": 2,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/web/pull/7",
+                  "finishedAt": 1800000120000
+                }
+              ],
+              "waiting": 0,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000420000
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "four rows at most: the soonest first, one with no estimate after them, queued last; the rest are only counted",
+      "steps": [
+        {
+          "at": 0,
+          "ci": [
+            {
+              "id": "q1",
+              "title": "q1 · #1",
+              "tone": "queue",
+              "notifyOn": true,
+              "checks": [["build", "queue"]],
+              "runnerLabel": "x64",
+              "waitedSeconds": 100
+            },
+            {
+              "id": "r1",
+              "title": "r1 · #2",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["test", "run"]
+              ],
+              "etaSeconds": 300
+            },
+            {
+              "id": "r2",
+              "title": "r2 · #3",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["test", "run"]
+              ],
+              "etaSeconds": 120
+            },
+            {
+              "id": "r3",
+              "title": "r3 · #4",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["a", "pass"],
+                ["b", "pass"],
+                ["c", "run"],
+                ["d", "queue"],
+                ["e", "queue"]
+              ]
+            },
+            {
+              "id": "r4",
+              "title": "r4 · #5",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["test", "run"]
+              ],
+              "etaSeconds": 900
+            },
+            {
+              "id": "q2",
+              "title": "q2 · #6",
+              "tone": "queue",
+              "notifyOn": true,
+              "checks": [["build", "queue"]]
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "start",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "r2",
+                  "repo": "r2",
+                  "ref": "#3",
+                  "phase": "running",
+                  "done": 1,
+                  "total": 2,
+                  "etaAt": 1800000120000,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "r1",
+                  "repo": "r1",
+                  "ref": "#2",
+                  "phase": "running",
+                  "done": 1,
+                  "total": 2,
+                  "etaAt": 1800000300000,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "r4",
+                  "repo": "r4",
+                  "ref": "#5",
+                  "phase": "running",
+                  "done": 1,
+                  "total": 2,
+                  "etaAt": 1800000900000,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "r3",
+                  "repo": "r3",
+                  "ref": "#4",
+                  "phase": "running",
+                  "done": 2,
+                  "total": 5,
+                  "failedCount": 0,
+                  "train": false
+                }
+              ],
+              "waiting": 6,
+              "fastestEtaAt": 1800000120000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000000000
+            }
+          }
+        },
+        {
+          "at": 60000,
+          "ci": [
+            {
+              "id": "q1",
+              "title": "q1 · #1",
+              "tone": "queue",
+              "notifyOn": true,
+              "checks": [["build", "queue"]],
+              "runnerLabel": "x64",
+              "waitedSeconds": 160
+            },
+            {
+              "id": "r1",
+              "title": "r1 · #2",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["test", "run"]
+              ],
+              "etaSeconds": 240
+            },
+            {
+              "id": "r3",
+              "title": "r3 · #4",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["a", "pass"],
+                ["b", "pass"],
+                ["c", "run"],
+                ["d", "queue"],
+                ["e", "queue"]
+              ]
+            },
+            {
+              "id": "r4",
+              "title": "r4 · #5",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["test", "run"]
+              ],
+              "etaSeconds": 840
+            },
+            {
+              "id": "q2",
+              "title": "q2 · #6",
+              "tone": "queue",
+              "notifyOn": true,
+              "checks": [["build", "queue"]]
+            }
+          ],
+          "train": [],
+          "results": [
+            {
+              "key": "r2",
+              "outcome": "passed",
+              "failedNames": []
+            }
+          ],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "r1",
+                  "repo": "r1",
+                  "ref": "#2",
+                  "phase": "running",
+                  "done": 1,
+                  "total": 2,
+                  "etaAt": 1800000300000,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "r4",
+                  "repo": "r4",
+                  "ref": "#5",
+                  "phase": "running",
+                  "done": 1,
+                  "total": 2,
+                  "etaAt": 1800000900000,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "r3",
+                  "repo": "r3",
+                  "ref": "#4",
+                  "phase": "running",
+                  "done": 2,
+                  "total": 5,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "q1",
+                  "repo": "q1",
+                  "ref": "#1",
+                  "phase": "queued",
+                  "done": 0,
+                  "total": 1,
+                  "failedCount": 0,
+                  "runner": "x64",
+                  "queuedSince": 1799999880000,
+                  "train": false
+                }
+              ],
+              "waiting": 5,
+              "fastestEtaAt": 1800000300000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000060000
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a queued CI names the runner it waits for and how long, a train row and the PR link are carried",
+      "steps": [
+        {
+          "at": 0,
+          "ci": [
+            {
+              "id": "C1",
+              "title": "app · #3",
+              "tone": "queue",
+              "notifyOn": true,
+              "checks": [
+                ["build", "queue"],
+                ["test", "queue"]
+              ],
+              "runnerLabel": "ARM64",
+              "waitedSeconds": 250,
+              "prURL": "https://github.com/acme/app/pull/3"
+            },
+            {
+              "id": "C2",
+              "title": "svc · #9",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]]
+            },
+            {
+              "id": "C3",
+              "title": "lib · #1",
+              "tone": "queue",
+              "notifyOn": true,
+              "checks": [["build", "queue"]]
+            }
+          ],
+          "train": [
+            {
+              "id": "C1",
+              "position": "boarded"
+            },
+            {
+              "id": "C2",
+              "position": "removed"
+            }
+          ],
+          "results": [],
+          "expect": {
+            "stage": "start",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "C2",
+                  "repo": "svc",
+                  "ref": "#9",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "C3",
+                  "repo": "lib",
+                  "ref": "#1",
+                  "phase": "queued",
+                  "done": 0,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "C1",
+                  "repo": "app",
+                  "ref": "#3",
+                  "phase": "queued",
+                  "done": 0,
+                  "total": 2,
+                  "failedCount": 0,
+                  "runner": "ARM64",
+                  "queuedSince": 1799999760000,
+                  "train": true,
+                  "url": "https://github.com/acme/app/pull/3"
+                }
+              ],
+              "waiting": 3,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000000000
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a new CI joins the same card instead of starting another",
+      "steps": [
+        {
+          "at": 0,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "run"],
+                ["deploy-preview", "queue"]
+              ],
+              "etaSeconds": 600,
+              "prURL": "https://github.com/acme/api/pull/219"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "start",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "running",
+                  "done": 1,
+                  "total": 3,
+                  "etaAt": 1800000600000,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219"
+                }
+              ],
+              "waiting": 1,
+              "fastestEtaAt": 1800000600000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000000000
+            }
+          }
+        },
+        {
+          "at": 30000,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "run"],
+                ["deploy-preview", "queue"]
+              ],
+              "etaSeconds": 570,
+              "prURL": "https://github.com/acme/api/pull/219"
+            },
+            {
+              "id": "B",
+              "title": "web · #7",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 870,
+              "prURL": "https://github.com/acme/web/pull/7"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": null
+        },
+        {
+          "at": 60000,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "run"],
+                ["deploy-preview", "queue"]
+              ],
+              "etaSeconds": 540,
+              "prURL": "https://github.com/acme/api/pull/219"
+            },
+            {
+              "id": "B",
+              "title": "web · #7",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 840,
+              "prURL": "https://github.com/acme/web/pull/7"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "running",
+                  "done": 1,
+                  "total": 3,
+                  "etaAt": 1800000600000,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219"
+                },
+                {
+                  "rowId": "B",
+                  "repo": "web",
+                  "ref": "#7",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000900000,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/web/pull/7"
+                }
+              ],
+              "waiting": 2,
+              "fastestEtaAt": 1800000600000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000060000
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a CI that is over when first seen starts nothing",
+      "steps": [
+        {
+          "at": 0,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "pass",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["test", "pass"]
+              ]
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": null
+        },
+        {
+          "at": 1000,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "fail",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["test", "fail"]
+              ]
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": null
+        }
+      ]
+    },
+    {
+      "name": "a new holder carries on with the card of the previous one",
+      "steps": [
+        {
+          "at": 0,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "run"],
+                ["deploy-preview", "queue"]
+              ],
+              "etaSeconds": 600,
+              "prURL": "https://github.com/acme/api/pull/219"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "start",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "running",
+                  "done": 1,
+                  "total": 3,
+                  "etaAt": 1800000600000,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219"
+                }
+              ],
+              "waiting": 1,
+              "fastestEtaAt": 1800000600000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000000000
+            }
+          }
+        },
+        {
+          "at": 70000,
+          "handoffBefore": true,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "pass"],
+                ["deploy-preview", "run"]
+              ],
+              "etaSeconds": 530,
+              "prURL": "https://github.com/acme/api/pull/219"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "running",
+                  "done": 2,
+                  "total": 3,
+                  "etaAt": 1800000600000,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219"
+                }
+              ],
+              "waiting": 1,
+              "fastestEtaAt": 1800000600000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000070000
+            }
+          }
+        },
+        {
+          "at": 140000,
+          "ci": [],
+          "train": [],
+          "results": [
+            {
+              "key": "A",
+              "outcome": "passed",
+              "failedNames": []
+            }
+          ],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "passed",
+                  "done": 3,
+                  "total": 3,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219",
+                  "finishedAt": 1800000140000
+                }
+              ],
+              "waiting": 0,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000140000
+            }
+          }
+        },
+        {
+          "at": 440000,
+          "ci": [],
+          "train": [],
+          "results": [
+            {
+              "key": "A",
+              "outcome": "passed",
+              "failedNames": []
+            }
+          ],
+          "expect": {
+            "stage": "end",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "passed",
+                  "done": 3,
+                  "total": 3,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219",
+                  "finishedAt": 1800000140000
+                }
+              ],
+              "waiting": 0,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000440000
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a handoff after the end lets the next CI start a new card",
+      "steps": [
+        {
+          "at": 0,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "run"],
+                ["deploy-preview", "queue"]
+              ],
+              "etaSeconds": 600,
+              "prURL": "https://github.com/acme/api/pull/219"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "start",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "running",
+                  "done": 1,
+                  "total": 3,
+                  "etaAt": 1800000600000,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219"
+                }
+              ],
+              "waiting": 1,
+              "fastestEtaAt": 1800000600000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000000000
+            }
+          }
+        },
+        {
+          "at": 60000,
+          "ci": [],
+          "train": [],
+          "results": [
+            {
+              "key": "A",
+              "outcome": "passed",
+              "failedNames": []
+            }
+          ],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "passed",
+                  "done": 3,
+                  "total": 3,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219",
+                  "finishedAt": 1800000060000
+                }
+              ],
+              "waiting": 0,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000060000
+            }
+          }
+        },
+        {
+          "at": 360000,
+          "ci": [],
+          "train": [],
+          "results": [
+            {
+              "key": "A",
+              "outcome": "passed",
+              "failedNames": []
+            }
+          ],
+          "expect": {
+            "stage": "end",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "passed",
+                  "done": 3,
+                  "total": 3,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219",
+                  "finishedAt": 1800000060000
+                }
+              ],
+              "waiting": 0,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000360000
+            }
+          }
+        },
+        {
+          "at": 380000,
+          "handoffBefore": true,
+          "ci": [
+            {
+              "id": "B",
+              "title": "web · #7",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 580,
+              "prURL": "https://github.com/acme/web/pull/7"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "start",
+            "liveId": "live-mywpr23k",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "B",
+                  "repo": "web",
+                  "ref": "#7",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000960000,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/web/pull/7"
+                }
+              ],
+              "waiting": 1,
+              "fastestEtaAt": 1800000960000,
+              "startedAt": 1800000380000,
+              "updatedAt": 1800000380000
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a CI that left the board with a failed result closes as failed with its failed job",
+      "steps": [
+        {
+          "at": 0,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "run"],
+                ["deploy-preview", "queue"]
+              ],
+              "etaSeconds": 600,
+              "prURL": "https://github.com/acme/api/pull/219"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "start",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "running",
+                  "done": 1,
+                  "total": 3,
+                  "etaAt": 1800000600000,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219"
+                }
+              ],
+              "waiting": 1,
+              "fastestEtaAt": 1800000600000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000000000
+            }
+          }
+        },
+        {
+          "at": 60000,
+          "ci": [],
+          "train": [],
+          "results": [
+            {
+              "key": "A",
+              "outcome": "failed",
+              "failedNames": ["lint", "integration"]
+            }
+          ],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "failed",
+                  "done": 1,
+                  "total": 3,
+                  "failedCount": 2,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219",
+                  "failedName": "lint",
+                  "finishedAt": 1800000060000
+                }
+              ],
+              "waiting": 0,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000060000
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "long names and links are cut by bytes, a link that is too long is left out, a long id is shortened with its hash",
+      "steps": [
+        {
+          "at": 0,
+          "ci": [
+            {
+              "id": "L",
+              "title": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr · #999999999999999999999999999999",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "prURL": "https://github.com/acme/oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo/pull/1"
+            },
+            {
+              "id": "M",
+              "title": "測測測測測測測測測測測測測測測測測測測測 · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "prURL": "https://github.com/acme/m/pull/1"
+            },
+            {
+              "id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+              "title": "k · #2",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]]
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "start",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "L",
+                  "repo": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrr…",
+                  "ref": "#99999999999999999999…",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "M",
+                  "repo": "測測測測測測測測測…",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/m/pull/1"
+                },
+                {
+                  "rowId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx~ac246ad5",
+                  "repo": "k",
+                  "ref": "#2",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false
+                }
+              ],
+              "waiting": 3,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000000000
+            }
+          }
+        },
+        {
+          "at": 60000,
+          "ci": [
+            {
+              "id": "L",
+              "title": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr · #999999999999999999999999999999",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "prURL": "https://github.com/acme/oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo/pull/1"
+            },
+            {
+              "id": "M",
+              "title": "測測測測測測測測測測測測測測測測測測測測 · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "prURL": "https://github.com/acme/m/pull/1"
+            }
+          ],
+          "train": [],
+          "results": [
+            {
+              "key": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+              "outcome": "passed",
+              "failedNames": []
+            }
+          ],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "L",
+                  "repo": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrr…",
+                  "ref": "#99999999999999999999…",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "M",
+                  "repo": "測測測測測測測測測…",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/m/pull/1"
+                },
+                {
+                  "rowId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx~ac246ad5",
+                  "repo": "k",
+                  "ref": "#2",
+                  "phase": "passed",
+                  "done": 1,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false,
+                  "finishedAt": 1800000060000
+                }
+              ],
+              "waiting": 2,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000060000
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "an older handoff: the first card seen is continued with an update, never started",
+      "unknownHandoff": true,
+      "steps": [
+        {
+          "at": 0,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "run"],
+                ["deploy-preview", "queue"]
+              ],
+              "etaSeconds": 600,
+              "prURL": "https://github.com/acme/api/pull/219"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "running",
+                  "done": 1,
+                  "total": 3,
+                  "etaAt": 1800000600000,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219"
+                }
+              ],
+              "waiting": 1,
+              "fastestEtaAt": 1800000600000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000000000
+            }
+          }
+        },
+        {
+          "at": 30000,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "run"],
+                ["deploy-preview", "queue"]
+              ],
+              "etaSeconds": 570,
+              "prURL": "https://github.com/acme/api/pull/219"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": null
+        },
+        {
+          "at": 60000,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "pass"],
+                ["deploy-preview", "run"]
+              ],
+              "etaSeconds": 540,
+              "prURL": "https://github.com/acme/api/pull/219"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "running",
+                  "done": 2,
+                  "total": 3,
+                  "etaAt": 1800000600000,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219"
+                }
+              ],
+              "waiting": 1,
+              "fastestEtaAt": 1800000600000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000060000
+            }
+          }
+        },
+        {
+          "at": 120000,
+          "ci": [],
+          "train": [],
+          "results": [
+            {
+              "key": "A",
+              "outcome": "passed",
+              "failedNames": []
+            }
+          ],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "passed",
+                  "done": 3,
+                  "total": 3,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219",
+                  "finishedAt": 1800000120000
+                }
+              ],
+              "waiting": 0,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000120000
+            }
+          }
+        },
+        {
+          "at": 420000,
+          "ci": [],
+          "train": [],
+          "results": [
+            {
+              "key": "A",
+              "outcome": "passed",
+              "failedNames": []
+            }
+          ],
+          "expect": {
+            "stage": "end",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "passed",
+                  "done": 3,
+                  "total": 3,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219",
+                  "finishedAt": 1800000120000
+                }
+              ],
+              "waiting": 0,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000420000
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "not knowing is settled by the first look",
+      "unknownHandoff": true,
+      "steps": [
+        {
+          "at": 0,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": false,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "run"],
+                ["deploy-preview", "queue"]
+              ],
+              "etaSeconds": 600,
+              "prURL": "https://github.com/acme/api/pull/219"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": null
+        },
+        {
+          "at": 10000,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "run"],
+                ["deploy-preview", "queue"]
+              ],
+              "etaSeconds": 590,
+              "prURL": "https://github.com/acme/api/pull/219"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "start",
+            "liveId": "live-mywpj4ls",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "running",
+                  "done": 1,
+                  "total": 3,
+                  "etaAt": 1800000600000,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219"
+                }
+              ],
+              "waiting": 1,
+              "fastestEtaAt": 1800000600000,
+              "startedAt": 1800000010000,
+              "updatedAt": 1800000010000
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a link that is not a PR page on github.com is dropped",
+      "steps": [
+        {
+          "at": 0,
+          "ci": [
+            {
+              "id": "a",
+              "title": "api · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "prURL": "waitboard://github.com/acme/api/pull/1"
+            },
+            {
+              "id": "b",
+              "title": "api · #2",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "prURL": "http://github.com/acme/api/pull/2"
+            },
+            {
+              "id": "c",
+              "title": "api · #3",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "prURL": "https://evil.example/acme/api/pull/3"
+            },
+            {
+              "id": "d",
+              "title": "api · #4",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "prURL": "https://github.com@evil.example/acme/api/pull/4"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "start",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "a",
+                  "repo": "api",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "b",
+                  "repo": "api",
+                  "ref": "#2",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "c",
+                  "repo": "api",
+                  "ref": "#3",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "d",
+                  "repo": "api",
+                  "ref": "#4",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false
+                }
+              ],
+              "waiting": 4,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000000000
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a link on github.com or a configured host is kept, anything else dropped",
+      "hosts": ["ghe.example.com"],
+      "steps": [
+        {
+          "at": 0,
+          "ci": [
+            {
+              "id": "a",
+              "title": "api · #5",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "prURL": "https://GHE.example.com/acme/api/pull/5"
+            },
+            {
+              "id": "b",
+              "title": "api · #6",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "prURL": "HTTPS://github.com:443/acme/api/pull/6"
+            },
+            {
+              "id": "c",
+              "title": "api · #7",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "prURL": "javascript://github.com/acme/api/pull/7"
+            },
+            {
+              "id": "d",
+              "title": "api · #8",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "prURL": "https://github.com.evil.example/acme/api/pull/8"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "start",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "a",
+                  "repo": "api",
+                  "ref": "#5",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://GHE.example.com/acme/api/pull/5"
+                },
+                {
+                  "rowId": "b",
+                  "repo": "api",
+                  "ref": "#6",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "HTTPS://github.com:443/acme/api/pull/6"
+                },
+                {
+                  "rowId": "c",
+                  "repo": "api",
+                  "ref": "#7",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "d",
+                  "repo": "api",
+                  "ref": "#8",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false
+                }
+              ],
+              "waiting": 4,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000000000
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "rows that tie are ordered by UTF-8 bytes, so a character above U+FFFF comes after U+FF5E",
+      "steps": [
+        {
+          "at": 0,
+          "ci": [
+            {
+              "id": "😀",
+              "title": "api · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]]
+            },
+            {
+              "id": "～",
+              "title": "api · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]]
+            },
+            {
+              "id": "z",
+              "title": "api · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]]
+            },
+            {
+              "id": "é",
+              "title": "api · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]]
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "start",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "z",
+                  "repo": "api",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "é",
+                  "repo": "api",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "～",
+                  "repo": "api",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "😀",
+                  "repo": "api",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false
+                }
+              ],
+              "waiting": 4,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000000000
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "text is cut between characters, not inside an emoji, a flag or an accent, and never over its UTF-8 limit",
+      "steps": [
+        {
+          "at": 0,
+          "ci": [
+            {
+              "id": "a",
+              "title": "x👨‍👩‍👧‍👦👨‍👩‍👧‍👦 · 🇯🇵🇯🇵🇯🇵🇯🇵",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]]
+            },
+            {
+              "id": "b",
+              "title": "éééééééééééééé · 😀😀😀😀😀😀😀😀😀😀",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]]
+            },
+            {
+              "id": "c",
+              "title": "測測測測測測測測測測測測 · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]]
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "start",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "a",
+                  "repo": "x👨‍👩‍👧‍👦…",
+                  "ref": "🇯🇵🇯🇵…",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "b",
+                  "repo": "ééééééééé…",
+                  "ref": "😀😀😀😀😀…",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "c",
+                  "repo": "測測測測測測測測測…",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false
+                }
+              ],
+              "waiting": 3,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000000000
+            }
+          }
+        },
+        {
+          "at": 60000,
+          "ci": [
+            {
+              "id": "a",
+              "title": "x👨‍👩‍👧‍👦👨‍👩‍👧‍👦 · 🇯🇵🇯🇵🇯🇵🇯🇵",
+              "tone": "fail",
+              "notifyOn": true,
+              "checks": [["😀😀😀😀😀😀😀😀😀😀", "fail"]]
+            },
+            {
+              "id": "b",
+              "title": "éééééééééééééé · 😀😀😀😀😀😀😀😀😀😀",
+              "tone": "fail",
+              "notifyOn": true,
+              "checks": [["uéééééééééééééé", "fail"]]
+            },
+            {
+              "id": "c",
+              "title": "測測測測測測測測測測測測 · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]]
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "a",
+                  "repo": "x👨‍👩‍👧‍👦…",
+                  "ref": "🇯🇵🇯🇵…",
+                  "phase": "failed",
+                  "done": 0,
+                  "total": 1,
+                  "failedName": "😀😀😀😀😀…",
+                  "failedCount": 1,
+                  "train": false,
+                  "finishedAt": 1800000060000
+                },
+                {
+                  "rowId": "b",
+                  "repo": "ééééééééé…",
+                  "ref": "😀😀😀😀😀…",
+                  "phase": "failed",
+                  "done": 0,
+                  "total": 1,
+                  "failedName": "uéééééé…",
+                  "failedCount": 1,
+                  "train": false,
+                  "finishedAt": 1800000060000
+                },
+                {
+                  "rowId": "c",
+                  "repo": "測測測測測測測測測…",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false
+                }
+              ],
+              "waiting": 1,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000060000
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "results that linger never push a running CI off the card",
+      "steps": [
+        {
+          "at": 0,
+          "ci": [
+            {
+              "id": "a",
+              "title": "a · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 100
+            },
+            {
+              "id": "b",
+              "title": "b · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 200
+            },
+            {
+              "id": "c",
+              "title": "c · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 300
+            },
+            {
+              "id": "d",
+              "title": "d · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 900
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "start",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "a",
+                  "repo": "a",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000120000,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "b",
+                  "repo": "b",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000180000,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "c",
+                  "repo": "c",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000300000,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "d",
+                  "repo": "d",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000900000,
+                  "failedCount": 0,
+                  "train": false
+                }
+              ],
+              "waiting": 4,
+              "fastestEtaAt": 1800000120000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000000000
+            }
+          }
+        },
+        {
+          "at": 60000,
+          "ci": [
+            {
+              "id": "a",
+              "title": "a · #1",
+              "tone": "pass",
+              "notifyOn": true,
+              "checks": [["build", "pass"]]
+            },
+            {
+              "id": "b",
+              "title": "b · #1",
+              "tone": "pass",
+              "notifyOn": true,
+              "checks": [["build", "pass"]]
+            },
+            {
+              "id": "c",
+              "title": "c · #1",
+              "tone": "pass",
+              "notifyOn": true,
+              "checks": [["build", "pass"]]
+            },
+            {
+              "id": "d",
+              "title": "d · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 840
+            },
+            {
+              "id": "r",
+              "title": "r · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 120
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "r",
+                  "repo": "r",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000180000,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "d",
+                  "repo": "d",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000900000,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "a",
+                  "repo": "a",
+                  "ref": "#1",
+                  "phase": "passed",
+                  "done": 1,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false,
+                  "finishedAt": 1800000060000
+                },
+                {
+                  "rowId": "b",
+                  "repo": "b",
+                  "ref": "#1",
+                  "phase": "passed",
+                  "done": 1,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false,
+                  "finishedAt": 1800000060000
+                }
+              ],
+              "waiting": 2,
+              "fastestEtaAt": 1800000180000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000060000
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a queued CI carries since when it waits, so waiting longer is no new push",
+      "steps": [
+        {
+          "at": 0,
+          "ci": [
+            {
+              "id": "q",
+              "title": "api · #1",
+              "tone": "queue",
+              "notifyOn": true,
+              "checks": [["build", "queue"]],
+              "runnerLabel": "ARM64",
+              "waitedSeconds": 100
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "start",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "q",
+                  "repo": "api",
+                  "ref": "#1",
+                  "phase": "queued",
+                  "done": 0,
+                  "total": 1,
+                  "failedCount": 0,
+                  "runner": "ARM64",
+                  "queuedSince": 1799999880000,
+                  "train": false
+                }
+              ],
+              "waiting": 1,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000000000
+            }
+          }
+        },
+        {
+          "at": 61000,
+          "ci": [
+            {
+              "id": "q",
+              "title": "api · #1",
+              "tone": "queue",
+              "notifyOn": true,
+              "checks": [["build", "queue"]],
+              "runnerLabel": "ARM64",
+              "waitedSeconds": 161
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": null
+        },
+        {
+          "at": 122000,
+          "ci": [
+            {
+              "id": "q",
+              "title": "api · #1",
+              "tone": "queue",
+              "notifyOn": true,
+              "checks": [["build", "queue"]],
+              "runnerLabel": "ARM64",
+              "waitedSeconds": 222
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": null
+        },
+        {
+          "at": 250000,
+          "ci": [
+            {
+              "id": "q",
+              "title": "api · #1",
+              "tone": "queue",
+              "notifyOn": true,
+              "checks": [["build", "queue"]],
+              "runnerLabel": "ARM64",
+              "waitedSeconds": 350
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": null
+        }
+      ]
+    },
+    {
+      "name": "a fifth CI is followed too: its failure takes the first place and results pushed off the card are not lost",
+      "steps": [
+        {
+          "at": 0,
+          "ci": [
+            {
+              "id": "a",
+              "title": "a · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 100
+            },
+            {
+              "id": "b",
+              "title": "b · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 200
+            },
+            {
+              "id": "c",
+              "title": "c · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 300
+            },
+            {
+              "id": "d",
+              "title": "d · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 400
+            },
+            {
+              "id": "e",
+              "title": "e · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 500
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "start",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "a",
+                  "repo": "a",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000120000,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "b",
+                  "repo": "b",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000180000,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "c",
+                  "repo": "c",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000300000,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "d",
+                  "repo": "d",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000420000,
+                  "failedCount": 0,
+                  "train": false
+                }
+              ],
+              "waiting": 5,
+              "fastestEtaAt": 1800000120000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000000000
+            }
+          }
+        },
+        {
+          "at": 61000,
+          "ci": [
+            {
+              "id": "a",
+              "title": "a · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 40
+            },
+            {
+              "id": "b",
+              "title": "b · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 140
+            },
+            {
+              "id": "c",
+              "title": "c · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 240
+            },
+            {
+              "id": "d",
+              "title": "d · #1",
+              "tone": "pass",
+              "notifyOn": true,
+              "checks": [["build", "pass"]]
+            },
+            {
+              "id": "e",
+              "title": "e · #1",
+              "tone": "fail",
+              "notifyOn": true,
+              "checks": [
+                ["lint", "fail"],
+                ["build", "pass"]
+              ]
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "e",
+                  "repo": "e",
+                  "ref": "#1",
+                  "phase": "failed",
+                  "done": 1,
+                  "total": 2,
+                  "failedName": "lint",
+                  "failedCount": 1,
+                  "train": false,
+                  "finishedAt": 1800000061000
+                },
+                {
+                  "rowId": "a",
+                  "repo": "a",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000120000,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "b",
+                  "repo": "b",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000180000,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "c",
+                  "repo": "c",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000300000,
+                  "failedCount": 0,
+                  "train": false
+                }
+              ],
+              "waiting": 3,
+              "fastestEtaAt": 1800000120000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000061000
+            }
+          }
+        },
+        {
+          "at": 122000,
+          "ci": [
+            {
+              "id": "a",
+              "title": "a · #1",
+              "tone": "pass",
+              "notifyOn": true,
+              "checks": [["build", "pass"]]
+            },
+            {
+              "id": "b",
+              "title": "b · #1",
+              "tone": "pass",
+              "notifyOn": true,
+              "checks": [["build", "pass"]]
+            },
+            {
+              "id": "c",
+              "title": "c · #1",
+              "tone": "pass",
+              "notifyOn": true,
+              "checks": [["build", "pass"]]
+            },
+            {
+              "id": "d",
+              "title": "d · #1",
+              "tone": "pass",
+              "notifyOn": true,
+              "checks": [["build", "pass"]]
+            },
+            {
+              "id": "e",
+              "title": "e · #1",
+              "tone": "fail",
+              "notifyOn": true,
+              "checks": [
+                ["lint", "fail"],
+                ["build", "pass"]
+              ]
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "e",
+                  "repo": "e",
+                  "ref": "#1",
+                  "phase": "failed",
+                  "done": 1,
+                  "total": 2,
+                  "failedName": "lint",
+                  "failedCount": 1,
+                  "train": false,
+                  "finishedAt": 1800000061000
+                },
+                {
+                  "rowId": "a",
+                  "repo": "a",
+                  "ref": "#1",
+                  "phase": "passed",
+                  "done": 1,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false,
+                  "finishedAt": 1800000122000
+                },
+                {
+                  "rowId": "b",
+                  "repo": "b",
+                  "ref": "#1",
+                  "phase": "passed",
+                  "done": 1,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false,
+                  "finishedAt": 1800000122000
+                },
+                {
+                  "rowId": "c",
+                  "repo": "c",
+                  "ref": "#1",
+                  "phase": "passed",
+                  "done": 1,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false,
+                  "finishedAt": 1800000122000
+                }
+              ],
+              "waiting": 0,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000122000
+            }
+          }
+        },
+        {
+          "at": 361000,
+          "ci": [
+            {
+              "id": "a",
+              "title": "a · #1",
+              "tone": "pass",
+              "notifyOn": true,
+              "checks": [["build", "pass"]]
+            },
+            {
+              "id": "b",
+              "title": "b · #1",
+              "tone": "pass",
+              "notifyOn": true,
+              "checks": [["build", "pass"]]
+            },
+            {
+              "id": "c",
+              "title": "c · #1",
+              "tone": "pass",
+              "notifyOn": true,
+              "checks": [["build", "pass"]]
+            },
+            {
+              "id": "d",
+              "title": "d · #1",
+              "tone": "pass",
+              "notifyOn": true,
+              "checks": [["build", "pass"]]
+            },
+            {
+              "id": "e",
+              "title": "e · #1",
+              "tone": "fail",
+              "notifyOn": true,
+              "checks": [
+                ["lint", "fail"],
+                ["build", "pass"]
+              ]
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "a",
+                  "repo": "a",
+                  "ref": "#1",
+                  "phase": "passed",
+                  "done": 1,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false,
+                  "finishedAt": 1800000122000
+                },
+                {
+                  "rowId": "b",
+                  "repo": "b",
+                  "ref": "#1",
+                  "phase": "passed",
+                  "done": 1,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false,
+                  "finishedAt": 1800000122000
+                },
+                {
+                  "rowId": "c",
+                  "repo": "c",
+                  "ref": "#1",
+                  "phase": "passed",
+                  "done": 1,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false,
+                  "finishedAt": 1800000122000
+                }
+              ],
+              "waiting": 0,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000361000
+            }
+          }
+        },
+        {
+          "at": 422000,
+          "ci": [
+            {
+              "id": "a",
+              "title": "a · #1",
+              "tone": "pass",
+              "notifyOn": true,
+              "checks": [["build", "pass"]]
+            },
+            {
+              "id": "b",
+              "title": "b · #1",
+              "tone": "pass",
+              "notifyOn": true,
+              "checks": [["build", "pass"]]
+            },
+            {
+              "id": "c",
+              "title": "c · #1",
+              "tone": "pass",
+              "notifyOn": true,
+              "checks": [["build", "pass"]]
+            },
+            {
+              "id": "d",
+              "title": "d · #1",
+              "tone": "pass",
+              "notifyOn": true,
+              "checks": [["build", "pass"]]
+            },
+            {
+              "id": "e",
+              "title": "e · #1",
+              "tone": "fail",
+              "notifyOn": true,
+              "checks": [
+                ["lint", "fail"],
+                ["build", "pass"]
+              ]
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "end",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "a",
+                  "repo": "a",
+                  "ref": "#1",
+                  "phase": "passed",
+                  "done": 1,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false,
+                  "finishedAt": 1800000122000
+                },
+                {
+                  "rowId": "b",
+                  "repo": "b",
+                  "ref": "#1",
+                  "phase": "passed",
+                  "done": 1,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false,
+                  "finishedAt": 1800000122000
+                },
+                {
+                  "rowId": "c",
+                  "repo": "c",
+                  "ref": "#1",
+                  "phase": "passed",
+                  "done": 1,
+                  "total": 1,
+                  "failedCount": 0,
+                  "train": false,
+                  "finishedAt": 1800000122000
+                }
+              ],
+              "waiting": 0,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000422000
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "the CIs beyond the card travel in the handoff",
+      "steps": [
+        {
+          "at": 0,
+          "ci": [
+            {
+              "id": "a",
+              "title": "a · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 100
+            },
+            {
+              "id": "b",
+              "title": "b · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 200
+            },
+            {
+              "id": "c",
+              "title": "c · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 300
+            },
+            {
+              "id": "d",
+              "title": "d · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 400
+            },
+            {
+              "id": "e",
+              "title": "e · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 500
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "start",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "a",
+                  "repo": "a",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000120000,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "b",
+                  "repo": "b",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000180000,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "c",
+                  "repo": "c",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000300000,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "d",
+                  "repo": "d",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000420000,
+                  "failedCount": 0,
+                  "train": false
+                }
+              ],
+              "waiting": 5,
+              "fastestEtaAt": 1800000120000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000000000
+            }
+          }
+        },
+        {
+          "at": 61000,
+          "handoffBefore": true,
+          "ci": [
+            {
+              "id": "a",
+              "title": "a · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 40
+            },
+            {
+              "id": "b",
+              "title": "b · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 140
+            },
+            {
+              "id": "c",
+              "title": "c · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 240
+            },
+            {
+              "id": "d",
+              "title": "d · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 340
+            },
+            {
+              "id": "e",
+              "title": "e · #1",
+              "tone": "fail",
+              "notifyOn": true,
+              "checks": [
+                ["lint", "fail"],
+                ["build", "pass"]
+              ]
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "e",
+                  "repo": "e",
+                  "ref": "#1",
+                  "phase": "failed",
+                  "done": 1,
+                  "total": 2,
+                  "failedName": "lint",
+                  "failedCount": 1,
+                  "train": false,
+                  "finishedAt": 1800000061000
+                },
+                {
+                  "rowId": "a",
+                  "repo": "a",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000120000,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "b",
+                  "repo": "b",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000180000,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "c",
+                  "repo": "c",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000300000,
+                  "failedCount": 0,
+                  "train": false
+                }
+              ],
+              "waiting": 4,
+              "fastestEtaAt": 1800000120000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000061000
+            }
+          }
+        },
+        {
+          "at": 122000,
+          "ci": [
+            {
+              "id": "a",
+              "title": "a · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 20
+            },
+            {
+              "id": "b",
+              "title": "b · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 80
+            },
+            {
+              "id": "c",
+              "title": "c · #1",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 180
+            },
+            {
+              "id": "d",
+              "title": "d · #1",
+              "tone": "pass",
+              "notifyOn": true,
+              "checks": [["build", "pass"]]
+            },
+            {
+              "id": "e",
+              "title": "e · #1",
+              "tone": "fail",
+              "notifyOn": true,
+              "checks": [
+                ["lint", "fail"],
+                ["build", "pass"]
+              ]
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "e",
+                  "repo": "e",
+                  "ref": "#1",
+                  "phase": "failed",
+                  "done": 1,
+                  "total": 2,
+                  "failedName": "lint",
+                  "failedCount": 1,
+                  "train": false,
+                  "finishedAt": 1800000061000
+                },
+                {
+                  "rowId": "a",
+                  "repo": "a",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000120000,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "b",
+                  "repo": "b",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000180000,
+                  "failedCount": 0,
+                  "train": false
+                },
+                {
+                  "rowId": "c",
+                  "repo": "c",
+                  "ref": "#1",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000300000,
+                  "failedCount": 0,
+                  "train": false
+                }
+              ],
+              "waiting": 3,
+              "fastestEtaAt": 1800000120000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000122000
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a phone that joins while the activity runs is sent a start, from the next holder too, and the end goes to everyone",
+      "steps": [
+        {
+          "at": 0,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "run"],
+                ["deploy-preview", "queue"]
+              ],
+              "etaSeconds": 600,
+              "prURL": "https://github.com/acme/api/pull/219"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "start",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "running",
+                  "done": 1,
+                  "total": 3,
+                  "etaAt": 1800000600000,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219"
+                }
+              ],
+              "waiting": 1,
+              "fastestEtaAt": 1800000600000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000000000
+            }
+          },
+          "targets": ["p1"],
+          "deliveries": [
+            {
+              "target": "p1",
+              "stage": "start"
+            }
+          ]
+        },
+        {
+          "at": 70000,
+          "handoffBefore": true,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "pass"],
+                ["deploy-preview", "run"]
+              ],
+              "etaSeconds": 530,
+              "prURL": "https://github.com/acme/api/pull/219"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "running",
+                  "done": 2,
+                  "total": 3,
+                  "etaAt": 1800000600000,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219"
+                }
+              ],
+              "waiting": 1,
+              "fastestEtaAt": 1800000600000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000070000
+            }
+          },
+          "targets": ["p1", "p2"],
+          "deliveries": [
+            {
+              "target": "p1",
+              "stage": "update"
+            },
+            {
+              "target": "p2",
+              "stage": "start"
+            }
+          ]
+        },
+        {
+          "at": 140000,
+          "ci": [],
+          "train": [],
+          "results": [
+            {
+              "key": "A",
+              "outcome": "passed",
+              "failedNames": []
+            }
+          ],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "passed",
+                  "done": 3,
+                  "total": 3,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219",
+                  "finishedAt": 1800000140000
+                }
+              ],
+              "waiting": 0,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000140000
+            }
+          },
+          "targets": ["p1", "p2", "p3"],
+          "deliveries": [
+            {
+              "target": "p1",
+              "stage": "update"
+            },
+            {
+              "target": "p2",
+              "stage": "update"
+            },
+            {
+              "target": "p3",
+              "stage": "start"
+            }
+          ]
+        },
+        {
+          "at": 440000,
+          "ci": [],
+          "train": [],
+          "results": [
+            {
+              "key": "A",
+              "outcome": "passed",
+              "failedNames": []
+            }
+          ],
+          "expect": {
+            "stage": "end",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "passed",
+                  "done": 3,
+                  "total": 3,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219",
+                  "finishedAt": 1800000140000
+                }
+              ],
+              "waiting": 0,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000440000
+            }
+          },
+          "targets": ["p1", "p2", "p3"],
+          "deliveries": [
+            {
+              "target": "p1",
+              "stage": "end"
+            },
+            {
+              "target": "p2",
+              "stage": "end"
+            },
+            {
+              "target": "p3",
+              "stage": "end"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a phone that joins while nothing else is planned is sent the current card as a start",
+      "steps": [
+        {
+          "at": 0,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "run"],
+                ["deploy-preview", "queue"]
+              ],
+              "etaSeconds": 600,
+              "prURL": "https://github.com/acme/api/pull/219"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "start",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "running",
+                  "done": 1,
+                  "total": 3,
+                  "etaAt": 1800000600000,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219"
+                }
+              ],
+              "waiting": 1,
+              "fastestEtaAt": 1800000600000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000000000
+            }
+          },
+          "targets": ["p1"],
+          "deliveries": [
+            {
+              "target": "p1",
+              "stage": "start"
+            }
+          ]
+        },
+        {
+          "at": 30000,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "run"],
+                ["deploy-preview", "queue"]
+              ],
+              "etaSeconds": 570,
+              "prURL": "https://github.com/acme/api/pull/219"
+            },
+            {
+              "id": "B",
+              "title": "web · #7",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 870,
+              "prURL": "https://github.com/acme/web/pull/7"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": null,
+          "targets": ["p1", "p2"],
+          "deliveries": [
+            {
+              "target": "p2",
+              "stage": "start"
+            }
+          ]
+        },
+        {
+          "at": 60000,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "run"],
+                ["deploy-preview", "queue"]
+              ],
+              "etaSeconds": 540,
+              "prURL": "https://github.com/acme/api/pull/219"
+            },
+            {
+              "id": "B",
+              "title": "web · #7",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [["build", "run"]],
+              "etaSeconds": 840,
+              "prURL": "https://github.com/acme/web/pull/7"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "running",
+                  "done": 1,
+                  "total": 3,
+                  "etaAt": 1800000600000,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219"
+                },
+                {
+                  "rowId": "B",
+                  "repo": "web",
+                  "ref": "#7",
+                  "phase": "running",
+                  "done": 0,
+                  "total": 1,
+                  "etaAt": 1800000900000,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/web/pull/7"
+                }
+              ],
+              "waiting": 2,
+              "fastestEtaAt": 1800000600000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000060000
+            }
+          },
+          "targets": ["p1", "p2"],
+          "deliveries": [
+            {
+              "target": "p1",
+              "stage": "update"
+            },
+            {
+              "target": "p2",
+              "stage": "update"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "after an older handoff the first card is an update for the phones that were there, a phone that joins later is sent a start",
+      "unknownHandoff": true,
+      "steps": [
+        {
+          "at": 0,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "run"],
+                ["deploy-preview", "queue"]
+              ],
+              "etaSeconds": 600,
+              "prURL": "https://github.com/acme/api/pull/219"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "running",
+                  "done": 1,
+                  "total": 3,
+                  "etaAt": 1800000600000,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219"
+                }
+              ],
+              "waiting": 1,
+              "fastestEtaAt": 1800000600000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000000000
+            }
+          },
+          "targets": ["p1"],
+          "deliveries": [
+            {
+              "target": "p1",
+              "stage": "update"
+            }
+          ]
+        },
+        {
+          "at": 30000,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "run"],
+                ["deploy-preview", "queue"]
+              ],
+              "etaSeconds": 570,
+              "prURL": "https://github.com/acme/api/pull/219"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": null,
+          "targets": ["p1", "p2"],
+          "deliveries": [
+            {
+              "target": "p2",
+              "stage": "start"
+            }
+          ]
+        },
+        {
+          "at": 60000,
+          "ci": [
+            {
+              "id": "A",
+              "title": "api · #219",
+              "tone": "run",
+              "notifyOn": true,
+              "checks": [
+                ["build", "pass"],
+                ["integration", "pass"],
+                ["deploy-preview", "run"]
+              ],
+              "etaSeconds": 540,
+              "prURL": "https://github.com/acme/api/pull/219"
+            }
+          ],
+          "train": [],
+          "results": [],
+          "expect": {
+            "stage": "update",
+            "liveId": "live-mywpiww0",
+            "state": {
+              "rows": [
+                {
+                  "rowId": "A",
+                  "repo": "api",
+                  "ref": "#219",
+                  "phase": "running",
+                  "done": 2,
+                  "total": 3,
+                  "etaAt": 1800000600000,
+                  "failedCount": 0,
+                  "train": false,
+                  "url": "https://github.com/acme/api/pull/219"
+                }
+              ],
+              "waiting": 1,
+              "fastestEtaAt": 1800000600000,
+              "startedAt": 1800000000000,
+              "updatedAt": 1800000060000
+            }
+          },
+          "targets": ["p1", "p2"],
+          "deliveries": [
+            {
+              "target": "p1",
+              "stage": "update"
+            },
+            {
+              "target": "p2",
+              "stage": "update"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -6,12 +6,33 @@ on:
 permissions:
   contents: read
 jobs:
+  linux:
+    # The portable targets (core, relay, host, agent) in the official Swift image, so Foundation differences on Linux show up here.
+    runs-on: ubuntu-24.04
+    container: swift:6.2-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: system libraries
+        run: apt-get update && apt-get install -y --no-install-recommends libsqlite3-dev zlib1g-dev libcurl4-openssl-dev ca-certificates
+      - name: swift build
+        run: swift build
+      - name: swift test
+        run: swift test
   test:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - name: swift tests
         run: swift test
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: relay/.node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: conformance suite against the Swift driver
+        run: |
+          npm ci
+          npm -w @waitboard/conformance run run:swift
       - name: merge-train kit tests
         run: node --test plugins/merge-train/skills/adopt-merge-train/kit/lib.test.mjs plugins/merge-train/skills/adopt-merge-train/kit/assemble.test.mjs
       - name: check the version file
@@ -27,3 +48,42 @@ jobs:
         with:
           name: snapshots
           path: shots
+  ts:
+    # npm workspaces: packages/engine and relay (DESIGN engine 9.5)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: relay/.node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm -w waitboard-relay run test:workers
+      - name: engine bundle is up to date
+        run: npm run check:bundle
+      - name: conformance files are up to date
+        run: npm -w @waitboard/conformance run check:generated
+  bench:
+    # Agent CPU profile over the golden scenarios (engine DESIGN 6.4, step 2). Informational: it never fails the build.
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: relay/.node-version
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: agent cpu benchmark
+        run: npm -w @waitboard/agent run bench -- --iterations 20 --json bench-cpu.json | tee bench-cpu.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agent-cpu-bench
+          path: |
+            bench-cpu.txt
+            packages/agent/bench-cpu.json

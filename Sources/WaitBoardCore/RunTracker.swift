@@ -15,18 +15,18 @@ public final class RunTracker {
     /// `.board`: the whole round (watched repos, unfinished runs, failed job names). `.waitersOnly`: just the targets of `waitboard wait`.
     public enum Scope { case board, waitersOnly }
 
-    private var runs: [Int: WaitState.Run] = [:]
-    private var failedJobs: [Int: [String]] = [:]
-    private var prSnapshots: [String: CheckSnapshot] = [:]
-    private var acks: [String: String] = [:]
-    private var listedAt: [String: Date] = [:]
-    private var firstSeen: [Int: Date] = [:]
+    var runs: [Int: WaitState.Run] = [:]
+    var failedJobs: [Int: [String]] = [:]
+    var prSnapshots: [String: CheckSnapshot] = [:]
+    var acks: [String: String] = [:]
+    var listedAt: [String: Date] = [:]
+    var firstSeen: [Int: Date] = [:]
 
     public init() {}
 
     // MARK: parsing
 
-    static func parseRun(_ j: [String: Any], repo: String) -> WaitState.Run? {
+    public static func parseRun(_ j: [String: Any], repo: String) -> WaitState.Run? {
         guard let id = j["id"] as? Int, let status = j["status"] as? String else { return nil }
         let prs = (j["pull_requests"] as? [[String: Any]]) ?? []
         return WaitState.Run(
@@ -36,11 +36,11 @@ public final class RunTracker {
             createdAt: Date.parseISO(j["created_at"] as? String), updatedAt: Date.parseISO(j["updated_at"] as? String) ?? Date.parseISO(j["created_at"] as? String) ?? Date())
     }
 
-    static func parseRuns(_ json: Any, repo: String) -> [WaitState.Run] {
+    public static func parseRuns(_ json: Any, repo: String) -> [WaitState.Run] {
         (((json as? [String: Any])?["workflow_runs"]) as? [[String: Any]] ?? []).compactMap { parseRun($0, repo: repo) }
     }
 
-    static func isFailure(_ conclusion: String?) -> Bool { ["failure", "timed_out", "startup_failure", "action_required"].contains(conclusion ?? "") }
+    public static func isFailure(_ conclusion: String?) -> Bool { ["failure", "timed_out", "startup_failure", "action_required"].contains(conclusion ?? "") }
 
     static func prKey(_ repo: String, _ n: Int) -> String { "\(repo.lowercased())#\(n)" }
 

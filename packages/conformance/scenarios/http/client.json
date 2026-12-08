@@ -1,0 +1,234 @@
+{
+  "suite": "v1",
+  "cases": [
+    {
+      "name": "one clock_skew answer is retried once with the corrected clock",
+      "requirements": [
+        6
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "replies": [
+            {
+              "status": 401,
+              "bodyJson": {
+                "error": {
+                  "code": "clock_skew",
+                  "message": "x"
+                }
+              },
+              "errorServerTimeOffsetMs": 600000
+            },
+            {
+              "status": 200,
+              "bodyJson": {
+                "epoch": 1,
+                "ttlMs": 45000
+              }
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": true,
+            "requests": [
+              {
+                "method": "POST",
+                "timestampDeltaSec": 0
+              },
+              {
+                "timestampDeltaSec": 600
+              }
+            ],
+            "clockOffsetSec": 600
+          }
+        }
+      ]
+    },
+    {
+      "name": "a second clock_skew answer is not retried again",
+      "requirements": [
+        6
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "replies": [
+            {
+              "status": 401,
+              "bodyJson": {
+                "error": {
+                  "code": "clock_skew",
+                  "message": "x"
+                }
+              },
+              "errorServerTimeOffsetMs": 600000
+            },
+            {
+              "status": 401,
+              "bodyJson": {
+                "error": {
+                  "code": "clock_skew",
+                  "message": "x"
+                }
+              },
+              "errorServerTimeOffsetMs": 600000
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "http",
+            "status": 401,
+            "code": "clock_skew"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a 401 with another code is not retried",
+      "requirements": [
+        6
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "replies": [
+            {
+              "status": 401,
+              "bodyJson": {
+                "error": {
+                  "code": "bad_signature",
+                  "message": "x"
+                }
+              }
+            },
+            {
+              "status": 200,
+              "bodyJson": {
+                "epoch": 1,
+                "ttlMs": 45000
+              }
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "code": "bad_signature"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a transport failure is unreachable and not retried",
+      "requirements": [
+        6
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "",
+          "replies": [
+            {
+              "transportError": true
+            },
+            {
+              "status": 200,
+              "bodyJson": {
+                "epoch": 1,
+                "ttlMs": 45000
+              }
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "errorKind": "unreachable"
+          }
+        }
+      ]
+    },
+    {
+      "name": "the relay message is never shown, an unknown code reads as the generic sentence",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "RELAY-SECRET-MARKER",
+          "replies": [
+            {
+              "status": 500,
+              "bodyJson": {
+                "error": {
+                  "code": "something_odd",
+                  "message": "RELAY-SECRET-MARKER"
+                }
+              }
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "status": 500,
+            "code": "something_odd",
+            "sentenceGeneric": true,
+            "sentenceLeaksMarker": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a body that is not JSON never reaches the user",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "http.run",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "marker": "RELAY-SECRET-MARKER",
+          "replies": [
+            {
+              "status": 502,
+              "body": "<html>RELAY-SECRET-MARKER</html>"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "callOk": false,
+            "status": 502,
+            "sentenceLeaksMarker": false
+          }
+        }
+      ]
+    }
+  ]
+}

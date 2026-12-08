@@ -1,0 +1,27 @@
+# waitboard-agent, Node build (DESIGN engine 5.1): esbuild single file on distroless Node 24. No native addon (`node:sqlite`).
+# Build for both architectures with buildx: `docker buildx build --platform linux/amd64,linux/arm64 -f docker/Dockerfile.agent-node .`
+FROM node:24-bookworm-slim AS build
+WORKDIR /src
+# the workspace manifests first, so the dependency layer is cached; conformance and relay are listed in the root manifest and the lockfile, not shipped
+COPY package.json package-lock.json tsconfig.base.json ./
+COPY packages/engine/package.json packages/engine/
+COPY packages/relay-crypto/package.json packages/relay-crypto/
+COPY packages/agent/package.json packages/agent/
+COPY packages/conformance/package.json packages/conformance/
+COPY relay/package.json relay/
+RUN npm ci --workspace packages/agent --include-workspace-root --ignore-scripts --no-audit --no-fund
+COPY packages/engine/src packages/engine/src
+COPY packages/relay-crypto/src packages/relay-crypto/src
+COPY packages/agent/src packages/agent/src
+COPY packages/agent/scripts packages/agent/scripts
+RUN npm -w @waitboard/agent run bundle && mkdir /out-data
+
+FROM gcr.io/distroless/nodejs24-debian12:nonroot
+COPY --from=build /src/packages/agent/dist/waitboard-agent.mjs /app/waitboard-agent.mjs
+# the volume of the Swift image belongs to uid 10001; the same uid keeps its identity.json (mode 0600) readable after an upgrade by image tag
+COPY --from=build --chown=10001:10001 /out-data /data
+ENV WB_DATA_DIR=/data
+USER 10001:10001
+VOLUME /data
+ENTRYPOINT ["/nodejs/bin/node", "/app/waitboard-agent.mjs"]
+CMD ["run"]

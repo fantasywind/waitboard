@@ -1,0 +1,1124 @@
+{
+  "suite": "v1",
+  "cases": [
+    {
+      "name": "trust propagates from a trusted owner to the devices it approved, and on through owners it approved",
+      "requirements": [
+        20
+      ],
+      "description": "an agent in the middle cannot vouch",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "1414141414141414141414141414141414141414141414141414141414141414",
+            "kxSeed": "9494949494949494949494949494949494949494949494949494949494949494"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 1,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "4rwy4fzpntoqxqrgpuvvztqlfi",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "mac"
+                    },
+                    "role": "owner",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AZ6UwBK5FGCa2cc8dglx1kgn3wn_eRmyfJTXP0u7_c1TB32O1warxWS1VlFPnz5QVkTTddtZFNPSzcDG6Zwf9cgmFoE7trPQp9C_0pquP_N5ffbUplhAxUUrz3PP"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "keat3javhlGTuxN2HqOwRl3CwhrjcmQhMfxJqNM3m57COH6NHivdR9FuDvRojcSCIAh2cRgYFtg_5PWmPzn-Cw",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a"
+                },
+                {
+                  "deviceId": "kxv7oiqvfyl74jolh4a7olac2y",
+                  "kind": "agent-vm",
+                  "role": "agent",
+                  "signPub": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw",
+                  "kxPub": "AW_pcu4Vv_yD_zXRnT4UmkpRXcFRW_BcaxgpKK48uRQ",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "ajk4mfduididqwic3wles6pdo4",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "gz6ltydeeg46zsaehlsmejdety",
+                    "device": {
+                      "deviceId": "kxv7oiqvfyl74jolh4a7olac2y",
+                      "signPub": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw",
+                      "kxPub": "AW_pcu4Vv_yD_zXRnT4UmkpRXcFRW_BcaxgpKK48uRQ",
+                      "kind": "agent-vm"
+                    },
+                    "role": "agent",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "kxv7oiqvfyl74jolh4a7olac2y",
+                        "wrap": "AdNduz7i0c-foTsDjz2LlbT5u-_qqaGKr8NZXgndkooj9tJotnDlkdWmkfVTkCGUV4lZLTIY7FQuP_VK2jxTwHhY0E49Y6c1cZa__km-vj4Q_jClwyFXAAqIPq3Q"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "gz6ltydeeg46zsaehlsmejdety"
+                    ],
+                    "trustedOwnerIds": [
+                      "gz6ltydeeg46zsaehlsmejdety"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "vTJHqKqxSPYR3YY2fwngZ6_cC1POcNvJQisJ7cZsK0tntzpvi-gToXdFs0jpjDincFRihzoEE2CQ0TAr6DYvCQ",
+                  "approvedBy": "gz6ltydeeg46zsaehlsmejdety"
+                }
+              ]
+            }
+          },
+          "steps": [
+            {
+              "op": "updateTrust",
+              "report": [
+                "trusted",
+                "owners",
+                "relayFlagged",
+                "chainRevoked"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "trusted": [
+                  "2tei6gypxc7gdeehpngbuzzi6a",
+                  "gz6ltydeeg46zsaehlsmejdety",
+                  "kxv7oiqvfyl74jolh4a7olac2y",
+                  "xre7oq5pgyyrofx7xis4rpyjfy"
+                ],
+                "owners": [
+                  "2tei6gypxc7gdeehpngbuzzi6a",
+                  "gz6ltydeeg46zsaehlsmejdety"
+                ],
+                "relayFlagged": [],
+                "chainRevoked": []
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "an agent cannot vouch for anyone",
+      "requirements": [
+        20,
+        26
+      ],
+      "description": "a device approved by an agent stays untrusted",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "1414141414141414141414141414141414141414141414141414141414141414",
+            "kxSeed": "9494949494949494949494949494949494949494949494949494949494949494"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 1,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "agent-vm",
+                  "role": "agent",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "uiip33pxnuvtvstv7bfxugnoca",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "agent-vm"
+                    },
+                    "role": "agent",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AcqiVRLUm_oZB9JkTc8kdRcFSldnsi6q91F74WTko4lChGsMiS0XP_z213wsiCGsp03P3KmDX8msjDhi77xNiuvMA-__yrIVdpDAn0M9z1XiAKfwySt893C2kx-J"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "ce19XcFKBbUvI6jqbCew-OHTU6893veECukfJPi4rjQ30CCa8trh_Vqq9xVzti5Zn-_HrDOjWxlRlYk-aCVtAQ",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a"
+                },
+                {
+                  "deviceId": "kxv7oiqvfyl74jolh4a7olac2y",
+                  "kind": "agent-vm",
+                  "role": "agent",
+                  "signPub": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw",
+                  "kxPub": "AW_pcu4Vv_yD_zXRnT4UmkpRXcFRW_BcaxgpKK48uRQ",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "hey3kxdfxn2oamwqufm6hkweje",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "gz6ltydeeg46zsaehlsmejdety",
+                    "device": {
+                      "deviceId": "kxv7oiqvfyl74jolh4a7olac2y",
+                      "signPub": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw",
+                      "kxPub": "AW_pcu4Vv_yD_zXRnT4UmkpRXcFRW_BcaxgpKK48uRQ",
+                      "kind": "agent-vm"
+                    },
+                    "role": "agent",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "kxv7oiqvfyl74jolh4a7olac2y",
+                        "wrap": "AaRXtD5uvSoFKPaSaPbhLY8OlaoPQT3ULb5V9w0QcKx5ZQzkxJOJPxc-YBbcJuwEqFTuMcYM3PiY0v9Vm_Wm_YpDlKripT_ZTUUQBB7zU2d6V3OIv21eFMlO9ZAL"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "gz6ltydeeg46zsaehlsmejdety"
+                    ],
+                    "trustedOwnerIds": [
+                      "gz6ltydeeg46zsaehlsmejdety"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "58VSbdk6xp72PNx3thCjmKniM4nyPXjsY6sRdAcRgBfZ-TKYn9n2UGCfl6U6TaiFWWuvWlT5FQ_IWMMTybOvAA",
+                  "approvedBy": "gz6ltydeeg46zsaehlsmejdety"
+                }
+              ]
+            }
+          },
+          "steps": [
+            {
+              "op": "updateTrust",
+              "report": [
+                "trusted",
+                "owners"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "trusted": [
+                  "2tei6gypxc7gdeehpngbuzzi6a",
+                  "gz6ltydeeg46zsaehlsmejdety",
+                  "xre7oq5pgyyrofx7xis4rpyjfy"
+                ],
+                "owners": [
+                  "2tei6gypxc7gdeehpngbuzzi6a"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a forged \"evil approved the trusted owner\" edge adds nothing and removes nothing",
+      "requirements": [
+        20
+      ],
+      "description": "trust never runs backwards",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "1414141414141414141414141414141414141414141414141414141414141414",
+            "kxSeed": "9494949494949494949494949494949494949494949494949494949494949494"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 1,
+              "devices": [
+                {
+                  "deviceId": "oo2krvbfebntoxecc42gswharm",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "_RckOFqgx1tk-3jNYC-h2ZH96_drE8WO1wLqyDXp9hg",
+                  "kxPub": "4B4t9PbBZsu8K6GFvuarO1HSBvNPuBxcXR_0ZoWBIF0"
+                },
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "lvp6ywjjp67gxcidunekhlsfh4",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "oo2krvbfebntoxecc42gswharm",
+                    "device": {
+                      "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                      "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                      "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg",
+                      "kind": "mac"
+                    },
+                    "role": "owner",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                        "wrap": "AYbz2QA-RT6J9MKcPIhNHpzZL8OcLLnuozB6JA664NRmQ9OUMjuy7XKgaIBSeJi1_BzHBiAILgENgJHr4mG85OpOqeAkTYK1ICsJKPugZOj-WerDo6KqUPqwL3ug"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "oo2krvbfebntoxecc42gswharm"
+                    ],
+                    "trustedOwnerIds": [
+                      "oo2krvbfebntoxecc42gswharm"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "WdMwPD75HOdO9XjRO_K9Hld_pBwP_qg4MGCdGUSfOiCKOqlmeCdVRzvTldEKSWHcmrPvcCuGzhNCKssfYML5BA",
+                  "approvedBy": "oo2krvbfebntoxecc42gswharm"
+                }
+              ]
+            }
+          },
+          "steps": [
+            {
+              "op": "updateTrust",
+              "report": [
+                "trusted",
+                "owners"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "trusted": [
+                  "2tei6gypxc7gdeehpngbuzzi6a",
+                  "xre7oq5pgyyrofx7xis4rpyjfy"
+                ],
+                "owners": [
+                  "2tei6gypxc7gdeehpngbuzzi6a"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "the relay role claim is ignored: an agent listed as owner stays an agent",
+      "requirements": [
+        20
+      ],
+      "description": "roles come only from signed approvals or stored seeds",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "1414141414141414141414141414141414141414141414141414141414141414",
+            "kxSeed": "9494949494949494949494949494949494949494949494949494949494949494"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 1,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "agent-vm",
+                  "role": "owner",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "abmy6jprnqkqktba6tuy42x5lq",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "agent-vm"
+                    },
+                    "role": "agent",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AeRvNQj246d8m1Ap-YqrCS388NvFggmMsyk3MnAmR7BbgCMMoq5IyeuUtqFYoBqGpZpdDM28i9M6-VsYXbieKpCN7wRoUcrSL0zy6lQ8wW4sibOmGcrhJL-eCLbp"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "0Crwu64x-p3RcmPWixKsxH_Wk2XRSTdI_yAVJOSYkIEPkKe4ea9vhKYOJDMSp1FUnkxAOZKmdXkWW4ckwZTgBA",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a"
+                }
+              ]
+            }
+          },
+          "steps": [
+            {
+              "op": "updateTrust",
+              "report": [
+                "trusted",
+                "owners"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "trusted": [
+                  "2tei6gypxc7gdeehpngbuzzi6a",
+                  "gz6ltydeeg46zsaehlsmejdety",
+                  "xre7oq5pgyyrofx7xis4rpyjfy"
+                ],
+                "owners": [
+                  "2tei6gypxc7gdeehpngbuzzi6a"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a device id listed twice is ignored entirely",
+      "requirements": [
+        20
+      ],
+      "description": "neither listing is believed",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "1414141414141414141414141414141414141414141414141414141414141414",
+            "kxSeed": "9494949494949494949494949494949494949494949494949494949494949494"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 1,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "4rwy4fzpntoqxqrgpuvvztqlfi",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "mac"
+                    },
+                    "role": "owner",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AZ6UwBK5FGCa2cc8dglx1kgn3wn_eRmyfJTXP0u7_c1TB32O1warxWS1VlFPnz5QVkTTddtZFNPSzcDG6Zwf9cgmFoE7trPQp9C_0pquP_N5ffbUplhAxUUrz3PP"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "keat3javhlGTuxN2HqOwRl3CwhrjcmQhMfxJqNM3m57COH6NHivdR9FuDvRojcSCIAh2cRgYFtg_5PWmPzn-Cw",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "4rwy4fzpntoqxqrgpuvvztqlfi",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "mac"
+                    },
+                    "role": "owner",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AZ6UwBK5FGCa2cc8dglx1kgn3wn_eRmyfJTXP0u7_c1TB32O1warxWS1VlFPnz5QVkTTddtZFNPSzcDG6Zwf9cgmFoE7trPQp9C_0pquP_N5ffbUplhAxUUrz3PP"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "keat3javhlGTuxN2HqOwRl3CwhrjcmQhMfxJqNM3m57COH6NHivdR9FuDvRojcSCIAh2cRgYFtg_5PWmPzn-Cw",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a"
+                }
+              ]
+            }
+          },
+          "steps": [
+            {
+              "op": "updateTrust",
+              "report": [
+                "trusted"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "trusted": [
+                  "2tei6gypxc7gdeehpngbuzzi6a",
+                  "xre7oq5pgyyrofx7xis4rpyjfy"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a missing approval leaves the device untrusted",
+      "requirements": [
+        20
+      ],
+      "description": "the list entry alone proves nothing",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "1414141414141414141414141414141414141414141414141414141414141414",
+            "kxSeed": "9494949494949494949494949494949494949494949494949494949494949494"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 1,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno"
+                }
+              ]
+            }
+          },
+          "steps": [
+            {
+              "op": "updateTrust",
+              "report": [
+                "trusted"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "trusted": [
+                  "2tei6gypxc7gdeehpngbuzzi6a",
+                  "xre7oq5pgyyrofx7xis4rpyjfy"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "an approval for another relay is not believed",
+      "requirements": [
+        20
+      ],
+      "description": "approvals must name this relay",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "1414141414141414141414141414141414141414141414141414141414141414",
+            "kxSeed": "9494949494949494949494949494949494949494949494949494949494949494"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 1,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "a6jrkw3h6lmjnyjmjpggh3twei",
+                    "relayId": "AQEBAQEBAQEBAQEBAQEBAQ",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "mac"
+                    },
+                    "role": "owner",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AaZedxlKxC2ojCinObDLPOEu21ipfIkw5Kbw2Pcqg6wGt5-dVyX94ewABgcrAINxHb8I9fhHRVQOxeeB-u_1P3m1yhkwtYp_lj75DFZPuVWKszPH7vcq612AsJPL"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "ZtDkVTSTopJOAGsnmY7q6Zkk1YbpT_cCU06WvDfnUSCtmsacQQ5Ls5WWtQB8HN0d6SPcqRkmiAT4y9z7dxMwAA",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a"
+                }
+              ]
+            }
+          },
+          "steps": [
+            {
+              "op": "updateTrust",
+              "report": [
+                "trusted"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "trusted": [
+                  "2tei6gypxc7gdeehpngbuzzi6a",
+                  "xre7oq5pgyyrofx7xis4rpyjfy"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "an approval whose device kind disagrees with the record is not believed",
+      "requirements": [
+        20
+      ],
+      "description": "agrees with the record kind",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "1414141414141414141414141414141414141414141414141414141414141414",
+            "kxSeed": "9494949494949494949494949494949494949494949494949494949494949494"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 1,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "ios",
+                  "role": "owner",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "4rwy4fzpntoqxqrgpuvvztqlfi",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "mac"
+                    },
+                    "role": "owner",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AZ6UwBK5FGCa2cc8dglx1kgn3wn_eRmyfJTXP0u7_c1TB32O1warxWS1VlFPnz5QVkTTddtZFNPSzcDG6Zwf9cgmFoE7trPQp9C_0pquP_N5ffbUplhAxUUrz3PP"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "keat3javhlGTuxN2HqOwRl3CwhrjcmQhMfxJqNM3m57COH6NHivdR9FuDvRojcSCIAh2cRgYFtg_5PWmPzn-Cw",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a"
+                }
+              ]
+            }
+          },
+          "steps": [
+            {
+              "op": "updateTrust",
+              "report": [
+                "trusted"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "trusted": [
+                  "2tei6gypxc7gdeehpngbuzzi6a",
+                  "xre7oq5pgyyrofx7xis4rpyjfy"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "listed keys that do not hash to the device id are not believed",
+      "requirements": [
+        2,
+        20
+      ],
+      "description": "the relay cannot slip its own key in under a name",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "1414141414141414141414141414141414141414141414141414141414141414",
+            "kxSeed": "9494949494949494949494949494949494949494949494949494949494949494"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 1,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "4B4t9PbBZsu8K6GFvuarO1HSBvNPuBxcXR_0ZoWBIF0",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "4rwy4fzpntoqxqrgpuvvztqlfi",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "mac"
+                    },
+                    "role": "owner",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AZ6UwBK5FGCa2cc8dglx1kgn3wn_eRmyfJTXP0u7_c1TB32O1warxWS1VlFPnz5QVkTTddtZFNPSzcDG6Zwf9cgmFoE7trPQp9C_0pquP_N5ffbUplhAxUUrz3PP"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "keat3javhlGTuxN2HqOwRl3CwhrjcmQhMfxJqNM3m57COH6NHivdR9FuDvRojcSCIAh2cRgYFtg_5PWmPzn-Cw",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a"
+                }
+              ]
+            }
+          },
+          "steps": [
+            {
+              "op": "updateTrust",
+              "report": [
+                "trusted"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "trusted": [
+                  "2tei6gypxc7gdeehpngbuzzi6a",
+                  "xre7oq5pgyyrofx7xis4rpyjfy"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a non-canonical device id in the list is ignored",
+      "requirements": [
+        2,
+        20
+      ],
+      "description": "ids are canonical or nothing",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "1414141414141414141414141414141414141414141414141414141414141414",
+            "kxSeed": "9494949494949494949494949494949494949494949494949494949494949494"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 1,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "GZ6LTYDEEG46ZSAEHLSMEJDETY",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "4rwy4fzpntoqxqrgpuvvztqlfi",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "mac"
+                    },
+                    "role": "owner",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AZ6UwBK5FGCa2cc8dglx1kgn3wn_eRmyfJTXP0u7_c1TB32O1warxWS1VlFPnz5QVkTTddtZFNPSzcDG6Zwf9cgmFoE7trPQp9C_0pquP_N5ffbUplhAxUUrz3PP"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "keat3javhlGTuxN2HqOwRl3CwhrjcmQhMfxJqNM3m57COH6NHivdR9FuDvRojcSCIAh2cRgYFtg_5PWmPzn-Cw",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a"
+                }
+              ]
+            }
+          },
+          "steps": [
+            {
+              "op": "updateTrust",
+              "report": [
+                "trusted"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "trusted": [
+                  "2tei6gypxc7gdeehpngbuzzi6a",
+                  "xre7oq5pgyyrofx7xis4rpyjfy"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

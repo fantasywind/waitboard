@@ -1,0 +1,38 @@
+{
+  "name": "@waitboard/agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WaitBoard Node agent: a headless relay device that polls GitHub for the other devices (replaces the Swift waitboard-agent)",
+  "type": "module",
+  "main": "src/index.ts",
+  "bin": {
+    "waitboard-agent": "dist/waitboard-agent.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node scripts/bundle.mjs",
+    "bundle": "node scripts/bundle.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "bench": "tsx bench/cpu.ts"
+  },
+  "dependencies": {
+    "@waitboard/engine": "0.1.0",
+    "@waitboard/relay-crypto": "0.1.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9",
+    "@types/node": "^24",
+    "esbuild": "^0.25",
+    "eslint": "^9",
+    "prettier": "^3",
+    "tsx": "^4",
+    "typescript": "^5",
+    "typescript-eslint": "^8",
+    "vitest": "^4.1.0"
+  }
+}

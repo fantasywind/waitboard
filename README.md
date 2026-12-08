@@ -138,6 +138,9 @@ WaitBoard only calls the GitHub API; nothing else is sent anywhere.
 ```bash
 swift test                          # logic tests (language pinned; both languages covered)
 node --test plugins/merge-train/    # merge train kit tests
+scripts/linux-test-remote.sh        # Linux tests on the home server over ssh (no local Docker; cold build, 4 cpus / 8 GB)
+scripts/relay-e2e.sh                # relay end to end, the agent runs natively (needs dist/WaitBoard.app and relay/node_modules)
+scripts/linux-test.sh               # Linux tests in local Docker: release checks only (as is `scripts/relay-e2e.sh --docker`)
 scripts/build-app.sh                # dist/WaitBoard.app (ad-hoc signed; --universal for arm64 + x86_64)
 dist/WaitBoard.app/Contents/MacOS/WaitBoard --snapshot /tmp/shots --demo -AppleLanguages '(en)'   # render the panels to PNG
 ```

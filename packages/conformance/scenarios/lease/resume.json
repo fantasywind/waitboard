@@ -1,0 +1,374 @@
+{
+  "suite": "v1",
+  "cases": [
+    {
+      "name": "a resumed lease may not touch GitHub until a renewal succeeds, then it may",
+      "requirements": [
+        15,
+        16
+      ],
+      "description": "the snapshot is not believed on its own",
+      "only": [
+        "ts"
+      ],
+      "steps": [
+        {
+          "cmd": "lease.run",
+          "kind": "agent-vm",
+          "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+          "relay": {
+            "status": {
+              "lease": {
+                "state": "FREE",
+                "epoch": 1
+              },
+              "offer": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            },
+            "acquire": {
+              "epoch": 5,
+              "ttlMs": 45000
+            },
+            "renew": {
+              "ttlMs": 45000,
+              "yield": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            }
+          },
+          "steps": [
+            {
+              "op": "start"
+            },
+            {
+              "op": "tick"
+            },
+            {
+              "op": "resume",
+              "epoch": 5,
+              "renewedAgoMs": 10000
+            },
+            {
+              "op": "tick"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {},
+              {},
+              {
+                "resumed": true,
+                "state": "holder",
+                "leaseEpoch": 5,
+                "mayRequestGitHub": false
+              },
+              {
+                "state": "holder",
+                "mayRequestGitHub": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a resumed lease whose first renewal cannot reach the relay is dropped at once",
+      "requirements": [
+        15,
+        16
+      ],
+      "description": "unreachable is not confirmation",
+      "only": [
+        "ts"
+      ],
+      "steps": [
+        {
+          "cmd": "lease.run",
+          "kind": "agent-vm",
+          "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+          "relay": {
+            "status": {
+              "lease": {
+                "state": "FREE",
+                "epoch": 1
+              },
+              "offer": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            },
+            "acquire": {
+              "epoch": 5,
+              "ttlMs": 45000
+            },
+            "renew": {
+              "error": "unreachable"
+            }
+          },
+          "steps": [
+            {
+              "op": "start"
+            },
+            {
+              "op": "tick"
+            },
+            {
+              "op": "resume",
+              "epoch": 5,
+              "renewedAgoMs": 10000
+            },
+            {
+              "op": "tick"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {},
+              {},
+              {
+                "resumed": true,
+                "mayRequestGitHub": false
+              },
+              {
+                "state": "follower",
+                "mayRequestGitHub": false,
+                "stops": [
+                  "lost"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a resumed lease whose first renewal gets a server error is dropped at once",
+      "requirements": [
+        15,
+        16
+      ],
+      "description": "a 5xx is not confirmation either",
+      "only": [
+        "ts"
+      ],
+      "steps": [
+        {
+          "cmd": "lease.run",
+          "kind": "agent-vm",
+          "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+          "relay": {
+            "status": {
+              "lease": {
+                "state": "FREE",
+                "epoch": 1
+              },
+              "offer": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            },
+            "acquire": {
+              "epoch": 5,
+              "ttlMs": 45000
+            },
+            "renew": {
+              "ttlMs": 45000,
+              "yield": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            }
+          },
+          "steps": [
+            {
+              "op": "start"
+            },
+            {
+              "op": "tick"
+            },
+            {
+              "op": "resume",
+              "epoch": 5,
+              "renewedAgoMs": 10000
+            },
+            {
+              "op": "script",
+              "relay": {
+                "renew": {
+                  "error": "internal",
+                  "status": 503
+                }
+              }
+            },
+            {
+              "op": "tick"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {},
+              {},
+              {
+                "resumed": true
+              },
+              {},
+              {
+                "state": "follower",
+                "mayRequestGitHub": false,
+                "stops": [
+                  "lost"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a lease whose self-fence deadline has passed is not resumed",
+      "requirements": [
+        16
+      ],
+      "description": "28 s after the last renewal",
+      "only": [
+        "ts"
+      ],
+      "steps": [
+        {
+          "cmd": "lease.run",
+          "kind": "agent-vm",
+          "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+          "relay": {
+            "status": {
+              "lease": {
+                "state": "FREE",
+                "epoch": 1
+              },
+              "offer": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            },
+            "acquire": {
+              "epoch": 5,
+              "ttlMs": 45000
+            },
+            "renew": {
+              "ttlMs": 45000,
+              "yield": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            }
+          },
+          "steps": [
+            {
+              "op": "start"
+            },
+            {
+              "op": "tick"
+            },
+            {
+              "op": "resume",
+              "epoch": 5,
+              "renewedAgoMs": 28000
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {},
+              {},
+              {
+                "resumed": false,
+                "state": "follower",
+                "mayRequestGitHub": false
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a lease below the highest epoch this device persisted is not resumed",
+      "requirements": [
+        12,
+        15
+      ],
+      "description": "a stale snapshot never takes an old epoch back",
+      "only": [
+        "ts"
+      ],
+      "steps": [
+        {
+          "cmd": "lease.run",
+          "kind": "agent-vm",
+          "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+          "relay": {
+            "status": {
+              "lease": {
+                "state": "FREE",
+                "epoch": 1
+              },
+              "offer": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            },
+            "acquire": {
+              "epoch": 5,
+              "ttlMs": 45000
+            },
+            "renew": {
+              "ttlMs": 45000,
+              "yield": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            }
+          },
+          "floor": 10,
+          "steps": [
+            {
+              "op": "start"
+            },
+            {
+              "op": "tick"
+            },
+            {
+              "op": "resume",
+              "epoch": 5,
+              "renewedAgoMs": 1000
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {},
+              {},
+              {
+                "resumed": false,
+                "mayRequestGitHub": false
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

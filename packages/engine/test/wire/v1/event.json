@@ -1,0 +1,34 @@
+{
+  "dedupeKeys" : [
+    "acme/api#12:abc1234:fail"
+  ],
+  "entries" : [
+    {
+      "checkCount" : 9,
+      "dedupeKey" : "acme/api#12:abc1234:fail",
+      "duration" : 421.5,
+      "failed" : true,
+      "failedNames" : [
+        "unit",
+        "lint"
+      ],
+      "key" : "acme/api#12",
+      "label" : "PR 12",
+      "prURL" : "https://github.com/acme/api/pull/12",
+      "session" : "fix login",
+      "short" : "#12"
+    }
+  ],
+  "failCount" : 2,
+  "groupName" : "",
+  "id" : "e-1",
+  "kind" : "ciFailed",
+  "oldestWait" : 0,
+  "passCount" : 7,
+  "queued" : 0,
+  "rowKey" : "acme/api#12",
+  "sessionKey" : "s1",
+  "stallText" : "",
+  "thresholdMinutes" : 0,
+  "trainName" : ""
+}

@@ -1,0 +1,259 @@
+{
+  "suite": "v1",
+  "cases": [
+    {
+      "name": "the keyring holds one key, for the current epoch only, and survives a restart",
+      "requirements": [
+        18
+      ],
+      "description": "epoch, key, chain digest and issuer are persisted together",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {},
+          "steps": [
+            {
+              "op": "report",
+              "report": [
+                "epoch",
+                "key",
+                "digest",
+                "issuer"
+              ]
+            },
+            {
+              "op": "restart"
+            },
+            {
+              "op": "report",
+              "report": [
+                "epoch",
+                "key",
+                "digest",
+                "issuer"
+              ]
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "epoch": 1,
+                "key": "0505050505050505050505050505050505050505050505050505050505050505",
+                "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+                "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              {
+                "ok": true
+              },
+              {
+                "ok": true,
+                "epoch": 1,
+                "key": "0505050505050505050505050505050505050505050505050505050505050505",
+                "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+                "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "after a rotation the old epoch is refused and the new one accepted, also after a restart",
+      "requirements": [
+        18,
+        9
+      ],
+      "description": "the previous key is not kept",
+      "steps": [
+        {
+          "cmd": "flow.run",
+          "relayId": "a4dqobyha4dqobyha4dqobyha4",
+          "identity": {
+            "signSeed": "0303030303030303030303030303030303030303030303030303030303030303",
+            "kxSeed": "8383838383838383838383838383838383838383838383838383838383838383"
+          },
+          "role": "agent",
+          "kind": "agent-vm",
+          "now": 1800000000000,
+          "keyring": {
+            "epoch": 1,
+            "key": "0505050505050505050505050505050505050505050505050505050505050505",
+            "digest": "78089774bf11566144201b21262e864d84ff64657afc030371c66772f19f3c58",
+            "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+          },
+          "seeds": {
+            "2tei6gypxc7gdeehpngbuzzi6a": "owner"
+          },
+          "revoked": [],
+          "relay": {
+            "devices": {
+              "vaultEpoch": 2,
+              "devices": [
+                {
+                  "deviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                  "kind": "mac",
+                  "role": "owner",
+                  "signPub": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+                  "kxPub": "APgasOsOGN214kfTjyXHo1LDn8d6dMs_c50wn2nuSHg"
+                },
+                {
+                  "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                  "kind": "agent-vm",
+                  "role": "agent",
+                  "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                  "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                  "approval": {
+                    "v": 1,
+                    "pairingId": "vyv4zdkgvvtnbwur6bcmujqj2m",
+                    "relayId": "a4dqobyha4dqobyha4dqobyha4",
+                    "approverDeviceId": "2tei6gypxc7gdeehpngbuzzi6a",
+                    "device": {
+                      "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                      "signPub": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E",
+                      "kxPub": "JaSfnHV0lAcE7mDaEDlnNlLwkOl0slSJPfafGfKYmno",
+                      "kind": "agent-vm"
+                    },
+                    "role": "agent",
+                    "vaultEpoch": 1,
+                    "wraps": [
+                      {
+                        "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                        "wrap": "AdMcZ3PT1RUBkTqn1_q1weLltY2bKBXClXCCEWukGI4FWfrYTeo0oRejDFGTm53wmZX_YThN6lK5fsK5nryJV4AXdXmfmhAPjrwcRswS0XiHNYkmKzT2xr5gwis1"
+                      }
+                    ],
+                    "trustedDeviceIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "trustedOwnerIds": [
+                      "2tei6gypxc7gdeehpngbuzzi6a"
+                    ],
+                    "revokedDeviceIds": [],
+                    "vaultDigest": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg"
+                  },
+                  "approvalSig": "4mykJhcFDleSpWqQ-a_MFTfdTyzMB0geFkPUslxUo9Ul3WPlHdqRuhq1fhEj3bYoamm63aYMx1ZHeU8IdlLwDA",
+                  "approvedBy": "2tei6gypxc7gdeehpngbuzzi6a"
+                }
+              ]
+            },
+            "wraps": {
+              "2": {
+                "epoch": 2,
+                "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+                "wrap": "AWs88I7Vd-Wvs7zOr_Zc6jzXynNqGKI4YTrX5BjvG813Ip9AKzIB0axgZli47MRR5413rFXBbYN0mAwmf89aCYOf7rSOXg1eb-RCrgU_vo49H2RvFAzPbEF9_we7",
+                "signer": "2tei6gypxc7gdeehpngbuzzi6a",
+                "sig": "VHN276sP8RFcgS6rBwBKxcmxYRYlRhfQrrlJHAH2DHQTlsShUYHbNi7eK8o3d44ccXNG4nXGn34lT8Yk2COcBA",
+                "chain": {
+                  "prev": "eAiXdL8RVmFEIBshJi6GTYT_ZGV6_AMDccZncvGfPFg",
+                  "revokedSet": []
+                }
+              }
+            }
+          },
+          "steps": [
+            {
+              "op": "acceptView",
+              "data": "57424531010102000000000100000000000000010000000000000001d4c88f1b0fb8be6190877b4c1a6728f0000001a3185c5000bec305f7a133b2a86865ea5c25a23baebb74c9f006205c5bd1a4b43e079c5b31502d25d05602952d2c64d6f4745d56701de7016c00f6f7fa2a0cf66b02f50d81c5b95846948b2d754f0d1092f2fef116468845e06ef5a4a31116eb37387b15c6df804f9ecea044ec977ff970fbd6a963eb5e7a25b6925a85124b9b9dee0ba4718c9d3cccda56cce02b15f724512c59b8db857503ac9add8f8a05474424b9a2db8c8e6b7ac92af5a54a7fa2474c149e4167d46d3c29418d987392b484b1f695fb3f345b16f535c2affb241e227f534b37aee5779409bb5a99b161f8afa1726aa4402d7477556685421d27d868e4025ac7e4110c24338eba10521caefa4844972a8f6de5224e6a3aa07609230b9faf3f21386cb2dae2635ab002251950a10258afbf9e8917bc18486f90920cf98a4b4c43ba69d573e22d3beb7ff501df4c91ed60021f5149a77433832a7e76a92e8bcdad475737b0e5204bda51e8ac75223394bfa8127015d87a04454371ff287a51b1bc1467c09f8e36c03ce0b286f6a66b74ce37d7ca8f0e05d2b819319e9473d8e6f9d4484639d7dc7fc1523688fdb22abdfd78d9123c0dad3f7c8609da8e23570f5c80f5288699c23958d1ee87d968c872789e225034c0572954b50613d2e8b1710c27da59265e03f24ef57aa13bcfe388f84697a51aa45276893c91f00ecec004a3d0313dad3475619e8443fb364aaed1ba371ba18b194d375d5e66bdb41761ab0b89e78c90301bd50cf5b1092534a63e0833c1e19546510962f34ed3a33dd27c316c2ab5c3ab8869e1d5e550000e32703a5c5a695b891be191fc0bbb5f9332a3d8a24432b463e6a6015e1530ff250d00c7de0ae3c16b6831122d04c5d3beb654f955cb5ec1f0b3c1a9f24014af9a8a772991aeccf2ed8d098720c11debd4dbb01c4cc9f7e6d759e982bf09f677979fab9ab3036300a3addce8b5a5310e74e5af0c7747feae909aedc5ebd3856e220a73980134b11449e3a5eaef26c410ac872f8defc969ce049fe03daaf8cb49cf90fca8e204572fd130a182e8b21337ce186f77b3fcab1147a41e7996f437259587e749557cd1c73649a897b9088a88801628af9f6efa74718c81d790fbc7a77a4b70ca5b5e491de471c0515ec505cc178bae996eded29a6ef5464d8352311fffdbab4e6f89937b1bac2eab3856d22e3504422946cadf378f57e264faa73e1cb94b7e96869ecabd57bd719c30aee974240222db6a5498d6066683cdfe9526ae354c4e5431ce6edc27e468de51f1cf9a5bc2216ad85a22758bfbfb0e8b76451507a241624a38da575a806e762d4dc69b9690093be3a8af6f82b95b7db3cfa899db8b115ccf0509ae36b8b6fadaa7dea67f96d9b10edccaa64e3873883ce3ce5b5da13ebf8df8dbb4b2e40d4076e2aea396f56af3a3ee7e74688c2c1107c4f3104c4eab535eb17a6665f3efc8c3d801a8d9ecb0231e8a7c100e0882edfe7c0fc9035c9675c5bf635594515cdbfc72bc6a42ec5492f770b73868b04a5eb629aa46",
+              "receivedAt": 1800000000000,
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a"
+            },
+            {
+              "op": "refreshVault",
+              "report": [
+                "epoch",
+                "key"
+              ]
+            },
+            {
+              "op": "acceptView",
+              "data": "57424531010102000000000100000000000000010000000000000002d4c88f1b0fb8be6190877b4c1a6728f0000001a3185c5000e5de57c6792038d2c1a8a023be6f8d4eb1443ceba577c577c13d865be46f818d9b36168ced298dde8613a73d22fad89adb4699e870fb04b0e13eebef8d69352977c28625c2ae35f132f2082f32965d586b4f9ac1b5b02f2833edeb3e5e54ced55e4bd9d7374b39e4fd68885340884cf0891a190e38d190512af516b7fffc88801bfe3312dcd9055884e230a566d2298d083d6cececfee831de0372318a3efb35b0c8ade6bbe54249a1d4e916aa30acb435f7e1bea4da3bf9540849e8582b54d035888ec98c7f5b5de93bea274e63f2917eac9e4b29ed66002f8ae5e2ed742c168ae5452ef716f2bfa327c189cdef3d9c3d59a868787bbc7a4201ef2be747a4706695b6e420e1993136dc608e5836cd8dd6c4a610012cd0f23abf76afe9a0fa7fbb83ddd0d2d0f10032bd36f168ef0598b360ffebf36a7e484db6ab0d5ed21a100e818e2a49473c30490c255f2b8c1a0b8bbbf4964411e39efa112be30f5f24a082aedaf9cfa902db5c4208c286a071f940fe4186073b992f9ef7a1ef1f9badae1ca31d5ecde936a86adbc466a4c304a5022bf0fe7625449beffc2db14abd5541591bd05b5fec22c42e49916c4f7d52974f8385105d804e88c8f3528655e7e37c9c45e938e2c74c8a8dc0d72271ff21a409aef1ab745d2e908ea9f925bdd5d9bdb36cac48310066d6663293d3a9007aa537bf334c6020a7b36c17277f7e25e04ff3b021d2e437ba8eb7253641317b4cbcf27f0c071f7539b21a1f054aa9afbf5d94c9430aeeeade4a9833182dbdf15320a8b110b3c1937af08f57b50070c82564757b8485b73b9fb826b02d8469df67c10ff83d8dfea7264e3e659c343b9f1c0acf6bd20b133878d6b2249ee917ea6a75a7ec549b5879af2ec9f34fdae7c54ed501922f618eb86b886e69d58939de2ea7472e44bca334fd854ce166512f1a1d712ef1af84059005eb92beda9608ff8f2eb7d8c9b8fc51a98394a1754caae762b03952f5587156f200c907c662465919cda80f79c46ec21ad3857369b73c07a28a8e42ebe56b05bf6b7b38afbfc349f8afebed5a9ffd53816b71e13522d08a87b40452cce4262203c0a92dba690bfe653f968be1d6581f82542883b537f7e8e22c78a863419b83c767f47c58e96fb318ba0f3dd3ab9c7b978a14657506af182028f304140ec1df029e8f30deef5225f7e05b7171a5332350b31ff5f99ded57c1fabbec76eda1dec48522a3f8ab183062ac9b744d62bb13db8d43e41f766678bb23e968e6b97de587db783593c68232af558e1a1c0e1f02e8bff40b11ccfa2ecca349702db6c7e429c0a6ddadacf9fa3ee8c03f18dc2438677307a86d6284810be7afcfeed2849ae31c64f9f1eb75c8d73f4403be9170fa050140fb56801315a1b8db12ba02a568b5e96944656f7cb7c8aa8ece070b730f06c3f429587ff927665c40f470f01a53c19a07ac15ee77ed32a7180c62a02e3c6253acd97039db94d81a9ff9c65c107e8fb8b71a6b9e2119c9f38a4d60f634af4ef6e8a5699d",
+              "receivedAt": 1800000000000,
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a"
+            },
+            {
+              "op": "acceptView",
+              "data": "57424531010102000000000200000000000000010000000000000002d4c88f1b0fb8be6190877b4c1a6728f0000001a3185c50005521c8c0c8bca8c812f40100049b1ab4bccd44dcf16c7ec28d033951b232969c644111f3afe9ea07d6b143f26383b15833865e0a55a0dad0e721c2cd594884de0c870d470f91bc00c7540b6c817d7c4b645bb00454689026becdaaa9a391010511d73731e9f3b7023e783181c0b843274e78985243b25fbe07f6291995347b5bf0efe84c39507c0ef69fd5f44135d06570e11f4914192eeb8029088fe2fc7daf53e4508a1f47185b41091855615ed4be96f77a5b9cf7aa7736f3447be47e019dff4de3823af436b1358b40d53d35aea35a6c88d66f6affaae030778f98a43fc38adbffcb336b5e514ba55c677e7699c5575e6960beaaf4d5b12410794d303bcdeca687dd47b0d634ebfe60387249b56812ea0b60a218a0c922440cdfbc7a38cf2156f7c93d2bdf40bff4232c5c15be9dddbdfcfdf72367e3c1682afb3feeb6027c66478bc36f2daba89bcb8ec3aa9d53168cdd2ba9cf04635ee5ab7bd9072aad671588302f1ee91b033be88818c49e46e1138644a31414d249ac79fb2f8be92b36a1128d5f32abf16557be62a2f32cac23fe544e475fd0cfb5b86ad54b6f6f04e9bfd113b1c76ff9494620e9333ee5d3ea62bd732bdda2f2b1127fb786d5515a31c9affe8a4f29a6b4b93338327d3207fac799a82bf26a84446363f8047fcb66fa5fc3fde6dedacbe7df9ece10209595b97ba86a326d82139faa588f71d082b382e51dd11c5e9f20c6d2a531eea858a416e28769d55363812b16afcab6ad4d21a2f39f88f5051e71a8ddbf77e4ba6d1bb55344cd92e475fba03cf003ca8d49d5c3e7e07805eb17305d20fc30b53ecb5fb0ec857e0f9be4fa90a3b6663ce3cb6167ad0e93ac10c2fd177ce204e28e36bc79c4162697b2438ede195fa1827981555f8c76c35d9da2a92dd58c85a693f0dc988e16581954a8ca7f9dd3829066c7dd94d50cda1f6a7fcf7fe63e6410fa48e12506afff32d05dd936b526cd44e0f9265340bc147b4bbfc274531e049b560a1549c42c29e17ff776cb118b2e24e32320760dcc5af5260e825affd2be9cc72a06e45c56f1fe0849fe877ffdfa51b795b19e8fb3196bcfb86e53466a5219174410c077bb86bcb8201eb4b94a5c083ac42987adbaf58e775bd0ece916752565591202998227e7bf59db5e48fa26fa76abff1b784e1069aa75119c1cbe0f6b6810c43d4e9e14a6e50e1ec3f14cd328a9906dd772fd5fc1070a78991bf9e6182bb57716b676df26e5c55794a06320a01618e49c228e167d69121bbc600e46fa71e16eafe5f6f5207969e4e32f35f8246133dda5c834f89d0cc119d77ff91d3a0faf0ad43ee3f18e54729ce93d8d4c26f2bf011c40e9519140a5005e2a57ac04c3952bbc9b45ce9bc6feb1353b41c28be55f8fc987563eda88b3e3dc6f22b7f3b8a5963ba2108585ca25716b64993f956576b371b53f3bf9c02c598ec0903e75d181ec8d6adea6caef0c320e7a79a0cc720d702c351eeec260a2e48138fbc1e9192da994597d0c7b21ed155d773ae5",
+              "receivedAt": 1800000000000,
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a"
+            },
+            {
+              "op": "restart"
+            },
+            {
+              "op": "report",
+              "report": [
+                "epoch",
+                "key",
+                "digest",
+                "issuer"
+              ]
+            },
+            {
+              "op": "acceptView",
+              "data": "57424531010102000000000100000000000000010000000000000003d4c88f1b0fb8be6190877b4c1a6728f0000001a3185c5000c2443bdbb8893b11fec72e0c4fe39aaf7b601245388ac3ec50772405707c643a1bc9bc51ec3aa33acccb0c585793804074b3e7aae8592ae7fecdaee97810d7999709950d1621e10f870db8fb8a290d4e2d349cf935c57a78147c481aae8045f0ec5ab76850d01b194dc806f2733e99e70d67338cf98e2836bca8b321d9665751e7efb5f89491e1f09aefdbf0abd8e5d592038572580c60a2cea6b972f01389808f324c861ed8a15a682497ab708b1f6450ea6105054f8b99cf56fbbda33eb595a932512229c39f85537bfb024c77fefeb97f075616ee995f8dec8d9d42eded43698b0528d10aa6adf3c91a2caa89f48bf7ae5c0846d7811a6755f793fa313132dfa645d3d604c80b1d5e391f09c5c969353f76414c95f5592d673dbb8d7c2378bc3ee8deb31fd078085f6cd3e96895e9dca95f465705ea52a1ea8cf1d7c6666b0b74a772ba7116c8dc8cc6a0e4178b619f6269d53c46421447336e91a29720c53cf5813044d946eb482d82a4cc092db43852588622d67dea45006ccc27429f558449a925dceab5a60e8110e951174f492cfd76cf5f7f1b3fc8559dc1f14486f09a627fef169f20d6f893834caa39a3e3b2c6ab7cf3a3135bc56c60ca815fffcb65b478aaf548611a73387d66174617577d393105dfbceae6192c61bfdbdbf204fbb53014a4f191caaf050dca81d8fa12f3d64064ad53f9a70014dcf6f11c4af9db465f386ab307b851a2b0200d0d2febd77781de50af9dbe8c35cf8ebac39a2f481b34485871badd8e401805ca4065b3e3830a2533cda782049b6c68fbe47f5ec85e66e35b865fda0888cf9a36f4cece10dd943f201b0eed9f9e8e518aec5da397c518728c13a3feb9c4a60faacad339dead998034c600dffa51f5b3fb6a7d645a1c8a044aecf6158d7a99a0680a2e5986ed4d82673e8d028248d22f741c9fb6717e0f1bdfd282edeb8beeab2b47c84bbb131b7cdbc6536ce6dafe0570690137d1e5a18d81f3bf043b34fc45854218538c3ad8474db7ff8b16476c57eb68fea884a8bf76064f566bbe7cb9a590e00a51a3c9700563323c2070c4b4ce38f783d991b6f3212f350e03199832ba79819488a68e248ccc7fe0d1e86219ffd4b582b3a62c83a574a2231ce8ed1d3040e245cc162b21e45f059f2c5b08385bd9575add640a8f1c40685636fd80ba2a4be9eb6bfb3f64b2431e5ec0df20bd80193fe1b2ae4d0449f9d37d9b5a395ca146748c2aa373a27aae3225889b86f897f23c44b99755df98884024a8b59746a62d13225c4d3427e77c7d1496e080d171f6ed1ae5d27ea1b41a1fb9febb690f988854de118a917ab0cc9dbe48f0478958ccd6af3cf796af86b17099749c05f4d2266c1917bca228d4463b5a9a865c55686920af0a5a092fe0145e38dc5cfd40461c43fa1a621a15009d28f285486031ad9b5652b00c7d89126ea59b3a6e4bbcc0e3cc2fe6c9e909004a4de9764ca07a30bea0f45f3460d403309ecd694314e8cb82c37046736f2465cd138e73581cfc73",
+              "receivedAt": 1800000000000,
+              "holder": "2tei6gypxc7gdeehpngbuzzi6a"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {
+                "ok": true,
+                "accepted": true,
+                "n": 1
+              },
+              {
+                "ok": true,
+                "epoch": 2,
+                "key": "e3fdf9e1ac7d56a966548def955e77a342d6f300b2ef34c09f856a1ee13b67ec"
+              },
+              {
+                "ok": false,
+                "error": "unknownVaultEpoch"
+              },
+              {
+                "ok": true,
+                "accepted": true,
+                "n": 1
+              },
+              {
+                "ok": true
+              },
+              {
+                "ok": true,
+                "epoch": 2,
+                "key": "e3fdf9e1ac7d56a966548def955e77a342d6f300b2ef34c09f856a1ee13b67ec",
+                "digest": "bbf91ac57218f05eddfff5b46e095a5ca52626ea802632a7e23b74ef7a6215d3",
+                "issuer": "2tei6gypxc7gdeehpngbuzzi6a"
+              },
+              {
+                "ok": false,
+                "error": "unknownVaultEpoch"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

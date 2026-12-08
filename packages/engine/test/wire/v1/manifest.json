@@ -1,0 +1,49 @@
+{
+  "prefs" : {
+    "ciScope" : "all",
+    "mutedUntil" : "2027-01-15T08:10:00Z",
+    "notifyCIDone" : true,
+    "notifyCIFailed" : true,
+    "notifyRunnerQueue" : true,
+    "notifyTrainStall" : true,
+    "quietEndMinute" : 420,
+    "quietStartMinute" : 1320,
+    "timeZone" : "Asia/Taipei"
+  },
+  "publishedAt" : "2027-01-15T08:00:00Z",
+  "sessions" : {
+    "contexts" : {
+      "s1" : {
+        "branch" : "main",
+        "isWorktree" : false,
+        "repo" : {
+          "name" : "api",
+          "owner" : "acme"
+        }
+      }
+    },
+    "formatUnreadable" : false,
+    "sessions" : [
+      {
+        "children" : [
+          {
+            "href" : "https://github.com/acme/api/pull/12",
+            "id" : "12",
+            "kind" : "pr",
+            "title" : "Fix"
+          }
+        ],
+        "cliVersion" : "2.1.0",
+        "cwd" : "",
+        "id" : "s1",
+        "name" : "fix login",
+        "phase" : "working",
+        "updatedAt" : "2027-01-15T08:00:00Z"
+      }
+    ],
+    "timeZone" : "Asia/Taipei",
+    "total" : 1,
+    "updatedAt" : "2027-01-15T08:00:00Z"
+  },
+  "timeZone" : "Asia/Taipei"
+}

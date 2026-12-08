@@ -6,62 +6,89 @@ public final class Engine {
     public let client: GitHubClient
     public let history: History
     public let loader: SessionLoader
+    /// Where sessions and their git contexts come from. Standalone: the local jobs directory, exactly as before.
+    public var source: WatchSource
     public var prefs: Prefs
+    /// `.standalone` runs today's code path untouched; relay modes are set only by the app, iOS coordinator or agent loop (relay DESIGN 11.4).
+    public var mode: EngineMode = .standalone
+    /// Holder only: asked before each batch of requests; false means the lease was lost and nothing more is sent.
+    public var fence: (() -> Bool)?
+    /// Another device is looking at the board (relay viewers or waits). In standalone it stays false.
+    public var externalDemand = false
     public var seenFailures = Set<String>()
+    /// "Now" for the reads that take no time argument (`tracked`, `active`). Tests (the golden recorder) drive it; the app keeps the wall clock.
+    public var clock: () -> Date = { Date() }
     /// `waitboard wait` requests that are still alive; the app refreshes this from the request files before each poll.
     public var waiters: [WaitRequest] = []
-    private let tracker = RunTracker()
+    let tracker = RunTracker()
 
-    private var load = SessionLoadResult(sessions: [], total: 0, failures: 0)
+    var load = SessionLoadResult(sessions: [], total: 0, failures: 0)
     /// `.github/merge-train.json` per watched repo (nil: the repo has none), and when each was last looked up
-    private var discoveredTrains: [String: (config: TrainConfig?, at: Date)] = [:]
+    var discoveredTrains: [String: (config: TrainConfig?, at: Date)] = [:]
     /// Architectures seen per organization, kept so the settings can list them while that org is hidden
-    private var knownArchs: [String: Set<String>] = [:]
-    private var snapshots: [CheckTarget: CheckSnapshot] = [:]
-    private var closedPRs = Set<CheckTarget>()
-    private var trainSnapshots: [CheckSnapshot] = []
+    var knownArchs: [String: Set<String>] = [:]
+    var snapshots: [CheckTarget: CheckSnapshot] = [:]
+    var closedPRs = Set<CheckTarget>()
+    var trainSnapshots: [CheckSnapshot] = []
     /// Per merge train repo (lowercased slug): what GitHub last said, and when it was last asked
-    private var trainData: [String: TrainData] = [:]
-    private var trainAskedAt: [String: Date] = [:]
-    private var queue = QueueSnapshot.empty
-    private var failure: GitHubFailure?
-    private var lastOK: Date?
-    private var knownJobs: [Int: ActionJob] = [:]
-    private var deadRepos = Set<RepoRef>()
-    private var runnerOrgsGone = Set<String>()
-    private var polledAt: Date?
-    private var waiterPolledAt: Date?
+    var trainData: [String: TrainData] = [:]
+    var trainAskedAt: [String: Date] = [:]
+    /// The departure log of the merge train repos; nil (tests, the CLI) means none is kept.
+    public var trainLog: TrainLogRecorder?
+    var queue = QueueSnapshot.empty
+    var failure: GitHubFailure?
+    var lastOK: Date?
+    var knownJobs: [Int: ActionJob] = [:]
+    var deadRepos = Set<RepoRef>()
+    var runnerOrgsGone = Set<String>()
+    var polledAt: Date?
+    public var polledAtDate: Date? { polledAt }
+    var waiterPolledAt: Date?
     /// Last runner-count row written per "org|arch", so a steady count is not written on every poll
-    private var lastCounts: [String: (at: Date, online: Int, busy: Int)] = [:]
+    var lastCounts: [String: (at: Date, online: Int, busy: Int)] = [:]
     /// Repos the queue was polled for this round, and the finished runs still to be looked up for the Gantt chart
-    private var queueRepos: [RepoRef] = []
-    private var queueAskedAt: [RepoRef: Date] = [:]
-    private var runnersAskedAt: [String: Date] = [:]
+    var queueRepos: [RepoRef] = []
+    var queueAskedAt: [RepoRef: Date] = [:]
+    var runnersAskedAt: [String: Date] = [:]
     /// Each organization's runner list is fetched at most this often.
     static let runnersEvery: TimeInterval = 30
-    private var pendingRuns: [BackfillRun] = []
-    private var listedAt: [String: Date] = [:]
-    private var backfilledAt: Date?
-    private var runnerHistories: [String: RunnerHistory] = [:]
+    var pendingRuns: [BackfillRun] = []
+    var listedAt: [String: Date] = [:]
+    var backfilledAt: Date?
+    var runnerHistories: [String: RunnerHistory] = [:]
+    /// Follower: the holder's wait state and poll interval as last applied.
+    var appliedWaitState: WaitState?
+    var appliedInterval: TimeInterval?
+    var appliedQuota: QuotaInfo?
 
     struct BackfillRun: Equatable { let repo: RepoRef; let id: Int; let workflow: String; let branch: String; let createdAt: Date }
 
-    public init(client: GitHubClient? = nil, history: History = History(), loader: SessionLoader = SessionLoader(), prefs: Prefs = Prefs()) {
-        self.client = client ?? GitHubClient(usage: UsageMeter(history: history)); self.history = history; self.loader = loader; self.prefs = prefs
+    public init(client: GitHubClient, history: History = History(), loader: SessionLoader = SessionLoader(), prefs: Prefs = Prefs(), source: WatchSource? = nil) {
+        self.client = client; self.history = history; self.loader = loader; self.prefs = prefs
+        self.source = source ?? LocalWatchSource(loader: loader)
+    }
+
+    /// False for a follower and when the holder lost its lease: no request may leave.
+    var mayPoll: Bool {
+        switch mode {
+        case .standalone, .degraded: return true
+        case .holder: return fence?() ?? true
+        case .follower: return false
+        }
     }
 
     public var githubFailure: GitHubFailure? { failure }
 
     // MARK: sessions
 
-    public func reloadSessions() { load = loader.load() }
+    public func reloadSessions() { load = source.load() }
+    /// The sessions as last loaded (what a Mac publishes in its manifest).
+    public func loadedSessions() -> SessionLoadResult { load }
 
-    public var tracked: [Session] { BoardBuilder.trackedSessions(load.sessions, now: Date(), prefs: prefs) }
+    public var tracked: [Session] { BoardBuilder.trackedSessions(load.sessions, now: clock(), prefs: prefs) }
 
     public func contexts(for sessions: [Session]) -> [String: GitContext] {
-        var out: [String: GitContext] = [:]
-        for s in sessions { if let c = RepoResolver.resolve(cwd: s.cwd) { out[s.id] = c } }
-        return out
+        source.contexts(for: sessions)
     }
 
     // MARK: planning
@@ -97,19 +124,25 @@ public final class Engine {
 
     /// One full GitHub cycle. Failures are recorded per source; what was fetched earlier stays.
     public func poll(now: Date = Date()) {
+        guard mayPoll else { return }
         polledAt = now
         let sessions = tracked
         let ctx = contexts(for: sessions)
         pollChecks(sessions: sessions, contexts: ctx, now: now)
-        guard failure != .notLoggedIn else { return }
+        guard failure != .notLoggedIn, mayPoll else { return }
         pollTrain(now: now)
+        guard mayPoll else { return }
         pollQueue(repos: watchedRepos(sessions: sessions, contexts: ctx), now: now)
+        guard mayPoll else { return }
         backfill(now: now)
+        guard mayPoll else { return }
         pollRuns(now: now)
         refreshRunnerHistories(now: now)
+        guard mayPoll else { return }
         // after everything on screen: a few lookups per poll, so the first poll is not held up
         discoverTrains(repos: watchedRepos(sessions: sessions, contexts: ctx), now: now)
         // after the discovery, so a repo that just turned out to have a train is shown in the same round
+        guard mayPoll else { return }
         pollTrainStatus(now: now)
         history.purge(olderThanDays: prefs.historyDays, now: now)
     }
@@ -137,7 +170,7 @@ public final class Engine {
     /// Only the wait targets (the few runs or PRs somebody waits for, not the board): used when a new request arrives and by the fast lane.
     /// What it asks is counted as wait-target.
     public func pollWaiters(now: Date = Date()) {
-        guard !waiters.isEmpty, failure != .notLoggedIn else { return }
+        guard !waiters.isEmpty, failure != .notLoggedIn, mayPoll else { return }
         waiterPolledAt = now
         tracker.poll(client: client, repos: [], hot: [], waiters: waiters, now: now, scope: .waitersOnly)
     }
@@ -145,12 +178,13 @@ public final class Engine {
     /// True when a wait target is unfinished and its last look is `waiterEvery` old. Below 10% of the account quota the fast lane stays off:
     /// the targets then follow the (slowed) main poll.
     public func waitersDue(now: Date = Date()) -> Bool {
-        guard !waiters.isEmpty, tracker.hasPending(waiters, now: now), (client.rateFraction ?? 1) > 0.10 else { return false }
+        guard mayPoll, !waiters.isEmpty, tracker.hasPending(waiters, now: now), (client.rateFraction ?? 1) > 0.10 else { return false }
         return waiterPolledAt.map { now.timeIntervalSince($0) >= Self.waiterEvery - 0.5 } ?? true
     }
 
     /// What `waitboard wait` reads. Written after each poll.
     public func waitState(now: Date = Date()) -> WaitState {
+        if mode == .follower, let w = appliedWaitState { return w }
         func quota(_ r: RateInfo?) -> WaitState.Quota? { r.map { WaitState.Quota(limit: $0.limit, remaining: $0.remaining, resetAt: $0.resetAt) } }
         return WaitState(updatedAt: now, pollInterval: nextInterval(), pid: ProcessInfo.processInfo.processIdentifier, runs: tracker.runEntries(now: now), prs: tracker.prEntries(),
                          rate: WaitState.Rate(rest: quota(client.restRate), graphql: quota(client.graphqlRate)), waits: tracker.waitAcks(for: waiters), trains: trainStates(now: now))
@@ -241,11 +275,16 @@ public final class Engine {
         for (c, answer) in answers {
             trainAskedAt[c.id] = now
             switch answer {
-            case .success(let d): trainData[c.id] = d
+            case .success(let d):
+                trainLog?.observe(config: c, previous: trainData[c.id], current: d, now: now)
+                trainData[c.id] = d
             case .failure(let f): if case .rateLimited = f { failure = f }
             }
         }
     }
+
+    /// The train PR now on the road for a repo, if any.
+    public func openTrain(repo: String) -> TrainPRInfo? { trainData[repo.lowercased()]?.train }
 
     /// What `waitboard train` prints: one entry per merge train repo, interpreted the way the panel does.
     public func trainStates(now: Date = Date()) -> [WaitState.Train] {
@@ -340,7 +379,8 @@ public final class Engine {
     /// One row per architecture of the organization, read from the runner list this poll already fetched (no extra request).
     private func recordCounts(org: String, runners: [ActionRunner], now: Date) {
         let present = runners.filter { $0.online || $0.busy }
-        for arch in knownArchs[org, default: []].union(present.map(\.arch)) {
+        // sorted: a Set walks in a different order every launch, and samples of one instant would be stored in that order
+        for arch in knownArchs[org, default: []].union(present.map(\.arch)).sorted() {
             let mine = present.filter { $0.arch == arch }
             let key = "\(org)|\(arch)"
             let busy = mine.filter(\.busy).count
@@ -441,12 +481,19 @@ public final class Engine {
     // MARK: output
 
     public var active: Bool {
-        snapshots.values.contains { !$0.unfinished.isEmpty } || !queue.jobs.isEmpty || tracker.hasPending(waiters)
+        snapshots.values.contains { !$0.unfinished.isEmpty } || !queue.jobs.isEmpty || tracker.hasPending(waiters, now: clock()) || externalDemand
     }
 
     public func nextInterval() -> TimeInterval {
-        PollPolicy.interval(active: active, rateFraction: client.rateFraction, usedThisHour: usedThisHour,
+        if mode == .follower, let i = appliedInterval { return i }
+        return PollPolicy.interval(active: active, rateFraction: client.rateFraction, usedThisHour: usedThisHour,
                             activeSeconds: prefs.activePollSeconds, idleSeconds: prefs.idlePollSeconds)
+    }
+
+    /// The account quota for a screen: the holder's own reading, or the one its view carried when this is a follower.
+    public var quota: QuotaInfo? {
+        if mode == .follower { return appliedQuota }
+        return QuotaInfo.of(rest: client.restRate, graphql: client.graphqlRate, usedThisHour: usedThisHour)
     }
 
     public var usedThisHour: Int { let u = client.usage.hourly(); return u.graphqlPoints + u.restCalls }
@@ -463,6 +510,7 @@ public final class Engine {
             trains: trainConfigs, trainData: Array(trainData.values))
         var board = BoardBuilder.build(input)
         board.runnerHistory = runnerHistories
+        board.quota = quota
         return board
     }
 

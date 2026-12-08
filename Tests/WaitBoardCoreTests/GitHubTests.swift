@@ -30,6 +30,20 @@ final class GitHubTests: LocalizedTestCase {
         XCTAssertEqual(gh.rateFraction ?? 0, 0.998, accuracy: 0.001)
     }
 
+    func testTapeNumbersAnswersInTheOrderTheQuotaWasTaken() throws {
+        let mock = MockTransport()
+        let h = { (n: Int) in ["x-ratelimit-limit": "5000", "x-ratelimit-remaining": "\(n)", "x-ratelimit-reset": "1800003600"] }
+        mock.replies = [reply(200, "{}", headers: h(4990)), reply(404, "{}", headers: h(4989)), reply(200, #"{"data":{}}"#, headers: h(4988).merging(["x-ratelimit-resource": "graphql"]) { $1 })]
+        let gh = GitHubClient(transport: mock, tokenSource: { "tok" })
+        var tape: [TapeEntry] = []
+        gh.tape = { tape.append($0) }
+        _ = try gh.rest("repos/a/b/x")
+        _ = try? gh.rest("repos/a/b/y")
+        _ = try gh.graphql("query { x }")
+        XCTAssertEqual(tape.map(\.seq), [1, 2, 3])
+        XCTAssertEqual(gh.restRate?.remaining, 4989)
+    }
+
     func testNoTokenMeansNotLoggedIn() {
         let gh = GitHubClient(transport: MockTransport(), tokenSource: { nil })
         XCTAssertThrowsError(try gh.graphql("query { x }")) { XCTAssertEqual($0 as? GitHubFailure, .notLoggedIn) }

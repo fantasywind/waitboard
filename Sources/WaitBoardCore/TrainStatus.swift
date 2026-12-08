@@ -3,7 +3,7 @@
 // CI pending -> wait; CI red -> the integrator drops a member or bisects; CI green -> squash-merge the members one by one, push the deploy branch, close the train PR.
 import Foundation
 
-public struct TrainPRInfo: Equatable {
+public struct TrainPRInfo: Equatable, Codable {
     public var number: Int
     public var title: String
     public var url: String
@@ -12,21 +12,29 @@ public struct TrainPRInfo: Equatable {
     public var updatedAt: Date?
     /// The members the integrator recorded in the PR body, in train order
     public var members: [Int]
-    public init(number: Int, title: String, url: String, author: String?, headSha: String, updatedAt: Date?, members: [Int]) {
+    /// When the train left (the departure log). Not part of the wire form: a view handed to another device does not carry it.
+    public var createdAt: Date?
+    public init(number: Int, title: String, url: String, author: String?, headSha: String, updatedAt: Date?, members: [Int], createdAt: Date? = nil) {
         self.number = number; self.title = title; self.url = url; self.author = author; self.headSha = headSha; self.updatedAt = updatedAt; self.members = members
+        self.createdAt = createdAt
     }
+    private enum CodingKeys: String, CodingKey { case number, title, url, author, headSha, updatedAt, members }
 }
 
-public struct TrainPassenger: Equatable {
+public struct TrainPassenger: Equatable, Codable {
     public var number: Int
     public var title: String
     public var url: String
     public var updatedAt: Date?
-    public init(number: Int, title: String, url: String, updatedAt: Date?) { self.number = number; self.title = title; self.url = url; self.updatedAt = updatedAt }
+    /// The PR author's login; nil in data from before it was recorded
+    public var author: String?
+    public init(number: Int, title: String, url: String, updatedAt: Date?, author: String? = nil) {
+        self.number = number; self.title = title; self.url = url; self.updatedAt = updatedAt; self.author = author
+    }
 }
 
 /// Check runs of the train PR's head.
-public struct TrainCI: Equatable {
+public struct TrainCI: Equatable, Codable {
     public var done: Int
     public var total: Int
     public var failed: Int
@@ -38,7 +46,7 @@ public struct TrainCI: Equatable {
 }
 
 /// What GitHub said about one repo's train, before any interpretation.
-public struct TrainData: Equatable {
+public struct TrainData: Equatable, Codable {
     public var repo: String
     /// False when GitHub refused or does not know the repo: the row then says so instead of showing an error.
     public var readable = true
@@ -138,6 +146,10 @@ public struct TrainLine: Equatable, Identifiable {
     public let url: String
     /// Members only: already merged
     public let merged: Bool
+    /// The PR author's login; nil when the data does not say
+    public let author: String?
+    /// Waiting and removed PRs: when GitHub last saw them change
+    public var updatedAt: Date? = nil
 }
 
 /// One merge train repo on the panel.
@@ -215,7 +227,7 @@ public enum TrainStatusBuilder {
 
     static func row(_ d: TrainData, now: Date, minutes: Int) -> TrainStatusRow {
         let name = String(d.repo.split(separator: "/").last ?? Substring(d.repo))
-        func lines(_ list: [TrainPassenger]) -> [TrainLine] { list.sorted { $0.number < $1.number }.map { TrainLine(number: $0.number, title: $0.title, url: $0.url, merged: false) } }
+        func lines(_ list: [TrainPassenger]) -> [TrainLine] { list.sorted { $0.number < $1.number }.map { TrainLine(number: $0.number, title: $0.title, url: $0.url, merged: false, author: $0.author, updatedAt: $0.updatedAt) } }
         guard d.readable else {
             return TrainStatusRow(id: d.id, repo: d.repo, name: name, phase: .idle, driver: nil, trainNumber: nil, trainTitle: "", trainURL: nil, waiting: [], removed: [], members: [],
                                   lastRelease: nil, releaseIsDeploy: false, lastActivity: nil, stalled: false, unreadable: true,
@@ -227,7 +239,7 @@ public enum TrainStatusBuilder {
         let open = Set(d.passengers.map(\.number)).union(d.removed.map(\.number))
         let titles = Dictionary((d.passengers + d.removed).map { ($0.number, $0) }, uniquingKeysWith: { a, _ in a })
         let members = (d.train?.members ?? []).map { n in
-            TrainLine(number: n, title: titles[n]?.title ?? "", url: titles[n]?.url ?? "https://github.com/\(d.repo)/pull/\(n)", merged: !open.contains(n))
+            TrainLine(number: n, title: titles[n]?.title ?? "", url: titles[n]?.url ?? "https://github.com/\(d.repo)/pull/\(n)", merged: !open.contains(n), author: titles[n]?.author)
         }
         var text: String
         var tone: Tone = .neutral

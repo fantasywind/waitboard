@@ -51,7 +51,8 @@ public enum TrainFetcher {
         func labels(_ p: [String: Any]) -> Set<String> { Set((p["labels"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }) }
         func passenger(_ p: [String: Any]) -> TrainPassenger? {
             guard let n = p["number"] as? Int else { return nil }
-            return TrainPassenger(number: n, title: (p["title"] as? String) ?? "", url: (p["html_url"] as? String) ?? "https://github.com/\(slug)/pull/\(n)", updatedAt: date(p["updated_at"]))
+            return TrainPassenger(number: n, title: (p["title"] as? String) ?? "", url: (p["html_url"] as? String) ?? "https://github.com/\(slug)/pull/\(n)", updatedAt: date(p["updated_at"]),
+                                 author: (p["user"] as? [String: Any])?["login"] as? String)
         }
         data.passengers = pulls.filter { ($0["number"] as? Int) != trainNumber && labels($0).contains(config.memberLabel) }.compactMap(passenger)
         data.removed = pulls.filter { ($0["number"] as? Int) != trainNumber && labels($0).contains(config.failedLabel) && !labels($0).contains(config.memberLabel) }.compactMap(passenger)
@@ -125,7 +126,7 @@ public enum TrainFetcher {
     static func info(_ p: [String: Any]) -> TrainPRInfo? {
         guard let n = p["number"] as? Int, let sha = (p["head"] as? [String: Any])?["sha"] as? String else { return nil }
         return TrainPRInfo(number: n, title: (p["title"] as? String) ?? "", url: (p["html_url"] as? String) ?? "", author: (p["user"] as? [String: Any])?["login"] as? String,
-                           headSha: sha, updatedAt: date(p["updated_at"]), members: members(body: (p["body"] as? String) ?? ""))
+                           headSha: sha, updatedAt: date(p["updated_at"]), members: members(body: (p["body"] as? String) ?? ""), createdAt: date(p["created_at"]))
     }
 
     /// The members the integrator wrote into the PR body: `<!-- merge-train-meta {"members":[{"number":12,...}]} -->`, else the `- #12` lines.

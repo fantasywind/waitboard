@@ -48,6 +48,8 @@ final class PanelModel: ObservableObject {
     /// Rows keep the place they had when the panel opened; new rows go to the end.
     private var order: [String: Int] = [:]
     var opaque = false
+    /// The departure dashboard of the merge train card
+    let dash = TrainDashModel()
 
     var onRefresh: () -> Void = {}
     var onToggleNotify: (String) -> Void = { _ in }

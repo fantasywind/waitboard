@@ -1,0 +1,65 @@
+{
+  "suite": "v1",
+  "cases": [
+    {
+      "name": "only [A-Za-z0-9._:-] survive logging",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "text.logSafe",
+          "text": "ok.code_1:x-y",
+          "expect": {
+            "text": "ok.code_1:x-y"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a newline and an escape sequence become ?",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "text.logSafe",
+          "text": "a\nb\u001b[31mc d%0a",
+          "expect": {
+            "text": "a?b??31mc?d?0a"
+          }
+        }
+      ]
+    },
+    {
+      "name": "at most 100 characters",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "text.logSafe",
+          "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "expect": {
+            "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          }
+        }
+      ]
+    },
+    {
+      "name": "empty stays empty",
+      "requirements": [
+        25
+      ],
+      "steps": [
+        {
+          "cmd": "text.logSafe",
+          "text": "",
+          "expect": {
+            "text": ""
+          }
+        }
+      ]
+    }
+  ]
+}

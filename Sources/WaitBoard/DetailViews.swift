@@ -13,13 +13,13 @@ struct DetailView: View {
             switch model.selected {
             case .ci(let id)?: if let r = board.ci.first(where: { $0.id == id }) { CIDetail(model: model, row: r) }
             case .train(let id)?: if let t = board.train.first(where: { $0.id == id }) { TrainDetail(row: t) }
-            case .trainLine(let id)?: if let t = board.trainStatus.first(where: { $0.id == id }) { TrainStatusDetail(row: t, now: model.now) }
+            case .trainLine(let id)?: if let t = board.trainStatus.first(where: { $0.id == id }) { TrainStatusDetail(row: t, now: model.now, dash: model.dash) }
             case .runner(let org)?:
                 RunnerDetail(model: model, org: org, previewPick: previewPick, groups: RunnerSummary.sorted(board.runners.filter { ($0.org.isEmpty ? $0.name : $0.org) == org }))
             case nil: EmptyView()
             }
         }
-        .frame(width: Metrics.detailWidth, alignment: .leading)
+        .frame(width: model.selected.map(Metrics.detailWidth(for:)) ?? Metrics.detailWidth, alignment: .leading)
         .background(model.opaque ? Color(nsColor: .windowBackgroundColor) : Color.clear)
         .contentShape(Rectangle())
         .onHover { model.onHoverPopup($0) }
@@ -115,57 +115,6 @@ struct TrainDetail: View {
             }
             HStack(spacing: 6) {
                 if let url = row.url { ActionPill(title: L("Open PR")) { openURLString(url) } }
-                Spacer()
-            }
-        }
-        .padding(14)
-    }
-}
-
-/// The merge train of one repo: the train PR, its members, who waits, who was sent back, the last release and the last sign of life.
-struct TrainStatusDetail: View {
-    let row: TrainStatusRow
-    let now: Date
-    private static let listLimit = 8
-
-    private func list(_ lines: [TrainLine], marksMerged: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            ForEach(Array(lines.prefix(Self.listLimit))) { l in
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("#\(l.number)").font(.system(size: 12, weight: .medium)).foregroundColor(marksMerged && l.merged ? Ink.tertiary : .primary)
-                    Text(marksMerged && l.merged ? L("merged") : l.title).font(.system(size: 12)).foregroundColor(.secondary).lineLimit(1)
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
-                .onTapGesture { openURLString(l.url) }
-            }
-            if lines.count > Self.listLimit { Text(LF("%d more", lines.count - Self.listLimit)).font(.system(size: 12)).foregroundColor(Ink.tertiary) }
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            DetailTitle(title: row.repo, subtitle: row.driver.map { LF("Driver %@", $0) } ?? "")
-            Text(row.text).font(.system(size: 12)).foregroundColor(row.stalled ? Ink.attention : .secondary).fixedSize(horizontal: false, vertical: true)
-            if let n = row.trainNumber {
-                Block(title: L("Train PR")) {
-                    Text("#\(n) \(row.trainTitle)").font(.system(size: 12)).foregroundColor(.secondary).lineLimit(2)
-                }
-            }
-            if !row.members.isEmpty { Block(title: L("Members")) { list(row.members, marksMerged: true) } }
-            // with a train out, the members above are already listed: here only those that have not boarded
-            let onTrain = Set(row.members.map(\.number))
-            let waiting = row.waiting.filter { !onTrain.contains($0.number) }
-            if !waiting.isEmpty { Block(title: onTrain.isEmpty ? L("Waiting PRs") : L("Not on the train yet")) { list(waiting) } }
-            if !row.removed.isEmpty { Block(title: L("Removed PRs")) { list(row.removed) } }
-            if row.lastRelease != nil || row.lastActivity != nil {
-                VStack(alignment: .leading, spacing: 4) {
-                    if let r = row.lastRelease { KV(left: row.releaseLabel, right: TrainText.clock(r, now: nil)) }
-                    if let a = row.lastActivity { KV(left: L("Last activity"), right: TrainText.clock(a, now: nil) + " · " + TrainText.ago(now.timeIntervalSince(a)), rightColor: row.stalled ? Ink.attention : .secondary) }
-                }
-            }
-            HStack(spacing: 6) {
-                if row.trainURL != nil { ActionPill(title: L("Open train PR")) { openURLString(row.url) } }
                 Spacer()
             }
         }

@@ -1,0 +1,336 @@
+{
+  "description": "Outcome of a closed train from the integrator's last 🚂 comment (TrainLog.classify). reason is cut to 240 characters with a trailing ellipsis.",
+  "cases": [
+    {
+      "name": "landed",
+      "comment": "🚂 Train closed: All members merged. staging deployed (abc1234).",
+      "merged": false,
+      "members": [],
+      "expect": {
+        "outcome": "landed",
+        "removed": [],
+        "reason": null
+      }
+    },
+    {
+      "name": "landed without deploy",
+      "comment": "🚂 Train closed: All members merged. staging not pushed (--no-deploy).",
+      "merged": false,
+      "members": [],
+      "expect": {
+        "outcome": "landed",
+        "removed": [],
+        "reason": null
+      }
+    },
+    {
+      "name": "removed member, nested parentheses",
+      "comment": "🚂 Train closed: #4849 was removed (Train #4894 failed (lint, test); this was a member); the next tick reassembles with the remaining members.",
+      "merged": false,
+      "members": [],
+      "expect": {
+        "outcome": "failed",
+        "removed": [
+          4849
+        ],
+        "reason": "Train #4894 failed (lint, test); this was a member"
+      }
+    },
+    {
+      "name": "removed member, meta not trusted",
+      "comment": "🚂 Train closed: #12 was removed (conflict) and this train's meta is not trustworthy (sha); the next tick reassembles.",
+      "merged": false,
+      "members": [],
+      "expect": {
+        "outcome": "failed",
+        "removed": [
+          12
+        ],
+        "reason": "conflict"
+      }
+    },
+    {
+      "name": "only member removed",
+      "comment": "🚂 Train closed: CI failed; the only member was removed.",
+      "merged": false,
+      "members": [
+        77
+      ],
+      "expect": {
+        "outcome": "failed",
+        "removed": [
+          77
+        ],
+        "reason": "CI failed"
+      }
+    },
+    {
+      "name": "only member removed, several members in body",
+      "comment": "🚂 Train closed: CI failed; the only member was removed.",
+      "merged": false,
+      "members": [
+        1,
+        2
+      ],
+      "expect": {
+        "outcome": "failed",
+        "removed": [],
+        "reason": "CI failed"
+      }
+    },
+    {
+      "name": "bisect",
+      "comment": "🚂 Train closed: CI failed and the log does not say who is at fault; bisecting: first ride with only #1 #2.",
+      "merged": false,
+      "members": [],
+      "expect": {
+        "outcome": "failed",
+        "removed": [],
+        "reason": "CI failed and the log does not say who is at fault; bisecting: first ride with only #1 #2."
+      }
+    },
+    {
+      "name": "members changed",
+      "comment": "🚂 Train closed: Members #4822 changed; the next tick reassembles.",
+      "merged": false,
+      "members": [],
+      "expect": {
+        "outcome": "voided",
+        "removed": [],
+        "reason": "Members #4822 changed; the next tick reassembles."
+      }
+    },
+    {
+      "name": "members changed while CI ran",
+      "comment": "🚂 Train closed: Members #1 #2 changed while CI was running; the next tick reassembles.",
+      "merged": false,
+      "members": [],
+      "expect": {
+        "outcome": "voided",
+        "removed": [],
+        "reason": "Members #1 #2 changed while CI was running; the next tick reassembles."
+      }
+    },
+    {
+      "name": "direct merge",
+      "comment": "🚂 Train closed: main advanced from a direct merge while CI was running, so the members must be re-verified against the new main; the next tick reassembles.",
+      "merged": false,
+      "members": [],
+      "expect": {
+        "outcome": "voided",
+        "removed": [],
+        "reason": "main advanced from a direct merge while CI was running, so the members must be re-verified against the new main; the next tick reassembles."
+      }
+    },
+    {
+      "name": "member changed before its merge",
+      "comment": "🚂 Train closed: #5 changed (head or base) just before its merge; the next tick reassembles. Already merged: #3 #4.",
+      "merged": false,
+      "members": [],
+      "expect": {
+        "outcome": "voided",
+        "removed": [],
+        "reason": "#5 changed (head or base) just before its merge; the next tick reassembles. Already merged: #3 #4."
+      }
+    },
+    {
+      "name": "meta not trustworthy",
+      "comment": "🚂 Train closed: Meta is not trustworthy (sha mismatch); voided, the next tick reassembles.",
+      "merged": false,
+      "members": [],
+      "expect": {
+        "outcome": "voided",
+        "removed": [],
+        "reason": "Meta is not trustworthy (sha mismatch); voided, the next tick reassembles."
+      }
+    },
+    {
+      "name": "merge failure halts the integrator",
+      "comment": "🚂 #88 merge failed; stopping here. Already merged: #3. Needs manual handling.\n\n```\nboom\n```",
+      "merged": false,
+      "members": [],
+      "expect": {
+        "outcome": "failed",
+        "removed": [
+          88
+        ],
+        "reason": "#88 merge failed; stopping here. Already merged: #3. Needs manual handling."
+      }
+    },
+    {
+      "name": "closed text only the first paragraph counts",
+      "comment": "🚂 Train closed: Members #9 changed; the next tick reassembles.\n\nsecond paragraph",
+      "merged": false,
+      "members": [],
+      "expect": {
+        "outcome": "voided",
+        "removed": [],
+        "reason": "Members #9 changed; the next tick reassembles."
+      }
+    },
+    {
+      "name": "unknown closing text",
+      "comment": "🚂 Train closed: something new",
+      "merged": false,
+      "members": [],
+      "expect": {
+        "outcome": "unknown",
+        "removed": [],
+        "reason": "something new"
+      }
+    },
+    {
+      "name": "unknown closing text, train PR merged",
+      "comment": "🚂 Train closed: something new",
+      "merged": true,
+      "members": [],
+      "expect": {
+        "outcome": "landed",
+        "removed": [],
+        "reason": "something new"
+      }
+    },
+    {
+      "name": "not a train comment",
+      "comment": "hello",
+      "merged": false,
+      "members": [],
+      "expect": {
+        "outcome": "unknown",
+        "removed": [],
+        "reason": null
+      }
+    },
+    {
+      "name": "no comment",
+      "comment": null,
+      "merged": false,
+      "members": [],
+      "expect": {
+        "outcome": "unknown",
+        "removed": [],
+        "reason": null
+      }
+    },
+    {
+      "name": "no comment, train PR merged",
+      "comment": null,
+      "merged": true,
+      "members": [],
+      "expect": {
+        "outcome": "landed",
+        "removed": [],
+        "reason": null
+      }
+    },
+    {
+      "name": "reason is cut",
+      "comment": "🚂 Train closed: #9 was removed (xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx); the next tick reassembles.",
+      "merged": false,
+      "members": [],
+      "expect": {
+        "outcome": "failed",
+        "removed": [
+          9
+        ],
+        "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…"
+      }
+    },
+    {
+      "name": "zh landed",
+      "comment": "🚂 關閉列車：成員全部 merge。staging 已部署 `19618cf5e`（run 1 success，healthcheck OK），請各自上 staging 驗證。",
+      "merged": false,
+      "members": [],
+      "expect": {
+        "outcome": "landed",
+        "removed": [],
+        "reason": null
+      }
+    },
+    {
+      "name": "zh removed",
+      "comment": "🚂 關閉列車：#4492 被移出（Migration 失敗（sql-pre））；下一個 tick 會用其餘成員重組。",
+      "merged": false,
+      "members": [],
+      "expect": {
+        "outcome": "failed",
+        "removed": [
+          4492
+        ],
+        "reason": "Migration 失敗（sql-pre）"
+      }
+    },
+    {
+      "name": "zh only member red",
+      "comment": "🚂 關閉列車：CI 紅，唯一成員已移出。",
+      "merged": false,
+      "members": [
+        4410
+      ],
+      "expect": {
+        "outcome": "failed",
+        "removed": [
+          4410
+        ],
+        "reason": "CI failed"
+      }
+    },
+    {
+      "name": "zh bisect",
+      "comment": "🚂 關閉列車：CI 紅且無法從 log 判斷是誰，二分：先只搭 #1 #2。",
+      "merged": false,
+      "members": [],
+      "expect": {
+        "outcome": "failed",
+        "removed": [],
+        "reason": "CI 紅且無法從 log 判斷是誰，二分：先只搭 #1 #2。"
+      }
+    },
+    {
+      "name": "zh base moved",
+      "comment": "🚂 關閉列車：main 在跑 CI 期間被直接 merge 而前進，成員需要對新的 main 重驗；下一個 tick 會重組。",
+      "merged": false,
+      "members": [],
+      "expect": {
+        "outcome": "voided",
+        "removed": [],
+        "reason": "main 在跑 CI 期間被直接 merge 而前進，成員需要對新的 main 重驗；下一個 tick 會重組。"
+      }
+    },
+    {
+      "name": "zh members changed",
+      "comment": "🚂 關閉列車：成員 #5 #7 在跑 CI 期間有變動；下一個 tick 會重組。",
+      "merged": false,
+      "members": [],
+      "expect": {
+        "outcome": "voided",
+        "removed": [],
+        "reason": "成員 #5 #7 在跑 CI 期間有變動；下一個 tick 會重組。"
+      }
+    },
+    {
+      "name": "zh meta untrusted",
+      "comment": "🚂 關閉列車：meta 不可信（PR 內文讀不到 meta）；作廢，下一個 tick 會重組。",
+      "merged": false,
+      "members": [],
+      "expect": {
+        "outcome": "voided",
+        "removed": [],
+        "reason": "meta 不可信（PR 內文讀不到 meta）；作廢，下一個 tick 會重組。"
+      }
+    },
+    {
+      "name": "zh merge failed",
+      "comment": "🚂 #4801 merge 失敗，停在這裡。已 merge：無。需要人工處理。",
+      "merged": false,
+      "members": [],
+      "expect": {
+        "outcome": "failed",
+        "removed": [
+          4801
+        ],
+        "reason": "#4801 merge 失敗，停在這裡。已 merge：無。需要人工處理。"
+      }
+    }
+  ]
+}

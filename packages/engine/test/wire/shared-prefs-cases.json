@@ -1,0 +1,128 @@
+{
+  "base": {
+    "extraRepos": ["acme/base"],
+    "removedRepos": [],
+    "trainRepos": [],
+    "runnerQueueMinutes": 30,
+    "trainStallMinutes": 20,
+    "activePollSeconds": 15,
+    "idlePollSeconds": 60,
+    "historyDays": 30,
+    "markedTargets": ["acme/base#1"],
+    "hiddenRunnerOrgs": [],
+    "hiddenRunnerArchs": [],
+    "notifyOn": "activeDevice",
+    "ownerLogin": "base-owner"
+  },
+  "cases": [
+    {
+      "name": "a full valid body replaces every field",
+      "input": {
+        "extraRepos": ["acme/widget", "acme/gadget"],
+        "removedRepos": ["acme/old"],
+        "trainRepos": [
+          { "repo": "acme/widget", "memberLabel": "m", "failedLabel": "f", "trainTitlePrefix": "train:", "base": "main", "trainBranchPrefix": "train/", "deployBranch": "staging" },
+          { "repo": "acme/gadget", "memberLabel": "m", "failedLabel": "f", "trainTitlePrefix": "train:", "base": "main", "trainBranchPrefix": "train/" }
+        ],
+        "runnerQueueMinutes": 45,
+        "trainStallMinutes": 10,
+        "activePollSeconds": 30,
+        "idlePollSeconds": 120,
+        "historyDays": 90,
+        "markedTargets": ["acme/widget#12", "acme/widget@feat/x"],
+        "hiddenRunnerOrgs": ["acme"],
+        "hiddenRunnerArchs": ["acme|x64"],
+        "notifyOn": "allDevices",
+        "ownerLogin": "octo-cat"
+      },
+      "expected": {
+        "extraRepos": ["acme/widget", "acme/gadget"],
+        "removedRepos": ["acme/old"],
+        "trainRepos": [
+          { "repo": "acme/widget", "memberLabel": "m", "failedLabel": "f", "trainTitlePrefix": "train:", "base": "main", "trainBranchPrefix": "train/", "deployBranch": "staging" },
+          { "repo": "acme/gadget", "memberLabel": "m", "failedLabel": "f", "trainTitlePrefix": "train:", "base": "main", "trainBranchPrefix": "train/" }
+        ],
+        "runnerQueueMinutes": 45,
+        "trainStallMinutes": 10,
+        "activePollSeconds": 30,
+        "idlePollSeconds": 120,
+        "historyDays": 90,
+        "markedTargets": ["acme/widget#12", "acme/widget@feat/x"],
+        "hiddenRunnerOrgs": ["acme"],
+        "hiddenRunnerArchs": ["acme|x64"],
+        "notifyOn": "allDevices",
+        "ownerLogin": "octo-cat"
+      }
+    },
+    {
+      "name": "an empty object changes nothing",
+      "input": {},
+      "expected": "base"
+    },
+    {
+      "name": "a body that is not an object changes nothing",
+      "input": ["acme/widget"],
+      "expected": "base"
+    },
+    {
+      "name": "poll seconds that would burn the quota are dropped, the other fields stay",
+      "input": { "activePollSeconds": 1, "idlePollSeconds": 5, "historyDays": 0, "runnerQueueMinutes": 20 },
+      "expected": { "runnerQueueMinutes": 20 }
+    },
+    {
+      "name": "numbers must be whole and numeric",
+      "input": { "activePollSeconds": 15.5, "idlePollSeconds": "60", "trainStallMinutes": true, "runnerQueueMinutes": 1441 },
+      "expected": "base"
+    },
+    {
+      "name": "a repo list with one bad name is dropped as a whole",
+      "input": { "extraRepos": ["acme/widget", "../etc/passwd"], "removedRepos": ["acme/old"] },
+      "expected": { "removedRepos": ["acme/old"] }
+    },
+    {
+      "name": "a dot segment is not a repository name",
+      "input": { "extraRepos": ["../x"], "removedRepos": ["acme/.."], "hiddenRunnerOrgs": [".."] },
+      "expected": "base"
+    },
+    {
+      "name": "target keys must be owner/name followed by # or @",
+      "input": { "markedTargets": ["acme/widget#12", "nonsense"] },
+      "expected": "base"
+    },
+    {
+      "name": "target keys with control characters are refused",
+      "input": { "markedTargets": ["acme/widget@feat\nx"] },
+      "expected": "base"
+    },
+    {
+      "name": "a train entry with a bad repo drops the list",
+      "input": { "trainRepos": [{ "repo": "bad", "memberLabel": "m", "failedLabel": "f", "trainTitlePrefix": "t", "base": "main", "trainBranchPrefix": "t/" }] },
+      "expected": "base"
+    },
+    {
+      "name": "a train entry with a branch that is not a safe ref name drops the list",
+      "input": { "trainRepos": [{ "repo": "acme/widget", "memberLabel": "m", "failedLabel": "f", "trainTitlePrefix": "t", "base": "../main", "trainBranchPrefix": "t/" }] },
+      "expected": "base"
+    },
+    {
+      "name": "a train entry that lacks a label drops the list",
+      "input": { "trainRepos": [{ "repo": "acme/widget", "memberLabel": "m" }] },
+      "expected": "base"
+    },
+    {
+      "name": "runner arch keys need a separator",
+      "input": { "hiddenRunnerArchs": ["acme|x64", "acmex64"], "hiddenRunnerOrgs": ["acme", "bad org"] },
+      "expected": "base"
+    },
+    {
+      "name": "unknown notifyOn and bad owner login keep the old values",
+      "input": { "notifyOn": "everyone", "ownerLogin": "bad login" },
+      "expected": "base"
+    },
+    {
+      "name": "unknown fields are ignored",
+      "input": { "somethingNew": 1, "notifyOn": "allDevices" },
+      "expected": { "notifyOn": "allDevices" }
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 // GitHub Actions: queued / in-progress jobs per repo, org runners, and queue estimates.
 import Foundation
 
-public struct ActionJob: Equatable {
+public struct ActionJob: Equatable, Codable {
     public let id: Int
     public let runID: Int
     public let repo: RepoRef
@@ -25,7 +25,7 @@ public struct ActionJob: Equatable {
     public var isQueued: Bool { status != "in_progress" }
 }
 
-public struct ActionRunner: Equatable {
+public struct ActionRunner: Equatable, Codable {
     public let id: Int
     public let org: String
     public let name: String
@@ -40,7 +40,7 @@ public struct ActionRunner: Equatable {
     }
 }
 
-public struct QueueSnapshot: Equatable {
+public struct QueueSnapshot: Equatable, Codable {
     public var jobs: [ActionJob]
     public var runners: [ActionRunner]
     public var runnerOrgsDenied: [String]   // orgs where listing runners was refused

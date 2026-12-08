@@ -1,0 +1,283 @@
+{
+  "suite": "v1",
+  "cases": [
+    {
+      "name": "a 10 minute TTL grant still fences after 28 s",
+      "requirements": [
+        16
+      ],
+      "description": "TTL clamped to 45 s, minus the 15 s fence margin and 2 s guard",
+      "steps": [
+        {
+          "cmd": "lease.run",
+          "kind": "agent-vm",
+          "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+          "relay": {
+            "status": {
+              "lease": {
+                "state": "FREE",
+                "epoch": 1
+              },
+              "offer": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            },
+            "acquire": {
+              "epoch": 5,
+              "ttlMs": 600000
+            },
+            "renew": {
+              "error": "unreachable"
+            }
+          },
+          "steps": [
+            {
+              "op": "start"
+            },
+            {
+              "op": "tick"
+            },
+            {
+              "op": "tick"
+            },
+            {
+              "op": "advance",
+              "ms": 27999
+            },
+            {
+              "op": "advance",
+              "ms": 1
+            },
+            {
+              "op": "tick"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {},
+              {},
+              {
+                "state": "holder",
+                "mayRequestGitHub": true
+              },
+              {
+                "mayRequestGitHub": true
+              },
+              {
+                "mayRequestGitHub": false
+              },
+              {
+                "mayRequestGitHub": false,
+                "stops": [
+                  "fenced"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a follower never requests GitHub",
+      "requirements": [
+        16
+      ],
+      "description": "only a holder may",
+      "steps": [
+        {
+          "cmd": "lease.run",
+          "kind": "agent-vm",
+          "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+          "relay": {
+            "status": {
+              "lease": {
+                "state": "FREE",
+                "epoch": 1
+              },
+              "offer": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            },
+            "acquire": {
+              "epoch": 5,
+              "ttlMs": 45000
+            },
+            "renew": {
+              "ttlMs": 45000,
+              "yield": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            }
+          },
+          "steps": [
+            {
+              "op": "start"
+            },
+            {
+              "op": "tick"
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {},
+              {
+                "state": "follower",
+                "mayRequestGitHub": false
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "a renew moves the deadline",
+      "requirements": [
+        16
+      ],
+      "description": "holder at 0 s, renew at 15 s, still allowed at 35 s",
+      "steps": [
+        {
+          "cmd": "lease.run",
+          "kind": "agent-vm",
+          "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+          "relay": {
+            "status": {
+              "lease": {
+                "state": "FREE",
+                "epoch": 1
+              },
+              "offer": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            },
+            "acquire": {
+              "epoch": 5,
+              "ttlMs": 45000
+            },
+            "renew": {
+              "ttlMs": 45000,
+              "yield": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            }
+          },
+          "steps": [
+            {
+              "op": "start"
+            },
+            {
+              "op": "tick"
+            },
+            {
+              "op": "tick"
+            },
+            {
+              "op": "advance",
+              "ms": 15000
+            },
+            {
+              "op": "tick"
+            },
+            {
+              "op": "advance",
+              "ms": 20000
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {},
+              {},
+              {
+                "state": "holder",
+                "mayRequestGitHub": true
+              },
+              {},
+              {
+                "state": "holder"
+              },
+              {
+                "mayRequestGitHub": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "without a renew the same 35 s are past the fence",
+      "requirements": [
+        16
+      ],
+      "description": "contrast to the case above",
+      "steps": [
+        {
+          "cmd": "lease.run",
+          "kind": "agent-vm",
+          "deviceId": "gz6ltydeeg46zsaehlsmejdety",
+          "relay": {
+            "status": {
+              "lease": {
+                "state": "FREE",
+                "epoch": 1
+              },
+              "offer": false,
+              "demand": {
+                "viewers": 0,
+                "waits": 0
+              }
+            },
+            "acquire": {
+              "epoch": 5,
+              "ttlMs": 45000
+            },
+            "renew": {
+              "error": "unreachable"
+            }
+          },
+          "steps": [
+            {
+              "op": "start"
+            },
+            {
+              "op": "tick"
+            },
+            {
+              "op": "tick"
+            },
+            {
+              "op": "advance",
+              "ms": 35000
+            }
+          ],
+          "expect": {
+            "ok": true,
+            "results": [
+              {},
+              {},
+              {
+                "state": "holder",
+                "mayRequestGitHub": true
+              },
+              {
+                "mayRequestGitHub": false
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -16,7 +16,7 @@ public struct RepoRef: Hashable, Codable, Comparable {
     }
 }
 
-public struct GitContext: Equatable {
+public struct GitContext: Equatable, Codable {
     public let repo: RepoRef
     public let branch: String?
     public let isWorktree: Bool

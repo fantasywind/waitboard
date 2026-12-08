@@ -1,0 +1,1 @@
+{"dedupeKeys":[],"entries":[],"failCount":0,"groupName":"","id":"e-2","kind":"trainStalled","oldestWait":0,"passCount":0,"queued":0,"rowKey":"train:acme/api","sessionKey":"","stallText":"No activity for 25 min","thresholdMinutes":0,"trainName":"acme/api"}

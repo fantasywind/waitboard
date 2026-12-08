@@ -1,0 +1,283 @@
+{
+  "description": "TrainLogSnapshot.merge(existing:incoming:) returns the incoming runs to save. Key = (repo without regard to case, train number). Rank: ended and settled (resolved) = 3, ended but not settled = 2, still on the road = 1, missing = 0. An incoming run is taken only when its rank is strictly higher; at equal rank the local one stands, and a settled train is never overwritten. A run that replaces an existing local run is saved with resolved=false (another device cannot settle a run for this one; only a run with no local counterpart keeps resolved=true), and a run equal to the local one is not taken again. A run numbered more than 500 above the highest local number of its repo is refused (a repo with no local run accepts any number; widget #900 here is refused).",
+  "existing": {
+    "schema": 1,
+    "generatedAt": "2027-01-15T12:00:00Z",
+    "repos": [
+      {
+        "repo": "acme/widget",
+        "runs": [
+          {
+            "number": 1,
+            "title": "train: #1",
+            "startedAt": "2027-01-14T12:00:00Z",
+            "outcome": "landed",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 1,
+                "title": "settled local",
+                "merged": true,
+                "author": "amy"
+              }
+            ],
+            "resolved": true,
+            "endedAt": "2027-01-14T12:10:00Z"
+          },
+          {
+            "number": 2,
+            "title": "train: #2",
+            "startedAt": "2027-01-13T12:00:00Z",
+            "outcome": "onTheRoad",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 2,
+                "title": "",
+                "merged": false
+              }
+            ],
+            "resolved": false
+          },
+          {
+            "number": 3,
+            "title": "train: #3",
+            "startedAt": "2027-01-12T12:00:00Z",
+            "outcome": "unknown",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 3,
+                "title": "t3",
+                "merged": false,
+                "author": "x"
+              }
+            ],
+            "resolved": false,
+            "endedAt": "2027-01-12T12:12:00Z"
+          },
+          {
+            "number": 4,
+            "title": "train: #4",
+            "startedAt": "2027-01-11T12:00:00Z",
+            "outcome": "failed",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 4,
+                "title": "t4",
+                "merged": false,
+                "author": "x"
+              }
+            ],
+            "resolved": false,
+            "endedAt": "2027-01-11T12:12:00Z",
+            "removed": [
+              4
+            ],
+            "reason": "local reason"
+          },
+          {
+            "number": 6,
+            "title": "train: #6",
+            "startedAt": "2027-01-09T12:00:00Z",
+            "outcome": "landed",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 6,
+                "title": "six",
+                "merged": true,
+                "author": "x"
+              }
+            ],
+            "resolved": true,
+            "endedAt": "2027-01-09T12:05:00Z"
+          }
+        ]
+      }
+    ]
+  },
+  "incoming": {
+    "schema": 1,
+    "generatedAt": "2027-01-15T12:00:00Z",
+    "repos": [
+      {
+        "repo": "Acme/Widget",
+        "runs": [
+          {
+            "number": 1,
+            "title": "train: #1",
+            "startedAt": "2027-01-14T12:00:00Z",
+            "outcome": "failed",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 1,
+                "title": "incoming must not overwrite",
+                "merged": false,
+                "author": "amy"
+              }
+            ],
+            "resolved": true,
+            "endedAt": "2027-01-14T12:10:00Z",
+            "removed": [
+              1
+            ],
+            "reason": "x"
+          },
+          {
+            "number": 2,
+            "title": "train: #2",
+            "startedAt": "2027-01-13T12:00:00Z",
+            "outcome": "landed",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 2,
+                "title": "two",
+                "merged": true,
+                "author": "bob"
+              }
+            ],
+            "resolved": true,
+            "endedAt": "2027-01-13T12:15:00Z"
+          },
+          {
+            "number": 3,
+            "title": "train: #3",
+            "startedAt": "2027-01-12T12:00:00Z",
+            "outcome": "voided",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 3,
+                "title": "t3",
+                "merged": false,
+                "author": "x"
+              }
+            ],
+            "resolved": true,
+            "endedAt": "2027-01-12T12:12:00Z",
+            "reason": "y"
+          },
+          {
+            "number": 4,
+            "title": "train: #4",
+            "startedAt": "2027-01-11T12:00:00Z",
+            "outcome": "failed",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 4,
+                "title": "t4",
+                "merged": false,
+                "author": "x"
+              }
+            ],
+            "resolved": false,
+            "endedAt": "2027-01-11T12:12:00Z",
+            "removed": [
+              4
+            ],
+            "reason": "incoming reason"
+          },
+          {
+            "number": 5,
+            "title": "train: #5",
+            "startedAt": "2027-01-10T12:00:00Z",
+            "outcome": "landed",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 5,
+                "title": "five",
+                "merged": true,
+                "author": "cy"
+              }
+            ],
+            "resolved": true,
+            "endedAt": "2027-01-10T12:08:00Z"
+          },
+          {
+            "number": 6,
+            "title": "train: #6",
+            "startedAt": "2027-01-09T12:00:00Z",
+            "outcome": "onTheRoad",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 6,
+                "title": "six",
+                "merged": false,
+                "author": "x"
+              }
+            ],
+            "resolved": false
+          },
+          {
+            "number": 900,
+            "title": "train: #9",
+            "startedAt": "2027-01-14T12:00:00Z",
+            "outcome": "landed",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 9,
+                "title": "far",
+                "merged": true,
+                "author": "x"
+              }
+            ],
+            "resolved": true,
+            "endedAt": "2027-01-14T12:05:00Z"
+          }
+        ]
+      },
+      {
+        "repo": "acme/new",
+        "runs": [
+          {
+            "number": 1,
+            "title": "train: #9",
+            "startedAt": "2027-01-15T11:00:00Z",
+            "outcome": "landed",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 9,
+                "title": "n",
+                "merged": true,
+                "author": "z"
+              }
+            ],
+            "resolved": true,
+            "endedAt": "2027-01-15T11:09:00Z"
+          }
+        ]
+      }
+    ]
+  },
+  "expectTaken": [
+    {
+      "repo": "acme/widget",
+      "number": 2,
+      "resolved": false
+    },
+    {
+      "repo": "acme/widget",
+      "number": 3,
+      "resolved": false
+    },
+    {
+      "repo": "acme/widget",
+      "number": 5,
+      "resolved": true
+    },
+    {
+      "repo": "acme/new",
+      "number": 1,
+      "resolved": true
+    }
+  ]
+}

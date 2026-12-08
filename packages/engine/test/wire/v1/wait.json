@@ -1,0 +1,50 @@
+{
+  "pid" : 4242,
+  "pollInterval" : 15,
+  "prs" : [
+
+  ],
+  "rate" : {
+    "rest" : {
+      "limit" : 5000,
+      "remaining" : 4000,
+      "resetAt" : "2027-01-15T08:30:00Z"
+    }
+  },
+  "runs" : [
+    {
+      "branch" : "feat",
+      "conclusion" : "failure",
+      "createdAt" : "2027-01-15T07:55:50Z",
+      "event" : "push",
+      "failedJobs" : [
+        "unit"
+      ],
+      "headSha" : "abc1234def",
+      "id" : 9,
+      "pr" : 12,
+      "repo" : "acme/api",
+      "status" : "completed",
+      "updatedAt" : "2027-01-15T08:00:00Z",
+      "url" : "https://github.com/acme/api/actions/runs/9",
+      "workflow" : "CI"
+    }
+  ],
+  "source" : {
+    "degraded" : false,
+    "holder" : "mac-1",
+    "holderKind" : "mac",
+    "mode" : "relay"
+  },
+  "trains" : [
+
+  ],
+  "updatedAt" : "2027-01-15T08:00:00Z",
+  "version" : 1,
+  "waits" : [
+    {
+      "id" : "w-1",
+      "status" : "tracking"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+node_modules
+dist
+test/golden/*.json
+test/golden/scenarios/*.json
+test/wire/**/*.json

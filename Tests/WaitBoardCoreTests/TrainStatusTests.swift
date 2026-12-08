@@ -82,6 +82,22 @@ final class TrainRowTests: LocalizedTestCase {
         XCTAssertEqual(row.phase, .merging(landed: 1, total: 2))
     }
 
+    func testLinesCarryTheAuthorAndOlderDataReadsAsNone() throws {
+        var d = data(train: true, members: [101, 102], passengers: [102], removed: [103], ci: TrainCI(done: 3, total: 3, failed: 0))
+        d.passengers[0].author = "alice"
+        let row = TrainStatusBuilder.rows([d], now: t0, prefs: Prefs())[0]
+        XCTAssertEqual(row.waiting.map(\.author), ["alice"])
+        XCTAssertEqual(row.members.map(\.author), [nil, "alice"], "a merged member is no longer listed, so its author is unknown")
+        XCTAssertEqual(row.removed.map(\.author), [nil])
+        // a snapshot written before authors were recorded decodes, and unknown keys are ignored
+        let old = #"{"number":7,"title":"t","url":"u","updatedAt":"2027-01-15T07:55:00Z","future":1}"#
+        let iso = JSONDecoder()
+        iso.dateDecodingStrategy = .iso8601
+        XCTAssertNil(try iso.decode(TrainPassenger.self, from: Data(old.utf8)).author)
+        let new = String(decoding: try JSONEncoder().encode(d.passengers[0]), as: UTF8.self)
+        XCTAssertEqual(try JSONDecoder().decode(TrainPassenger.self, from: Data(new.utf8)).author, "alice")
+    }
+
     func testNoDeployBranchSaysLastMerge() {
         var d = data(release: 3600)
         d.releaseIsDeploy = false
@@ -148,6 +164,8 @@ final class TrainFetchTests: LocalizedTestCase {
         XCTAssertEqual(data.driver, "bot")
         XCTAssertEqual(data.passengers.map(\.number), [101, 102])
         XCTAssertEqual(data.removed.map(\.number), [103])
+        XCTAssertEqual(data.passengers.map(\.author), ["dev", "dev"], "the author is the PR's user.login")
+        XCTAssertEqual(data.removed.map(\.author), ["dev"])
         XCTAssertEqual(data.ci, TrainCI(done: 2, total: 3, failed: 0, finishedAt: nil))
         XCTAssertEqual(data.lastComment, Date.parseISO("2027-01-15T07:30:00Z"), "the newest comment that starts with the train emoji")
         XCTAssertEqual(data.lastRelease, Date.parseISO("2027-01-14T14:20:00Z"))

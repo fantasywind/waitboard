@@ -1,0 +1,224 @@
+{
+  "description": "TrainLog.incrementalPage: the closed list asked newest-updated first for a repo with history. A settled train is skipped (never a reason to stop); the walk stops at the first PR not updated after latestClosedAt, the newest close this device read itself. consumed = items counted before the stop.",
+  "cases": [
+    {
+      "name": "new trains around a settled one",
+      "items": [
+        {
+          "number": 30,
+          "isTrain": true,
+          "updatedAt": "2027-01-15T11:00:00Z"
+        },
+        {
+          "number": 7,
+          "isTrain": false,
+          "updatedAt": "2027-01-15T10:00:00Z"
+        },
+        {
+          "number": 29,
+          "isTrain": true,
+          "updatedAt": "2027-01-15T09:00:00Z"
+        },
+        {
+          "number": 28,
+          "isTrain": true,
+          "updatedAt": "2027-01-15T08:00:00Z"
+        }
+      ],
+      "settled": [
+        28
+      ],
+      "latestClosedAt": "2027-01-15T07:00:00Z",
+      "expect": {
+        "take": [
+          30,
+          29
+        ],
+        "consumed": 4,
+        "stop": false
+      }
+    },
+    {
+      "name": "a settled train is skipped, a newer unsettled one behind it is read",
+      "items": [
+        {
+          "number": 28,
+          "isTrain": true,
+          "updatedAt": "2027-01-15T11:00:00Z"
+        },
+        {
+          "number": 27,
+          "isTrain": true,
+          "updatedAt": "2027-01-15T10:00:00Z"
+        }
+      ],
+      "settled": [
+        28
+      ],
+      "latestClosedAt": "2027-01-15T07:00:00Z",
+      "expect": {
+        "take": [
+          27
+        ],
+        "consumed": 2,
+        "stop": false
+      }
+    },
+    {
+      "name": "stops at the first PR not updated after the newest known close",
+      "items": [
+        {
+          "number": 30,
+          "isTrain": true,
+          "updatedAt": "2027-01-15T11:00:00Z"
+        },
+        {
+          "number": 7,
+          "isTrain": false,
+          "updatedAt": "2027-01-15T06:00:00Z"
+        },
+        {
+          "number": 29,
+          "isTrain": true,
+          "updatedAt": "2027-01-15T05:00:00Z"
+        }
+      ],
+      "settled": [],
+      "latestClosedAt": "2027-01-15T07:00:00Z",
+      "expect": {
+        "take": [
+          30
+        ],
+        "consumed": 1,
+        "stop": true
+      }
+    },
+    {
+      "name": "a PR updated exactly at the newest close is known",
+      "items": [
+        {
+          "number": 7,
+          "isTrain": false,
+          "updatedAt": "2027-01-15T07:00:00Z"
+        }
+      ],
+      "settled": [],
+      "latestClosedAt": "2027-01-15T07:00:00Z",
+      "expect": {
+        "take": [],
+        "consumed": 0,
+        "stop": true
+      }
+    },
+    {
+      "name": "whole page is new: go on",
+      "items": [
+        {
+          "number": 30,
+          "isTrain": true,
+          "updatedAt": "2027-01-15T11:00:00Z"
+        },
+        {
+          "number": 29,
+          "isTrain": true,
+          "updatedAt": "2027-01-15T10:00:00Z"
+        }
+      ],
+      "settled": [],
+      "latestClosedAt": "2027-01-15T07:00:00Z",
+      "expect": {
+        "take": [
+          30,
+          29
+        ],
+        "consumed": 2,
+        "stop": false
+      }
+    },
+    {
+      "name": "an unsettled known train is read again",
+      "items": [
+        {
+          "number": 30,
+          "isTrain": true,
+          "updatedAt": "2027-01-15T11:00:00Z"
+        }
+      ],
+      "settled": [],
+      "latestClosedAt": "2027-01-15T07:00:00Z",
+      "expect": {
+        "take": [
+          30
+        ],
+        "consumed": 1,
+        "stop": false
+      }
+    },
+    {
+      "name": "no known close yet",
+      "items": [
+        {
+          "number": 30,
+          "isTrain": true,
+          "updatedAt": "2026-12-26T12:00:00Z"
+        }
+      ],
+      "settled": [],
+      "latestClosedAt": null,
+      "expect": {
+        "take": [
+          30
+        ],
+        "consumed": 1,
+        "stop": false
+      }
+    }
+  ],
+  "paging": [
+    {
+      "name": "full page, recent",
+      "page": 1,
+      "count": 100,
+      "oldestCreated": "2027-01-14T12:00:00Z",
+      "cutoff": "2026-12-16T12:00:00Z",
+      "maxPages": 5,
+      "expect": true
+    },
+    {
+      "name": "short page is the last",
+      "page": 1,
+      "count": 99,
+      "oldestCreated": "2027-01-14T12:00:00Z",
+      "cutoff": "2026-12-16T12:00:00Z",
+      "maxPages": 5,
+      "expect": false
+    },
+    {
+      "name": "reached the cutoff",
+      "page": 2,
+      "count": 100,
+      "oldestCreated": "2026-12-15T12:00:00Z",
+      "cutoff": "2026-12-16T12:00:00Z",
+      "maxPages": 5,
+      "expect": false
+    },
+    {
+      "name": "page limit",
+      "page": 5,
+      "count": 100,
+      "oldestCreated": "2027-01-14T12:00:00Z",
+      "cutoff": "2026-12-16T12:00:00Z",
+      "maxPages": 5,
+      "expect": false
+    },
+    {
+      "name": "empty page has no oldest",
+      "page": 1,
+      "count": 100,
+      "oldestCreated": null,
+      "cutoff": "2026-12-16T12:00:00Z",
+      "maxPages": 5,
+      "expect": false
+    }
+  ]
+}

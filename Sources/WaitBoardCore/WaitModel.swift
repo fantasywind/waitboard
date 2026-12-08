@@ -1,9 +1,14 @@
 // What the app and `waitboard wait` exchange through files: state.json (app -> CLI) and wait-requests/<uuid>.json (CLI -> app).
 // No token or other secret ever goes into either file.
 import Foundation
+#if canImport(Glibc)
+import Glibc
+#elseif canImport(Musl)
+import Musl
+#endif
 
 public enum WaitFiles {
-    public static var supportDir: String { homeDirectory + "/Library/Application Support/WaitBoard" }
+    public static var supportDir: String { Paths.dataDir }
     public static var statePath: String { supportDir + "/state.json" }
     public static var requestsDir: String { supportDir + "/wait-requests" }
     public static var hookModePath: String { supportDir + "/hook-mode" }
@@ -146,6 +151,7 @@ public struct WaitState: Codable, Equatable {
     public struct Ack: Codable, Equatable {
         public var id: String
         public var status: String           // tracking | notFound
+        public init(id: String, status: String) { self.id = id; self.status = status }
     }
 
     /// One merge train repo, as `waitboard train` prints it
@@ -203,6 +209,16 @@ public struct WaitState: Codable, Equatable {
     public var waits: [Ack]
     /// Merge train repos (added in 0.5.0; a state file from an older app has none)
     public var trains: [Train]
+    /// Relay mode only (relay DESIGN 5.3): who polls. Absent in standalone; an older CLI ignores it.
+    public var source: Source?
+
+    public struct Source: Codable, Equatable {
+        public var mode: String          // "relay" | "local"
+        public var holder: String?
+        public var holderKind: String?
+        public var degraded: Bool
+        public init(mode: String, holder: String? = nil, holderKind: String? = nil, degraded: Bool = false) { self.mode = mode; self.holder = holder; self.holderKind = holderKind; self.degraded = degraded }
+    }
 
     public init(version: Int = WaitState.currentVersion, updatedAt: Date, pollInterval: Double, pid: Int32? = nil, runs: [Run] = [], prs: [PR] = [], rate: Rate = Rate(), waits: [Ack] = [],
                 trains: [Train] = []) {
@@ -210,13 +226,14 @@ public struct WaitState: Codable, Equatable {
         self.runs = runs; self.prs = prs; self.rate = rate; self.waits = waits; self.trains = trains
     }
 
-    private enum CodingKeys: String, CodingKey { case version, updatedAt, pollInterval, pid, runs, prs, rate, waits, trains }
+    private enum CodingKeys: String, CodingKey { case version, updatedAt, pollInterval, pid, runs, prs, rate, waits, trains, source }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(version: try c.decode(Int.self, forKey: .version), updatedAt: try c.decode(Date.self, forKey: .updatedAt), pollInterval: try c.decode(Double.self, forKey: .pollInterval),
                   pid: try c.decodeIfPresent(Int32.self, forKey: .pid), runs: try c.decode([Run].self, forKey: .runs), prs: try c.decode([PR].self, forKey: .prs),
                   rate: try c.decode(Rate.self, forKey: .rate), waits: try c.decode([Ack].self, forKey: .waits), trains: try c.decodeIfPresent([Train].self, forKey: .trains) ?? [])
+        source = try c.decodeIfPresent(Source.self, forKey: .source)
     }
 
     public static func read(path: String = WaitFiles.statePath) -> WaitState? {

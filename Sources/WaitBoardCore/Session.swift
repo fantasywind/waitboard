@@ -3,7 +3,7 @@
 // so every field is read leniently; only `state` is required.
 import Foundation
 
-public enum SessionPhase: String, Equatable {
+public enum SessionPhase: String, Equatable, Codable {
     case working, blocked, done, other
 }
 
@@ -21,14 +21,14 @@ public struct PRRef: Hashable, Codable {
     }
 }
 
-public struct SessionChild: Equatable {
+public struct SessionChild: Equatable, Codable {
     public let id: String
     public let href: String
     public let kind: String
     public let title: String?
 }
 
-public struct Session: Equatable, Identifiable {
+public struct Session: Equatable, Identifiable, Codable {
     public let id: String
     public var name: String
     public var phase: SessionPhase

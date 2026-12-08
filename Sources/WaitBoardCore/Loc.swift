@@ -14,12 +14,25 @@ public enum Loc {
         return true
     }
 
+    /// The entries of Resources/en.lproj whose English text differs from the key (a test keeps this in step with the file).
+    static let englishFallback: [String: String] = [
+        "fmt.clauseSeparator": ", ", "fmt.paren": " (%@)", "list.separator": ", ", "queue.wait": "%@", "runner.count": "%1$@ %2$@",
+        "legend.hours": "%@ h", "tip.times": "%1$@ started · %2$@ · waited %3$@", "tip.runner": "%1$@ · %2$d runners then",
+    ]
+
     /// Release the pin and follow the system language again.
     public static func unpin() { bundle = .main }
 }
 
 /// The localized string for an English key.
-public func L(_ key: String) -> String { Loc.bundle.localizedString(forKey: key, value: nil, table: nil) }
+public func L(_ key: String) -> String {
+    let text = Loc.bundle.localizedString(forKey: key, value: nil, table: nil)
+    #if os(Linux)
+    // A SwiftPM executable on Linux has no .lproj: the few keys that are not their own English text would come back as the key.
+    if text == key, let english = Loc.englishFallback[key] { return english }
+    #endif
+    return text
+}
 
 /// The localized format string for an English key, filled with `args`.
 public func LF(_ key: String, _ args: CVarArg...) -> String { String(format: L(key), arguments: args) }

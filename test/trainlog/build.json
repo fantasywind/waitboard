@@ -1,0 +1,147 @@
+{
+  "description": "TrainLogSnapshot.build: runs of the last 30 days, repo lowercased and grouped, newest first; titles cut to 80 and reasons to 160 Unicode scalars (code points, not grapheme clusters or UTF-16 units; the last one an ellipsis; é as e+U+0301 counts 2); default URLs and empty removed lists left out.",
+  "now": "2027-01-15T12:00:00Z",
+  "runs": [
+    {
+      "repo": "Acme/Widget",
+      "number": 300,
+      "title": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+      "url": "https://github.com/Acme/Widget/pull/300",
+      "startedAt": "2027-01-15T11:00:00Z",
+      "endedAt": "2027-01-15T11:20:00Z",
+      "outcome": "failed",
+      "author": "train-bot",
+      "members": [
+        {
+          "number": 5,
+          "title": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "author": "amy",
+          "url": "https://github.com/Acme/Widget/pull/5",
+          "merged": false
+        }
+      ],
+      "removed": [
+        5
+      ],
+      "reason": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+      "resolved": true
+    },
+    {
+      "repo": "acme/widget",
+      "number": 298,
+      "title": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "url": "https://github.com/acme/widget/pull/298",
+      "startedAt": "2027-01-15T10:00:00Z",
+      "endedAt": "2027-01-15T10:05:00Z",
+      "outcome": "landed",
+      "author": "train-bot",
+      "members": [],
+      "removed": [],
+      "reason": "ééééé😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "resolved": true
+    },
+    {
+      "repo": "acme/widget",
+      "number": 297,
+      "title": "éééééééééééééééééééééééééééééééééééééééééééééééééé",
+      "url": "https://github.com/acme/widget/pull/297",
+      "startedAt": "2027-01-15T09:00:00Z",
+      "endedAt": "2027-01-15T09:05:00Z",
+      "outcome": "landed",
+      "author": "train-bot",
+      "members": [],
+      "removed": [],
+      "resolved": true
+    },
+    {
+      "repo": "acme/widget",
+      "number": 299,
+      "title": "train: #4",
+      "url": "https://ghe.example.com/acme/widget/pull/299",
+      "startedAt": "2026-12-17T12:00:00Z",
+      "endedAt": "2026-12-17T12:05:00Z",
+      "outcome": "landed",
+      "author": "train-bot",
+      "members": [],
+      "removed": [],
+      "resolved": true
+    },
+    {
+      "repo": "acme/widget",
+      "number": 10,
+      "title": "old",
+      "url": "https://github.com/acme/widget/pull/10",
+      "startedAt": "2026-12-15T12:00:00Z",
+      "endedAt": "2026-12-15T12:05:00Z",
+      "outcome": "landed",
+      "author": "train-bot",
+      "members": [],
+      "removed": [],
+      "resolved": true
+    }
+  ],
+  "expect": {
+    "schema": 1,
+    "generatedAt": "2027-01-15T12:00:00Z",
+    "repos": [
+      {
+        "repo": "acme/widget",
+        "runs": [
+          {
+            "number": 300,
+            "title": "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt…",
+            "startedAt": "2027-01-15T11:00:00Z",
+            "endedAt": "2027-01-15T11:20:00Z",
+            "outcome": "failed",
+            "author": "train-bot",
+            "members": [
+              {
+                "number": 5,
+                "title": "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt…",
+                "author": "amy",
+                "merged": false
+              }
+            ],
+            "removed": [
+              5
+            ],
+            "reason": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr…",
+            "resolved": true
+          },
+          {
+            "number": 298,
+            "title": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀…",
+            "startedAt": "2027-01-15T10:00:00Z",
+            "endedAt": "2027-01-15T10:05:00Z",
+            "outcome": "landed",
+            "author": "train-bot",
+            "members": [],
+            "reason": "ééééé😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀…",
+            "resolved": true
+          },
+          {
+            "number": 297,
+            "title": "ééééééééééééééééééééééééééééééééééééééée…",
+            "startedAt": "2027-01-15T09:00:00Z",
+            "endedAt": "2027-01-15T09:05:00Z",
+            "outcome": "landed",
+            "author": "train-bot",
+            "members": [],
+            "resolved": true
+          },
+          {
+            "number": 299,
+            "title": "train: #4",
+            "url": "https://ghe.example.com/acme/widget/pull/299",
+            "startedAt": "2026-12-17T12:00:00Z",
+            "endedAt": "2026-12-17T12:05:00Z",
+            "outcome": "landed",
+            "author": "train-bot",
+            "members": [],
+            "resolved": true
+          }
+        ]
+      }
+    ]
+  }
+}
