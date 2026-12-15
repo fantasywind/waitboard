@@ -1,0 +1,30 @@
+{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "result": {
+    "health": "ok",
+    "summary": "2 jobs running",
+    "metrics": [
+      {
+        "name": "loop.runs.today",
+        "value": 12,
+        "unit": "count",
+        "series": [
+          {
+            "ts": 1765800000,
+            "value": 3
+          }
+        ]
+      }
+    ],
+    "items": [
+      {
+        "id": "job-1",
+        "title": "nightly digest",
+        "state": "running",
+        "badges": ["loop"],
+        "actions": ["loop.pause"]
+      }
+    ]
+  }
+}

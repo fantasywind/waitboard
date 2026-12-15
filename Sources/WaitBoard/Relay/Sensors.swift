@@ -5,7 +5,7 @@ import IOKit.ps
 import Network
 import WaitBoardRelay
 
-final class MacSensors {
+final class MacSensors: RelaySensing {
     private let lock = NSLock()
     private var asleep = false
     private var path = NetworkCondition()

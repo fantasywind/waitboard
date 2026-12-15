@@ -1,0 +1,12 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "hello",
+  "params": {
+    "client": {
+      "name": "lilas-desktop",
+      "version": "0.1.0"
+    },
+    "protocol": "1.0"
+  }
+}

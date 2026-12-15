@@ -1,6 +1,7 @@
 // `--snapshot <dir>`: render the panel, pop-ups, settings and menu bar items to PNG (dark and light) and exit.
 import AppKit
 import SwiftUI
+import WaitBoardAgentLink
 import WaitBoardCore
 import WaitBoardHost
 
@@ -112,6 +113,34 @@ enum Snapshot {
         }
     }
 
+    /// Real IPC against the agent at the default (or WB_IPC_SOCKET) socket: one panel with the agent, one without, one with a refused change.
+    static func runAgent(dir: URL) {
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        _ = NSApplication.shared
+        let link = AgentLink { _ in }
+        let box = SnapBox()
+        let done = DispatchSemaphore(value: 0)
+        Task {
+            box.snap = try? await AgentLink.fetchOnce(socketPath: link.socketPath)
+            if box.snap != nil { box.outcome = await link.ack() }
+            done.signal()
+        }
+        _ = done.wait(timeout: .now() + 8)
+        for dark in [true, false] {
+            let tone = dark ? "dark" : "light"
+            if let snap = box.snap {
+                let m = model(AgentBoardMapping.board(from: snap, updatedAt: Date()))
+                m.agent = snap
+                png(PanelView(model: m), dark: dark, to: dir.appendingPathComponent("with-agent-\(tone).png"))
+                m.agentNotice = (box.outcome ?? .agentGone).notice
+                png(PanelView(model: m), dark: dark, to: dir.appendingPathComponent("write-refused-\(tone).png"))
+                png(menuItems([("menu bar with the agent", snap.menu)], dark: dark), dark: dark, to: dir.appendingPathComponent("menubar-with-agent-\(tone).png"))
+            }
+            png(panel(Demo.board()), dark: dark, to: dir.appendingPathComponent("no-agent-\(tone).png"))
+        }
+        print("ok agent=\(box.snap != nil) ack=\(String(describing: box.outcome))")
+    }
+
     static func run(dir: URL, demo: Bool, network: Bool) {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         _ = NSApplication.shared
@@ -180,3 +209,5 @@ enum Snapshot {
         print("ok", summary)
     }
 }
+
+private final class SnapBox: @unchecked Sendable { var snap: AgentSnapshot?; var outcome: AgentWriteOutcome? }

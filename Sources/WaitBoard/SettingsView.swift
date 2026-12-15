@@ -9,7 +9,7 @@ final class SettingsModel: ObservableObject {
     @Published var prefs: Prefs { didSet { if prefs != oldValue { onChange(prefs) } } }
     @Published var account = "…"
     @Published var notifyPermission: NotifyPermission = .unsupported
-    let relay = RelayModel()
+    let relay = RelayViewModel()
 
     var onChange: (Prefs) -> Void = { _ in }
     var sessionInfo: () -> (total: Int, running: Int, versions: [String]) = { (0, 0, []) }

@@ -1,0 +1,29 @@
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "result": {
+    "methods": [
+      "hello",
+      "capabilities",
+      "status",
+      "subscribe",
+      "invoke",
+      "config.get",
+      "config.set"
+    ],
+    "metrics": ["loop.runs.today"],
+    "items": ["loop.job"],
+    "actions": [
+      {
+        "id": "loop.pause",
+        "title": "Pause loop",
+        "risk": "normal"
+      },
+      {
+        "id": "loop.cancel",
+        "risk": "high"
+      }
+    ],
+    "eventTypes": ["loop.job.failed"]
+  }
+}

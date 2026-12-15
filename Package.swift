@@ -38,8 +38,22 @@ var targets: [Target] = [
     // The headless Linux agent (see docs/relay/DESIGN.md section 8).
     .executableTarget(
         name: "waitboard-agent",
-        dependencies: ["WaitBoardCore", "WaitBoardRelay", "WaitBoardHost"],
-        path: "Sources/waitboard-agent"
+        dependencies: [
+            "WaitBoardCore", "WaitBoardRelay", "WaitBoardHost",
+            .target(name: "WaitBoardAgentIPC", condition: .when(platforms: [.macOS])),
+        ],
+        path: "Sources/waitboard-agent",
+        exclude: ["IPC"]
+    ),
+    // The agent's local IPC endpoint (LilasIPC protocol 1.0). macOS only: the vendored package uses Darwin and Security.
+    .target(
+        name: "WaitBoardAgentIPC",
+        dependencies: [
+            "WaitBoardCore", "WaitBoardHost",
+            .product(name: "LilasIPC", package: "LilasIPC", condition: .when(platforms: [.macOS])),
+            .product(name: "LilasIPCServer", package: "LilasIPC", condition: .when(platforms: [.macOS])),
+        ],
+        path: "Sources/waitboard-agent/IPC"
     ),
     // The Swift side of the conformance suite (packages/conformance): speaks the JSON-lines driver protocol on stdin and stdout.
     .executableTarget(
@@ -53,10 +67,37 @@ var targets: [Target] = [
         dependencies: ["WaitBoardCore", .product(name: "Crypto", package: "swift-crypto")],
         path: "Sources/WaitBoardActivity"
     ),
+    // How the app talks to waitboard-agent (IPC client, reconnect, IPC data -> app model). macOS only, like the IPC server it speaks to.
+    .target(
+        name: "WaitBoardAgentLink",
+        dependencies: [
+            "WaitBoardCore", "WaitBoardAgentIPC",
+            .product(name: "LilasIPC", package: "LilasIPC", condition: .when(platforms: [.macOS])),
+        ],
+        path: "Sources/WaitBoardAgentLink"
+    ),
+    .testTarget(
+        name: "WaitBoardAgentLinkTests",
+        dependencies: [
+            "WaitBoardCore", "WaitBoardAgentIPC", "WaitBoardAgentLink",
+            .product(name: "LilasIPC", package: "LilasIPC", condition: .when(platforms: [.macOS])),
+            .product(name: "LilasIPCServer", package: "LilasIPC", condition: .when(platforms: [.macOS])),
+        ],
+        path: "Tests/WaitBoardAgentLinkTests"
+    ),
     .testTarget(
         name: "WaitBoardCoreTests",
         dependencies: ["WaitBoardCore", "WaitBoardHost", .target(name: "CSQLite", condition: .when(platforms: [.linux]))],
         path: "Tests/WaitBoardCoreTests"
+    ),
+    .testTarget(
+        name: "WaitBoardAgentIPCTests",
+        dependencies: [
+            "WaitBoardCore", "WaitBoardHost", "WaitBoardAgentIPC",
+            .product(name: "LilasIPC", package: "LilasIPC", condition: .when(platforms: [.macOS])),
+            .product(name: "LilasIPCServer", package: "LilasIPC", condition: .when(platforms: [.macOS])),
+        ],
+        path: "Tests/WaitBoardAgentIPCTests"
     ),
     .testTarget(
         name: "WaitBoardEngineJSTests",
@@ -89,7 +130,7 @@ targets.append(contentsOf: [
 // AppKit panel, SwiftUI views, settings window.
 targets.append(.executableTarget(
     name: "WaitBoard",
-    dependencies: ["WaitBoardCore", "WaitBoardRelay", "WaitBoardHost", "WaitBoardEngineJS"],
+    dependencies: ["WaitBoardCore", "WaitBoardRelay", "WaitBoardHost", "WaitBoardEngineJS", "WaitBoardAgentLink"],
     path: "Sources/WaitBoard"
 ))
 #endif
@@ -109,6 +150,10 @@ let package = Package(
     name: "WaitBoard",
     platforms: [.macOS(.v13), .iOS(.v17)],
     products: products,
-    dependencies: [.package(url: "https://github.com/apple/swift-crypto.git", from: "3.0.0")],
+    dependencies: [
+        .package(url: "https://github.com/apple/swift-crypto.git", from: "3.0.0"),
+        // Vendored from the Lilas repository; change it only with sync-lilas-ipc-vendor.sh. Linked by WaitBoardAgentIPC (macOS).
+        .package(path: "Vendor/LilasIPC"),
+    ],
     targets: targets
 )

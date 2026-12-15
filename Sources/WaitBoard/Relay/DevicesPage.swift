@@ -17,7 +17,7 @@ private func qrImage(_ text: String) -> NSImage? {
 }
 
 struct DevicesPage: View {
-    @ObservedObject var model: RelayModel
+    @ObservedObject var model: RelayViewModel
     @State private var url = ""
     @State private var secret = ""
     @State private var link = ""
@@ -175,7 +175,7 @@ struct DevicesPage: View {
 
 /// The trust statement (DESIGN 8.3, verbatim), its confirmation and the GitHub token. The token lives in this view's state until it is handed over, and is cleared first.
 struct CloudAgentEnableSheet: View {
-    @ObservedObject var model: RelayModel
+    @ObservedObject var model: RelayViewModel
     @Binding var isPresented: Bool
     @State private var accepted = false
     @State private var token = ""

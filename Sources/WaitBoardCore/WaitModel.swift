@@ -53,12 +53,20 @@ public enum WaitJSON {
     }
 
     /// Write to a temporary file in the same directory, then rename over the target: a reader never sees half a file.
-    public static func writeAtomically(_ data: Data, to path: String) throws {
+    /// With `privateToOwner` the directory is created 0700 and the temporary file is created 0600 (never widened and narrowed afterwards).
+    public static func writeAtomically(_ data: Data, to path: String, privateToOwner: Bool = false) throws {
         let url = URL(fileURLWithPath: path)
         let dir = url.deletingLastPathComponent()
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: privateToOwner ? [.posixPermissions: 0o700] : nil)
         let tmp = dir.appendingPathComponent(".\(url.lastPathComponent).\(UUID().uuidString).tmp")
-        try data.write(to: tmp)
+        if privateToOwner {
+            let fd = open(tmp.path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
+            guard fd >= 0 else { throw CocoaError(.fileWriteNoPermission) }
+            let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+            do { try handle.write(contentsOf: data) } catch { try? FileManager.default.removeItem(at: tmp); throw error }
+        } else {
+            try data.write(to: tmp)
+        }
         if rename(tmp.path, url.path) != 0 {
             try? FileManager.default.removeItem(at: tmp)
             throw CocoaError(.fileWriteUnknown)

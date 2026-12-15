@@ -2,6 +2,7 @@
 // one row = title and time, one status line, a progress bar. Colour only for what needs attention (see Ink).
 import AppKit
 import SwiftUI
+import WaitBoardAgentLink
 import WaitBoardCore
 
 enum Metrics {
@@ -25,7 +26,10 @@ struct PanelView: View {
         VStack(alignment: .leading, spacing: 0) {
             HeaderView(model: model)
             ForEach(b.banners) { BannerView(banner: $0) }
-            if b.isCalm {
+            if let notice = model.agentNotice { AgentNoticeView(title: notice.title, text: notice.text) }
+            if let agent = model.agent {
+                AgentSection(snapshot: agent)
+            } else if b.isCalm {
                 CalmView()
                 if !b.trainStatus.isEmpty { TrainSection(model: model) }
             } else {
@@ -377,5 +381,45 @@ struct FooterView: View {
         guard let u = model.mutedUntil, u > model.now else { return L("Pause notifications for 1 hour") }
         let f = DateFormatter(); f.dateFormat = "HH:mm"
         return LF("Notifications paused until %@", f.string(from: u))
+    }
+}
+
+/// Counts from waitboard-agent. The agent sends no repo or PR names, so this is a summary, not rows.
+struct AgentSection: View {
+    let snapshot: AgentSnapshot
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHeader(title: L("From the background agent"), trailing: "")
+            line(LF("%d running · %d failed", snapshot.running, snapshot.failed), tone: snapshot.failed > 0 ? Ink.fail : Ink.primary)
+            if snapshot.unseenFailures > 0 { line("\(L("Unseen failures")) \(snapshot.unseenFailures)", tone: Ink.fail) }
+            line("\(L("Open PRs")) \(snapshot.prsOpen)", tone: Ink.primary)
+            if snapshot.runnersTotal > 0 || snapshot.runnersQueued > 0 {
+                line("\(L("Runners")) " + LF("%d/%d busy · %d queued", snapshot.runnersBusy, snapshot.runnersTotal, snapshot.runnersQueued),
+                     tone: snapshot.runnersQueued > 0 ? Ink.attention : Ink.primary)
+            }
+            if let left = snapshot.restRemaining { line(LF("GitHub quota left: %d", left), tone: Ink.secondary) }
+        }
+    }
+
+    private func line(_ text: String, tone: Color) -> some View {
+        Text(text).font(.system(size: 12)).foregroundColor(tone)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Metrics.pad).padding(.vertical, 3)
+    }
+}
+
+/// A change the agent did not accept, said in words: never a silent failure.
+struct AgentNoticeView: View {
+    let title: String
+    let text: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.system(size: 13, weight: .semibold))
+            Text(text).font(.system(size: 12)).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.12)))
+        .padding(.horizontal, Metrics.pad - 4).padding(.top, 10)
     }
 }

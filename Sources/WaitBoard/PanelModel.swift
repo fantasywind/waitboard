@@ -1,6 +1,7 @@
 // Observable state behind the panel and the detail pop-ups.
 import AppKit
 import SwiftUI
+import WaitBoardAgentLink
 import WaitBoardCore
 
 /// What a detail pop-up shows; opened by resting the pointer on a row, closed by leaving the row and the pop-up.
@@ -42,6 +43,10 @@ final class PanelModel: ObservableObject {
     @Published var mutedUntil: Date?
     /// A poll is running (any cause); the header shows it.
     @Published var isPolling = false
+    /// The agent's board while the app listens to waitboard-agent; nil in standalone mode.
+    @Published var agent: AgentSnapshot?
+    /// Why the last change through the agent did not happen (nil when it did or none was tried)
+    @Published var agentNotice: (title: String, text: String)?
     /// Hours the runner Gantt chart covers (12 or 24)
     @Published var ganttHours = 12
     private var charts: [String: (key: String, chart: GanttChart)] = [:]

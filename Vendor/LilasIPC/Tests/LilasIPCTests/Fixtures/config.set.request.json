@@ -1,0 +1,10 @@
+{
+  "jsonrpc": "2.0",
+  "id": 7,
+  "method": "config.set",
+  "params": {
+    "values": {
+      "notifications.disabled": true
+    }
+  }
+}

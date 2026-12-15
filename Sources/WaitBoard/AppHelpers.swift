@@ -1,19 +1,6 @@
-// Preferences persistence (UserDefaults, JSON) and small shared app helpers.
+// Small shared app helpers that need AppKit.
 import AppKit
 import WaitBoardCore
-
-enum PrefsStore {
-    static let key = "waitboard.prefs.v1"
-
-    static func load() -> Prefs {
-        guard let data = Defaults.store.data(forKey: key) else { return Prefs() }
-        return Prefs.decodeTolerant(data)
-    }
-
-    static func save(_ p: Prefs) {
-        if let data = try? JSONEncoder().encode(p) { Defaults.store.set(data, forKey: key) }
-    }
-}
 
 /// Opens a link from GitHub data or a relay view, but only if `SafeURL` allows it (https on github.com or a configured GitHub Enterprise host).
 func openURLString(_ s: String?) {

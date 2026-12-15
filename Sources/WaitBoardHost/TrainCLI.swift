@@ -10,7 +10,7 @@ import Musl
 public enum TrainCLI {
     public static let usageText = "usage: waitboard train [--repo owner/name] [--json]"
 
-    public static func main(_ args: [String], statePath: String = WaitFiles.statePath, now: Date = Date()) -> Int32 {
+    public static func main(_ args: [String], statePath: String = WaitFiles.statePath, summaryPath: String = BoardSummary.path, now: Date = Date()) -> Int32 {
         var repo: String?
         var json = false
         var rest = args[...]
@@ -29,24 +29,38 @@ public enum TrainCLI {
         if let pid = state.pid, kill(pid, 0) != 0, errno == ESRCH { WaitCLI.stderr("waitboard: note: the WaitBoard app is not running; this is its last state") }
         else if !state.isFresh(now: now) { WaitCLI.stderr("waitboard: note: state is \(WaitEvaluator.short(now.timeIntervalSince(state.updatedAt))) old") }
         let trains = state.trains.filter { repo == nil || $0.repo.lowercased() == repo!.lowercased() }
+        let estimates = Dictionary(BoardSummary.read(path: summaryPath)?.trains.map { ($0.repo.lowercased(), $0) } ?? [], uniquingKeysWith: { a, _ in a })
         if json {
-            let e = WaitJSON.encoder
-            e.outputFormatting = [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]
-            print(String(decoding: (try? e.encode(trains)) ?? Data("[]".utf8), as: UTF8.self))
+            print(jsonText(trains, estimates: estimates))
             return trains.isEmpty && repo != nil ? 1 : 0
         }
         guard !trains.isEmpty else {
             WaitCLI.stderr(repo.map { "waitboard: no merge train known for \($0)" } ?? "waitboard: no merge train repo is watched")
             return 1
         }
-        trains.forEach { print(describe($0, now: now)) }
+        trains.forEach { print(describe($0, now: now, estimate: estimates[$0.repo.lowercased()])) }
         return 0
+    }
+
+    /// The trains as JSON. Each carries `estimateSeconds` and `estimatedDoneAt` (null when the departure log has nothing to base them on).
+    static func jsonText(_ trains: [WaitState.Train], estimates: [String: BoardSummary.TrainEstimate]) -> String {
+        let e = WaitJSON.encoder
+        let iso = ISO8601DateFormatter()
+        let rows: [[String: Any]] = trains.map { t in
+            var o = ((try? e.encode(t)).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
+            let est = estimates[t.repo.lowercased()]
+            o["estimateSeconds"] = est?.estimateSeconds ?? NSNull()
+            o["estimatedDoneAt"] = est?.estimatedDoneAt.map { iso.string(from: $0) } ?? NSNull()
+            return o
+        }
+        let data = (try? JSONSerialization.data(withJSONObject: rows, options: [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes])) ?? Data("[]".utf8)
+        return String(decoding: data, as: UTF8.self)
     }
 
     static func ago(_ d: Date, now: Date) -> String { "\(WaitEvaluator.short(max(0, now.timeIntervalSince(d)))) ago" }
 
     /// Plain English lines an agent can read at a glance.
-    public static func describe(_ t: WaitState.Train, now: Date) -> String {
+    public static func describe(_ t: WaitState.Train, now: Date, estimate: BoardSummary.TrainEstimate? = nil) -> String {
         guard t.readable else { return "\(t.repo): cannot read the merge train (no access)" }
         var head = "\(t.repo): \(t.phase)"
         if let d = t.ciDone, let n = t.ciTotal, t.phase == "ci" { head += " (CI \(d)/\(n))" }
@@ -57,6 +71,9 @@ public enum TrainCLI {
         lines.append("  driver: \(t.driver ?? "unknown")")
         lines.append("  waiting: \(t.waiting)   removed: \(t.removed)")
         if let r = t.lastReleaseAt { lines.append("  last \(t.releaseIsDeploy ? "release" : "merge"): \(ago(r, now: now))") }
+        if let est = estimate {
+            lines.append("  usual trip: \(WaitEvaluator.short(est.estimateSeconds))" + (est.estimatedDoneAt.map { $0 > now ? ", expected in \(WaitEvaluator.short($0.timeIntervalSince(now)))" : ", past the usual time" } ?? ""))
+        }
         if let a = t.lastActivityAt { lines.append("  last activity: \(ago(a, now: now))") }
         return lines.joined(separator: "\n")
     }

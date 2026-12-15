@@ -1,34 +1,40 @@
 // The Mac side of relay mode (relay DESIGN 12.1): enrollment, the runtime loop, the WebSocket, `state.json` and `relay.json`.
-// Everything that touches the engine runs on the controller's `work` queue.
-import AppKit
+// Everything that touches the engine runs on the host's `work` queue. No AppKit or SwiftUI here: the app injects the host, the sensors, the key store and the observable model.
 import Foundation
-import SwiftUI
 import WaitBoardCore
-import WaitBoardHost
-import WaitBoardRelay
 
 /// One row of the device list.
-struct RelayDeviceRow: Identifiable, Equatable {
-    var id: String
-    var name: String
-    var kind: String
-    var state: String
-    var isSelf: Bool
-    var canRevoke: Bool
+public struct RelayDeviceRow: Identifiable, Equatable {
+    public var id: String
+    public var name: String
+    public var kind: String
+    public var state: String
+    public var isSelf: Bool
+    public var canRevoke: Bool
     /// Names of the devices that lose access as well when this one is revoked (they are trusted only through it).
-    var dependents: [String] = []
+    public var dependents: [String] = []
+
+    public init(id: String, name: String, kind: String, state: String, isSelf: Bool, canRevoke: Bool, dependents: [String] = []) {
+        self.id = id; self.name = name; self.kind = kind; self.state = state; self.isSelf = isSelf; self.canRevoke = canRevoke; self.dependents = dependents
+    }
 }
 
-struct PendingClaim: Equatable { var name: String; var kind: String; var fingerprint: String }
+public struct PendingClaim: Equatable {
+    public var name: String
+    public var kind: String
+    public var fingerprint: String
+    public init(name: String, kind: String, fingerprint: String) { self.name = name; self.kind = kind; self.fingerprint = fingerprint }
+}
 
 /// What the Devices page shows of the relay's cloud agent (DESIGN 8.3).
-struct CloudAgentRow: Equatable {
+public struct CloudAgentRow: Equatable {
     /// The relay runs a cloud agent at all (`features.cloudAgent` of `/v1/info`).
-    var offered: Bool
-    var enabled: Bool
-    var state: CloudAgentState
-    var failed: Bool { state == .failed }
-    var stateText: String {
+    public var offered: Bool
+    public var enabled: Bool
+    public var state: CloudAgentState
+    public init(offered: Bool, enabled: Bool, state: CloudAgentState) { self.offered = offered; self.enabled = enabled; self.state = state }
+    public var failed: Bool { state == .failed }
+    public var stateText: String {
         switch state {
         case .off: return L("Idle, starts when no device is polling")
         case .starting: return L("Starting")
@@ -41,50 +47,85 @@ struct CloudAgentRow: Equatable {
     }
 }
 
-final class RelayModel: ObservableObject {
-    @Published var configured = false
-    @Published var syncing = true
-    @Published var statusLine = ""
-    @Published var devices: [RelayDeviceRow] = []
-    /// Devices the relay reports as revoked without anything that proves it (DESIGN 2.7): untrusted for now, the owner decides.
-    @Published var unconfirmed: [RelayDeviceRow] = []
-    @Published var vaultLine = ""
-    /// This Mac missed a vault key update (L-4): the relay is ahead and has no wrap for it.
-    @Published var missedRotation = false
-    @Published var pollHere = true
-    @Published var notifyOn: NotifyOn = .activeDevice
-    @Published var error: String?
-    @Published var busy = false
-    @Published var pairingLink: String?
-    @Published var pairingFingerprint = ""
-    @Published var pairingExpires: Date?
-    @Published var pendingClaim: PendingClaim?
-    @Published var isOwner = true
-    /// Nil until the relay has answered.
-    @Published var cloud: CloudAgentRow?
+/// What the Devices page shows and calls. Plain properties: `onWillChange` fires before each change, the app's subclass turns it into `objectWillChange`.
+open class RelayModel {
+    public var onWillChange: (() -> Void)?
+    public init() {}
 
-    var setUp: (String, String, String) -> Void = { _, _, _ in }
-    var join: (String, String) -> Void = { _, _ in }
-    var setSyncing: (Bool) -> Void = { _ in }
-    var setPollHere: (Bool) -> Void = { _ in }
-    var setNotifyOn: (NotifyOn) -> Void = { _ in }
-    var revoke: (String) -> Void = { _ in }
-    var confirmRevocation: (String) -> Void = { _ in }
-    var leave: () -> Void = {}
-    var startPairing: () -> Void = {}
-    var cancelPairing: () -> Void = {}
-    var approvePairing: () -> Void = {}
-    var rejectPairing: () -> Void = {}
+    public var configured = false { willSet { onWillChange?() } }
+    public var syncing = true { willSet { onWillChange?() } }
+    public var statusLine = "" { willSet { onWillChange?() } }
+    public var devices: [RelayDeviceRow] = [] { willSet { onWillChange?() } }
+    /// Devices the relay reports as revoked without anything that proves it (DESIGN 2.7): untrusted for now, the owner decides.
+    public var unconfirmed: [RelayDeviceRow] = [] { willSet { onWillChange?() } }
+    public var vaultLine = "" { willSet { onWillChange?() } }
+    /// This Mac missed a vault key update (L-4): the relay is ahead and has no wrap for it.
+    public var missedRotation = false { willSet { onWillChange?() } }
+    public var pollHere = true { willSet { onWillChange?() } }
+    public var notifyOn: NotifyOn = .activeDevice { willSet { onWillChange?() } }
+    public var error: String? { willSet { onWillChange?() } }
+    public var busy = false { willSet { onWillChange?() } }
+    public var pairingLink: String? { willSet { onWillChange?() } }
+    public var pairingFingerprint = "" { willSet { onWillChange?() } }
+    public var pairingExpires: Date? { willSet { onWillChange?() } }
+    public var pendingClaim: PendingClaim? { willSet { onWillChange?() } }
+    public var isOwner = true { willSet { onWillChange?() } }
+    /// Nil until the relay has answered.
+    public var cloud: CloudAgentRow? { willSet { onWillChange?() } }
+
+    public var setUp: (String, String, String) -> Void = { _, _, _ in }
+    public var join: (String, String) -> Void = { _, _ in }
+    public var setSyncing: (Bool) -> Void = { _ in }
+    public var setPollHere: (Bool) -> Void = { _ in }
+    public var setNotifyOn: (NotifyOn) -> Void = { _ in }
+    public var revoke: (String) -> Void = { _ in }
+    public var confirmRevocation: (String) -> Void = { _ in }
+    public var leave: () -> Void = {}
+    public var startPairing: () -> Void = {}
+    public var cancelPairing: () -> Void = {}
+    public var approvePairing: () -> Void = {}
+    public var rejectPairing: () -> Void = {}
     /// The GitHub token the user typed, after they accepted the trust statement. Never stored.
-    var enableCloudAgent: (String) -> Void = { _ in }
-    var disableCloudAgent: () -> Void = {}
+    public var enableCloudAgent: (String) -> Void = { _ in }
+    public var disableCloudAgent: () -> Void = {}
 }
 
-final class RelayManager: NSObject, RelayRuntimeDelegate {
-    var model = RelayModel()
-    weak var controller: Controller?
-    let sensors = MacSensors()
-    private(set) var runtime: RelayRuntime?
+/// What the relay manager needs from the app that owns it (the app's controller).
+public protocol RelayHosting: AnyObject {
+    var engine: Engine { get }
+    /// The serial queue everything that touches the engine runs on.
+    var work: DispatchQueue { get }
+    var prefs: Prefs { get }
+    /// The wait requests that are still active on this Mac.
+    func activeWaitRequests() -> [WaitRequest]
+    func writeState()
+    func publish()
+    func schedulePoll(after delay: TimeInterval)
+    func update(_ change: (inout Prefs) -> Void)
+    /// Show notices on this Mac (main queue).
+    func deliver(_ notices: [Notice])
+}
+
+/// What this Mac reports to the election (relay DESIGN 4.5); the app implements it with AppKit, IOKit and Network.
+public protocol RelaySensing: AnyObject {
+    /// The panel is open (the Mac has a viewer).
+    var viewing: Bool { get set }
+    var githubState: GitHubState { get set }
+    var userAllowsPolling: Bool { get set }
+    var onChange: () -> Void { get set }
+    func start()
+    func conditions() -> DeviceConditions
+}
+
+#if canImport(Darwin)
+// Apple platforms only: the push channel needs URLSessionWebSocketTask.
+public final class RelayManager: NSObject, RelayRuntimeDelegate {
+    public var model = RelayModel()
+    weak var controller: RelayHosting?
+    public let sensors: RelaySensing
+    private let makeKeyStore: () -> KeyStore
+    private let hostName: () -> String?
+    public private(set) var runtime: RelayRuntime?
     private var session: RelaySession?
     private var store: KeyStore?
     private var config: RelayConfig?
@@ -96,25 +137,24 @@ final class RelayManager: NSObject, RelayRuntimeDelegate {
     private var viewApplied = false
     private let defaults = Defaults.store
 
+    public init(sensors: RelaySensing, makeKeyStore: @escaping () -> KeyStore, hostName: @escaping () -> String?) {
+        self.sensors = sensors; self.makeKeyStore = makeKeyStore; self.hostName = hostName
+    }
+
     /// True while the runtime owns polling (the controller's own poll loop stays out of the way).
-    var active: Bool { runtime != nil && model.syncing }
-    var degraded: Bool { runtime?.status.degraded ?? false }
+    public var active: Bool { runtime != nil && model.syncing }
+    public var degraded: Bool { runtime?.status.degraded ?? false }
 
     private var work: DispatchQueue { controller?.work ?? .main }
 
     /// What the user sees for a failed relay call: our own sentence for the error's code, never text the relay sent (DESIGN 12.1).
-    static func text(_ error: Error) -> String { L(RelayErrorMessage.key(for: error)) }
+    public static func text(_ error: Error) -> String { L(RelayErrorMessage.key(for: error)) }
 
     // MARK: setup
 
-    private func makeStore() -> KeyStore {
-        if ProcessInfo.processInfo.environment["WB_KEYSTORE"] == "file" { return FileKeyStore(path: Paths.dataDir + "/relay-identity.json") }
-        return KeychainKeyStore(service: Defaults.keychainPrefix() + "WaitBoard Relay")
-    }
-
-    func attach(_ c: Controller) {
+    public func attach(_ c: RelayHosting, model: RelayModel) {
         controller = c
-        model = c.settingsModel.relay
+        self.model = model
         model.pollHere = defaults.object(forKey: "relay.pollHere") as? Bool ?? true
         model.syncing = defaults.object(forKey: "relay.syncing") as? Bool ?? true
         model.notifyOn = NotifyOn(rawValue: defaults.string(forKey: "relay.notifyOn") ?? "") ?? .activeDevice
@@ -139,7 +179,7 @@ final class RelayManager: NSObject, RelayRuntimeDelegate {
         model.rejectPairing = { [weak self] in self?.endPairing(reject: true) }
         model.enableCloudAgent = { [weak self] token in self?.enableCloudAgent(token) }
         model.disableCloudAgent = { [weak self] in self?.disableCloudAgent() }
-        let store = makeStore()
+        let store = makeKeyStore()
         self.store = store
         restoreLeftoverBackup()
         do {
@@ -171,7 +211,7 @@ final class RelayManager: NSObject, RelayRuntimeDelegate {
         rt.notifyOn = model.notifyOn
         backUpLocalPrefs(c.prefs)
         rt.onSharedPrefs = { [weak self] shared, fields in self?.receiveShared(shared, fields) }
-        rt.localWaiters = { [weak c] in c?.requests.loadActive() ?? [] }
+        rt.localWaiters = { [weak c] in c?.activeWaitRequests() ?? [] }
         runtime = rt
         work.async {
             rt.start()
@@ -211,7 +251,7 @@ final class RelayManager: NSObject, RelayRuntimeDelegate {
 
     // MARK: actions
 
-    private func deviceMeta(_ name: String) -> DeviceMeta { DeviceMeta(name: name.isEmpty ? (Host.current().localizedName ?? "Mac") : name, model: "Mac") }
+    private func deviceMeta(_ name: String) -> DeviceMeta { DeviceMeta(name: name.isEmpty ? (hostName() ?? "Mac") : name, model: "Mac") }
 
     private func setUp(url: String, secret: String, name: String) {
         guard let store else { return }
@@ -300,9 +340,9 @@ final class RelayManager: NSObject, RelayRuntimeDelegate {
     }
 
     /// The user changed a preference on this Mac (any thread).
-    func localPrefsChanged(_ p: Prefs) { work.async { self.runtime?.localPrefsChanged(p) } }
+    public func localPrefsChanged(_ p: Prefs) { work.async { self.runtime?.localPrefsChanged(p) } }
 
-    func shutdown() { if let rt = runtime { work.sync { rt.shutdown() } } }
+    public func shutdown() { if let rt = runtime { work.sync { rt.shutdown() } } }
 
     private func revoke(_ id: String) {
         guard let s = session, let c = config else { return }
@@ -345,7 +385,7 @@ final class RelayManager: NSObject, RelayRuntimeDelegate {
     private var cloudRefreshing = false
 
     /// Ask the relay whether it runs a cloud agent and in what state (any thread; one call at a time, a failed call keeps what the page shows).
-    func refreshCloud() {
+    public func refreshCloud() {
         guard let s = session, let c = config, s.config.role == .owner else { return }
         DispatchQueue.main.async {
             guard !self.cloudRefreshing else { return }
@@ -438,7 +478,7 @@ final class RelayManager: NSObject, RelayRuntimeDelegate {
         return devices.filter { lost.contains($0.record.deviceId) }.map { $0.meta?.name ?? String($0.record.deviceId.prefix(8)) + "…" }.sorted()
     }
 
-    func refreshModel() {
+    public func refreshModel() {
         guard let rt = runtime, let c = config else { return }
         let st = rt.status
         let name: (String?) -> String = { id in id.flatMap { id in rt.devices.first { $0.record.deviceId == id } }.flatMap { $0.meta?.name } ?? L("another device") }
@@ -468,11 +508,11 @@ final class RelayManager: NSObject, RelayRuntimeDelegate {
     // MARK: state.json and relay.json
 
     /// The `source` and, for a follower, what it knows about forwarded waits (relay DESIGN 5.3).
-    func decorate(_ state: inout WaitState) {
+    public func decorate(_ state: inout WaitState) {
         guard active, let rt = runtime, let c = config else { return }
         let st = rt.status
         let holderName = rt.devices.first { $0.record.deviceId == st.holder }?.meta?.name
-        state.source = WaitState.Source(mode: st.degraded || st.holder == nil ? "local" : "relay", holder: st.holder == c.deviceId ? Host.current().localizedName : holderName,
+        state.source = WaitState.Source(mode: st.degraded || st.holder == nil ? "local" : "relay", holder: st.holder == c.deviceId ? hostName() : holderName,
                                         holderKind: st.holderKind?.rawValue, degraded: st.degraded)
         if st.state != .holder {
             state.pid = ProcessInfo.processInfo.processIdentifier
@@ -494,7 +534,7 @@ final class RelayManager: NSObject, RelayRuntimeDelegate {
     // MARK: waits (5.2)
 
     /// Engine queue. Forward new request files, cancel the ones that are gone, and return what the engine should track.
-    func waiters(local: [WaitRequest]) -> [WaitRequest] {
+    public func waiters(local: [WaitRequest]) -> [WaitRequest] {
         guard active, let rt = runtime else { return local }
         let ids = Set(local.map(\.id))
         for r in local where !forwarded.contains(r.id) { if rt.forward(r) { forwarded.insert(r.id) } }
@@ -502,12 +542,12 @@ final class RelayManager: NSObject, RelayRuntimeDelegate {
         return rt.mergedWaiters(local: local)
     }
 
-    func poke() { work.async { self.runtime?.pokePoll() } }
+    public func poke() { work.async { self.runtime?.pokePoll() } }
 
     // MARK: headless (end-to-end runs)
 
     /// `--relay-setup <url> <secret>`, `--relay-join <link>`, `--relay-add-device <file>` (writes the pairing link there and approves the first claim), `--relay-enable-cloud <token file> --relay-accept-cloud-trust`, `--relay-disable-cloud-on <file>`. For scripted runs only.
-    func runHeadless(_ args: [String]) {
+    public func runHeadless(_ args: [String]) {
         func value(_ flag: String, _ n: Int = 1) -> [String]? { args.firstIndex(of: flag).flatMap { $0 + n < args.count ? Array(args[($0 + 1)...($0 + n)]) : nil } }
         func say(_ s: String) { FileHandle.standardError.write(Data(("[relay-headless] " + s + "\n").utf8)) }
         if let v = value("--relay-setup", 2), !model.configured { say("setting up"); model.setUp(v[0], v[1], value("--relay-name")?.first ?? "E2E Mac") }
@@ -548,20 +588,20 @@ final class RelayManager: NSObject, RelayRuntimeDelegate {
 
     // MARK: RelayRuntimeDelegate
 
-    func runtime(_ r: RelayRuntime, didApply view: EngineView, receivedAt: Date) { viewApplied = true }
+    public func runtime(_ r: RelayRuntime, didApply view: EngineView, receivedAt: Date) { viewApplied = true }
 
-    func runtime(_ r: RelayRuntime, deliver event: NoticeEvent) {
+    public func runtime(_ r: RelayRuntime, deliver event: NoticeEvent) {
         let notice = NoticeRenderer.render(event)
-        DispatchQueue.main.async { self.controller?.notifier.deliver([notice]) }
+        DispatchQueue.main.async { self.controller?.deliver([notice]) }
     }
 
-    func runtime(_ r: RelayRuntime, awaySummary pass: Int, fail: Int) {
+    public func runtime(_ r: RelayRuntime, awaySummary pass: Int, fail: Int) {
         var parts: [String] = []
         if pass > 0 { parts.append(LF("%d passed", pass)) }
         if fail > 0 { parts.append(LF("%d failed", fail)) }
         let n = Notice(id: "away-\(Int(Date().timeIntervalSince1970))", kind: .summary, title: L("While you were away"), body: LF("While you were away: %@", parts.localizedList()),
                        actionTitle: L("Open panel"), actionURL: nil, rowKey: nil, passCount: 0, failCount: 0)
-        DispatchQueue.main.async { self.controller?.notifier.deliver([n]) }
+        DispatchQueue.main.async { self.controller?.deliver([n]) }
     }
 }
 
@@ -610,3 +650,4 @@ final class RelaySocket {
         }
     }
 }
+#endif

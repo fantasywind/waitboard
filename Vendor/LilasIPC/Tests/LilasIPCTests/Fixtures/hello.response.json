@@ -1,0 +1,9 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "tool": "lilas",
+    "version": "0.1.0",
+    "protocol": "1.0"
+  }
+}

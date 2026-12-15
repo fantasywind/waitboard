@@ -1,12 +1,13 @@
 // FSEvents watcher for ~/.claude/jobs: any change under the directory calls back (coalesced by the stream latency).
-import CoreServices
 import Foundation
+#if canImport(CoreServices)
+import CoreServices
 
-final class DirectoryWatcher {
+public final class DirectoryWatcher {
     private var stream: FSEventStreamRef?
     private let handler: () -> Void
 
-    init(path: String, latency: TimeInterval = 0.4, queue: DispatchQueue, handler: @escaping () -> Void) {
+    public init(path: String, latency: TimeInterval = 0.4, queue: DispatchQueue, handler: @escaping () -> Void) {
         self.handler = handler
         var ctx = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(), retain: nil, release: nil, copyDescription: nil)
         let callback: FSEventStreamCallback = { _, info, _, _, _, _ in
@@ -20,7 +21,7 @@ final class DirectoryWatcher {
         FSEventStreamStart(s)
     }
 
-    func stop() {
+    public func stop() {
         guard let s = stream else { return }
         FSEventStreamStop(s)
         FSEventStreamInvalidate(s)
@@ -30,3 +31,4 @@ final class DirectoryWatcher {
 
     deinit { stop() }
 }
+#endif

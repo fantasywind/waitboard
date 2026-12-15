@@ -1,0 +1,17 @@
+{
+  "jsonrpc": "2.0",
+  "method": "event",
+  "params": {
+    "subscription": "sub-1",
+    "event": {
+      "id": "evt-1",
+      "source": "lilas",
+      "type": "loop.job.failed",
+      "severity": "warning",
+      "title": "Job failed",
+      "body": "build failed: repo#123",
+      "actions": ["loop.retry"],
+      "ts": 1765800000
+    }
+  }
+}

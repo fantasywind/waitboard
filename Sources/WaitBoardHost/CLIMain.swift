@@ -11,8 +11,14 @@ public enum CLIMain {
     public static let usage = """
     waitboard wait ...        wait for CI without polling the GitHub API (see `waitboard wait --help`)
     waitboard train [--repo owner/name]   merge train status per repo: driver, stage, who waits, stalled (reads the app's state file, no API call)
+    waitboard status [--json]   board summary: runs, PRs, unseen failures, trains, runners (reads the app's state file, no API call)
+    waitboard runners [--json]   runner groups: busy, total, queued, oldest wait (reads the app's state file, no API call)
+    waitboard ack --all | <failure-key>...   mark failed CI rows as seen (the app applies it within seconds)
+    waitboard watch add|remove owner/name   start or stop watching a repo (the app applies it within seconds)
+    waitboard notify-session <session-id> <message> [--title text]   ask the app to show a notification about a Claude Code session
     waitboard relay status [--json]   relay mode: this device, who polls, last view age (reads the app's files, no network)
     waitboard shadow [--json] [--diffs N]   shadow mode: how the TypeScript engine compares with this one (reads the app's files, no network)
+    waitboard daemon install|uninstall|status [--json]   the LaunchAgent that polls GitHub for this Mac (waitboard-agent run --mac-host)
     waitboard hook pre|post   Claude Code hook entry (reads the hook JSON on stdin)
     waitboard hook-mode [off|guide|wrap]   show or set what the hooks do (default wrap)
     """
@@ -25,8 +31,20 @@ public enum CLIMain {
             return WaitCLI.main(Array(args.dropFirst()))
         case "train":
             return TrainCLI.main(Array(args.dropFirst()))
+        case "status":
+            return StatusCLI.main(Array(args.dropFirst()))
+        case "runners":
+            return StatusCLI.main(Array(args.dropFirst()), runners: true)
+        case "ack":
+            return AckCLI.main(Array(args.dropFirst()))
+        case "watch":
+            return WatchCLI.main(Array(args.dropFirst()))
+        case "notify-session":
+            return NotifySessionCLI.main(Array(args.dropFirst()))
         case "shadow":
             return ShadowCLI.main(Array(args.dropFirst()))
+        case "daemon":
+            return DaemonCLI.main(Array(args.dropFirst()))
         case "relay":
             return RelayStatusCLI.main(Array(args.dropFirst()))
         case "hook":

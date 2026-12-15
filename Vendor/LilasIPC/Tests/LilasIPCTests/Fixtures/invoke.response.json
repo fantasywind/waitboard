@@ -1,0 +1,8 @@
+{
+  "jsonrpc": "2.0",
+  "id": 5,
+  "result": {
+    "ok": true,
+    "summary": "paused for 30 minutes"
+  }
+}

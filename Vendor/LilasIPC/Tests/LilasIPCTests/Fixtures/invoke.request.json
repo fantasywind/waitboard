@@ -1,0 +1,11 @@
+{
+  "jsonrpc": "2.0",
+  "id": 5,
+  "method": "invoke",
+  "params": {
+    "action": "loop.pause",
+    "args": {
+      "minutes": 30
+    }
+  }
+}

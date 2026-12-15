@@ -2,9 +2,11 @@
 import AppKit
 import Combine
 import SwiftUI
+import WaitBoardAgentLink
 import WaitBoardCore
 import WaitBoardEngineJS
 import WaitBoardHost
+import WaitBoardRelay
 
 final class PanelWindow: NSPanel {
     init(width: CGFloat, interactive: Bool) {
@@ -66,9 +68,13 @@ final class Controller: NSObject {
     var usageLogger: HourlyUsageLogger?
     let requests = WaitRequestStore()
     var waitObserver: NSObjectProtocol?
-    let relay = RelayManager()
+    let relay = RelayManager(sensors: MacSensors(), makeKeyStore: makeRelayKeyStore, hostName: { Host.current().localizedName })
     /// Shadow mode (docs/engine/DESIGN.md 7): nil unless `WB_ENGINE=shadow` or the `WBEngine` default says so.
     var shadow: ShadowRunner?
+    /// The link to waitboard-agent. While `agentLink.snapshot` is non-nil the app only listens; otherwise it works as it always did.
+    let agentHub = AgentLinkHub()
+    var agentLink: AgentLink { agentHub.link }
+    var agentSnapshot: AgentSnapshot? { agentLink.snapshot }
 
     override init() {
         prefs = PrefsStore.load()
@@ -80,6 +86,7 @@ final class Controller: NSObject {
         notifyEngine = NotifyEngine(store: history)
         settingsModel = SettingsModel(prefs: prefs)
         super.init()
+        agentHub.onChange { [weak self] _ in self?.work.async { self?.publish() } }
         if ShadowRunner.isEnabled() { shadow = ShadowRunner(client: engine.client, history: history) }
     }
 
@@ -163,14 +170,18 @@ final class Controller: NSObject {
         schedulePoll(after: 0)
         startUsageLog()
         startWaitSupport()
-        relay.attach(self)
+        relay.attach(self, model: settingsModel.relay)
+        agentLink.start()
     }
 
     /// `waitboard wait` hands targets over as files plus a notification.
     func startWaitSupport() {
         startWaitFastLane()
         waitObserver = DistributedNotificationCenter.default().addObserver(forName: WaitFiles.notificationName, object: nil, queue: nil) { [weak self] _ in
-            self?.work.async { self?.serveWaiters() }
+            self?.work.async {
+                guard self?.agentSnapshot == nil else { return }
+                self?.applyCLIRequests(); self?.serveWaiters()
+            }
         }
     }
 
@@ -178,7 +189,8 @@ final class Controller: NSObject {
     func startWaitFastLane() {
         let tick = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
             self?.work.async {
-                guard let self else { return }
+                guard let self, self.agentSnapshot == nil else { return }
+                self.applyCLIRequests()
                 self.engine.waiters = self.relay.waiters(local: self.requests.loadActive())
                 guard self.engine.waitersDue() else { return }
                 self.pollWaiters()
@@ -195,6 +207,29 @@ final class Controller: NSObject {
         writeState()
     }
 
+    /// `waitboard ack`, `watch` and `notify-session` hand over request files; apply what is waiting.
+    func applyCLIRequests() {
+        let acked = AckCLI.pendingKeys()
+        if !acked.isEmpty { engine.seenFailures.formUnion(acked); writeState() }
+        let watch = WatchCLI.pending()
+        if !watch.isEmpty {
+            DispatchQueue.main.async { [weak self] in
+                self?.update { p in
+                    for w in watch {
+                        let key = w.repo.lowercased()
+                        p.extraRepos.removeAll { $0.lowercased() == key }
+                        p.removedRepos.removeAll { $0.lowercased() == key }
+                        if w.op == .add { p.extraRepos.append(w.repo) } else { p.removedRepos.append(w.repo) }
+                    }
+                }
+            }
+        }
+        let notices = NotifySessionCLI.pending().map {
+            Notice(id: "session-\($0.session)", kind: .summary, title: $0.title, body: $0.message, actionTitle: nil, actionURL: nil, rowKey: nil, passCount: 0, failCount: 0)
+        }
+        if !notices.isEmpty { notifier.deliver(notices) }
+    }
+
     /// The fast lane for `waitboard wait`: a shadow round of its own, since it moves the engine's state too.
     func pollWaiters() {
         let now = Date()
@@ -207,6 +242,7 @@ final class Controller: NSObject {
         var state = engine.waitState()
         relay.decorate(&state)
         try? state.write()
+        try? engine.boardSummary().write()
     }
 
     /// One line per whole hour in ~/Library/Logs/WaitBoard/usage.log.
@@ -222,14 +258,30 @@ final class Controller: NSObject {
     /// Runs on the engine queue.
     func publish() {
         let now = Date()
+        // an agent is answering: the screen shows its numbers and nothing else (no local engine, no notices)
+        if let snap = agentSnapshot {
+            DispatchQueue.main.async { self.applyAgent(snap, now: now) }
+            return
+        }
         let board = engine.board(now: now)
         // in relay mode the holder plans and delivers notices (7.6); the local engine only speaks again when the relay is out of reach
         let notices = relay.active && !relay.degraded ? [] : notifyEngine.evaluate(board: board, now: now, prefs: engine.prefs)
         DispatchQueue.main.async { self.apply(board, notices) }
     }
 
+    func applyAgent(_ snap: AgentSnapshot, now: Date) {
+        guard agentSnapshot == snap else { return }
+        let board = AgentBoardMapping.board(from: snap, updatedAt: now)
+        model.agent = snap
+        model.board = board
+        model.mutedUntil = prefs.mutedUntil
+        menuStatus = board.menu
+        showStatus(board.menu)
+    }
+
     func apply(_ board: BoardState, _ notices: [Notice]) {
         let board = pinnedBoard ?? board
+        if model.agent != nil { model.agent = nil; model.agentNotice = nil }
         model.board = board
         model.mutedUntil = prefs.mutedUntil
         menuStatus = board.menu
@@ -264,11 +316,24 @@ final class Controller: NSObject {
                     }
                 }
             }
+            if self.agentSnapshot != nil {
+                // waitboard-agent polls and holds the relay lease for this Mac: this loop only keeps the screen fresh
+                self.publish()
+                if visible { DispatchQueue.main.async { self.spinnerEpoch += 1; self.model.isPolling = false } }
+                self.schedulePoll(after: 5)
+                return
+            }
             self.engine.waiters = self.relay.waiters(local: self.requests.loadActive())
             if self.relay.active {
                 // the relay runtime decides who polls; this loop only keeps the screen fresh. While the relay is unreachable
                 // (degraded) the board stays as the holder last published it: only the wait fast lane looks at GitHub, for this Mac's
                 // own `waitboard wait` targets, so several Macs cut off at once do not each poll the whole board.
+                self.publish()
+                self.schedulePoll(after: 5)
+                return
+            }
+            if AgentLock.isHeld() {
+                // the waitboard-agent LaunchAgent polls for this Mac (one poller at a time): this loop only keeps the screen fresh
                 self.publish()
                 self.schedulePoll(after: 5)
                 return
@@ -292,6 +357,7 @@ final class Controller: NSObject {
 
     func pollNow(force: Bool = false) {
         guard force || Date().timeIntervalSince(lastPoll) > 5 else { return }
+        if agentSnapshot != nil { Task { await agentLink.refresh() }; return }
         if relay.active { relay.poke(); return }
         gate.arm()
         schedulePoll(after: 0)
@@ -328,8 +394,20 @@ final class Controller: NSObject {
     @objc func toggle() {
         if panel.isVisible { close(); return }
         guard let button = statusItem.button, let win = button.window else { return }
-        let seen = Set(model.board.failureKeys)
-        work.async { [weak self] in self?.engine.seenFailures.formUnion(seen); self?.publish() }
+        if let snap = agentSnapshot {
+            // the agent owns the failure list: ask it to mark them seen, and say so when it refuses
+            model.agentNotice = nil
+            if snap.unseenFailures > 0, snap.canAck {
+                Task { [weak self] in
+                    guard let self else { return }
+                    let outcome = await self.agentLink.ack()
+                    await MainActor.run { self.model.agentNotice = outcome.notice }
+                }
+            }
+        } else {
+            let seen = Set(model.board.failureKeys)
+            work.async { [weak self] in self?.engine.seenFailures.formUnion(seen); self?.publish() }
+        }
         pollNow()
         model.now = Date()
         model.mutedUntil = prefs.mutedUntil
