@@ -104,8 +104,9 @@ public enum DaemonCLI {
     }
 
     static func resolveAgent(_ e: Environment, explicit: String?) -> String? {
+        // an explicit path is taken as given: a typo must not fall back to another binary
+        if let x = explicit { return FileManager.default.isExecutableFile(atPath: x) ? x : nil }
         var candidates: [String] = []
-        if let x = explicit { candidates.append(x) }
         if let b = e.agentBinary { candidates.append(b) }
         let exe = URL(fileURLWithPath: CommandLine.arguments.first ?? "").resolvingSymlinksInPath().deletingLastPathComponent().path
         candidates.append(exe + "/waitboard-agent")
