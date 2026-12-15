@@ -1,6 +1,9 @@
 // Mac host mode: one poller at a time, the LaunchAgent commands, and the refusal to reach the real launchctl under test.
 import XCTest
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 @testable import WaitBoardCore
 @testable import WaitBoardHost
 
