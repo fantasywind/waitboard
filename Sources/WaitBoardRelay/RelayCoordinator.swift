@@ -25,17 +25,6 @@ public protocol LocalRelay: AnyObject {
     func installModelActions()
 }
 
-/// Why the app runs no relay while the identity is in the background service's Keychain items.
-public enum AgentUnavailability: Equatable {
-    /// The service does not answer (not running): the page says so and offers a restart.
-    case notRunning
-    /// The service answers but has not taken the relay over (its Keychain is locked, say). `reason` is its own sentence, a localization key; nil when it gave none.
-    /// A restart would not help, so none is offered.
-    case waiting(reason: String?)
-
-    public static let defaultWaitingReason = "The background service is running but has not taken over the relay yet. WaitBoard keeps checking."
-}
-
 public final class RelayCoordinator {
     /// `agentDown`: the identity lives in the agent's Keychain items and the agent does not own the relay (not running, or not there yet). The app runs nothing and
     /// offers no set up; it keeps probing and goes remote when the agent owns the relay again.

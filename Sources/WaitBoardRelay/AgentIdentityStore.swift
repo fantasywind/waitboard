@@ -301,8 +301,11 @@ public final class AgentIdentityStore {
             do { if !(try keychain.names()).isEmpty { clean = false } }
             catch { clean = false }
         }
-        for p in [identityPath, identityPath + RelayMigration.tempSuffix] + quarantinedFiles() where FileManager.default.fileExists(atPath: p) { Self.overwriteAndRemove(p) }
-        for p in [identityPath, identityPath + RelayMigration.tempSuffix] + quarantinedFiles() where FileManager.default.fileExists(atPath: p) { clean = false }
+        // a typed `let`: the one-line `[a, a + b] + c` is too much for the type checker on the CI toolchains
+        let tempPath: String = identityPath + RelayMigration.tempSuffix
+        let leftovers: [String] = [identityPath, tempPath] + quarantinedFiles()
+        for p in leftovers where FileManager.default.fileExists(atPath: p) { Self.overwriteAndRemove(p) }
+        for p in leftovers where FileManager.default.fileExists(atPath: p) { clean = false }
         if clean {
             try? FileManager.default.removeItem(atPath: markerPath)
             try? FileManager.default.removeItem(atPath: pendingDestroyPath)
