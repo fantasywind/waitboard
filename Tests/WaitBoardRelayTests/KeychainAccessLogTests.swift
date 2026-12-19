@@ -35,6 +35,7 @@ final class KeychainAccessLogTests: XCTestCase {
         XCTAssertEqual(lines.all, ["keychain: p read service=s account=a (may prompt)"], "a call that blocks on a dialog has already been logged")
     }
 
+    #if canImport(Security)
     /// The real store (it refuses under `WB_TEST=1` before it reaches the Keychain): `.allowed` announces itself, `.never` is silent.
     func testOnlyAnAllowedStoreAnnouncesItself() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["WB_TEST"] == "1", "needs WB_TEST=1 so that no real Keychain is reached")
@@ -49,6 +50,7 @@ final class KeychainAccessLogTests: XCTestCase {
         XCTAssertEqual(lines.all.count, 1)
         XCTAssertTrue(lines.all.first?.contains("read service=loud account=config (may prompt)") ?? false, "\(lines.all)")
     }
+    #endif
 
     /// The set of places that ask for a dialog is fixed: the app's own items, `relay import-keychain` and `relay reset`. A new `.allowed` anywhere else (the `run` path in
     /// particular) fails here and has to be argued for.

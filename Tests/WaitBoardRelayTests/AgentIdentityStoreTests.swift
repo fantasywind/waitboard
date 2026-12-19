@@ -1,5 +1,8 @@
 import XCTest
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 @testable import WaitBoardCore
 @testable import WaitBoardRelay
 
@@ -408,9 +411,11 @@ final class AgentIdentityStoreTests: XCTestCase {
 
     // MARK: backups
 
+    #if canImport(Darwin)
     private func carriesExclusionMark(_ p: String) -> Bool {
         getxattr(p, "com.apple.metadata:com_apple_backup_excludeItem", nil, 0, 0, XATTR_NOFOLLOW) >= 0
     }
+    #endif
 
     func testTheFileThatStaysBehindAFailedMoveIsOutOfBackups() throws {
         #if canImport(Darwin)

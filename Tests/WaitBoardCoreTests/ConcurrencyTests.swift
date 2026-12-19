@@ -10,15 +10,22 @@ final class RoutedTransport: HTTPTransport {
     private let lock = NSLock()
     private var inFlight = 0
     private(set) var peak = 0
+    /// The peak among the requests `track` selects: the engine also runs other fetches next to the ones a test looks at, which a plain `peak` would count.
+    var track: (String) -> Bool = { _ in false }
+    private var trackedInFlight = 0
+    private(set) var trackedPeak = 0
     private(set) var paths: [String] = []
     var delay: TimeInterval = 0
     var route: (String) -> HTTPReply = { _ in HTTPReply(status: 404, headers: [:], body: Data()) }
 
     func send(_ request: URLRequest) throws -> HTTPReply {
         let path = request.url.map { $0.path + ($0.query.map { "?" + $0 } ?? "") } ?? ""
-        lock.lock(); inFlight += 1; peak = max(peak, inFlight); paths.append(path); lock.unlock()
+        let tracked = track(path)
+        lock.lock(); inFlight += 1; peak = max(peak, inFlight); paths.append(path)
+        if tracked { trackedInFlight += 1; trackedPeak = max(trackedPeak, trackedInFlight) }
+        lock.unlock()
         Thread.sleep(forTimeInterval: delay)
-        lock.lock(); inFlight -= 1; lock.unlock()
+        lock.lock(); inFlight -= 1; if tracked { trackedInFlight -= 1 }; lock.unlock()
         return route(path)
     }
 }
@@ -64,15 +71,15 @@ final class ConcurrencyTests: LocalizedTestCase {
             return self.json(#"{"jobs":[]}"#)
         }
         let gh = GitHubClient(transport: t, tokenSource: { "t" })
-        let started = Date()
         _ = try ActionsFetcher.jobs(client: gh, repo: RepoRef(slug: "o/a")!)
         XCTAssertEqual(t.paths.count, 5)
-        XCTAssertLessThan(Date().timeIntervalSince(started), 0.6, "2 lists, then 3 runs, each stage in one go (sequential would take 0.75 s)")
+        XCTAssertGreaterThanOrEqual(t.peak, 2, "2 lists, then 3 runs, each stage in one go: requests of a stage are in flight together (sequential never goes above 1)")
     }
 
     func testOneFailingRepoDoesNotHoldBackTheOthers() {
         let t = RoutedTransport()
         t.delay = 0.1
+        t.track = { $0.contains("/actions/runs?") }
         t.route = { path in
             if path.contains("/repos/o/bad/") { return HTTPReply(status: 500, headers: [:], body: Data()) }
             if path.contains("/actions/runs?") { return self.json(#"{"workflow_runs":[]}"#) }
@@ -85,19 +92,13 @@ final class ConcurrencyTests: LocalizedTestCase {
         var prefs = Prefs()
         prefs.extraRepos = (0..<8).map { "o/r\($0)" } + ["o/bad"]
         let engine = Engine(client: gh, history: History(path: dir + "/h.sqlite"), loader: SessionLoader(jobsDir: dir + "/jobs"), prefs: prefs)
-        let started = Date()
         engine.poll()
-        let elapsed = Date().timeIntervalSince(started)
         for i in 0..<8 {
             XCTAssertTrue(t.paths.contains { $0.contains("/repos/o/r\(i)/actions/runs?status=queued") }, "r\(i) was asked")
         }
         XCTAssertTrue(t.paths.contains { $0.contains("/repos/o/bad/") })
-        // sequential: 9 repos x 2 lists x 0.1 s = 1.8 s for the queue alone
-        #if canImport(Darwin)   // the Linux CI runner took 3.6 s: timing is checked on Apple platforms only
-        XCTAssertLessThan(elapsed, 1.2)
-        #else
-        _ = elapsed
-        #endif
+        // sequential never has more than one request in flight; 9 repos side by side get well past that
+        XCTAssertGreaterThanOrEqual(t.trackedPeak, 2, "the repos are polled side by side, the failing one holds nobody back (sequential never goes above 1)")
         XCTAssertNil(engine.githubFailure)
     }
 }

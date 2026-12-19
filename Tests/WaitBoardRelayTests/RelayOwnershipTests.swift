@@ -97,6 +97,7 @@ final class RelayOwnershipTests: XCTestCase {
         #endif
     }
 
+    #if canImport(Darwin)
     /// Whether the file itself carries the exclusion mark (the resource value also answers true for children of an excluded directory).
     private func carriesExclusionMark(_ path: String) -> Bool {
         getxattr(path, "com.apple.metadata:com_apple_backup_excludeItem", nil, 0, 0, XATTR_NOFOLLOW) >= 0
@@ -108,6 +109,7 @@ final class RelayOwnershipTests: XCTestCase {
         let value = Array("test".utf8)
         XCTAssertEqual(setxattr(path, "com.apple.metadata:com_apple_backup_excludeItem", value, value.count, 0, XATTR_NOFOLLOW), 0)
     }
+    #endif
 
     /// `save()` renames a fresh inode over the file; the exclusion flag must survive every write, not only the first one.
     func testTheBackupExclusionSurvivesLaterWrites() throws {
