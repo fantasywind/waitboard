@@ -1,8 +1,10 @@
 // waitboard-agent: a headless device that polls GitHub for the other devices (relay DESIGN 8.1).
 //   waitboard-agent leave                       revoke this agent and forget its identity
-//   waitboard-agent run [--simulate mac|ios] [--github-api <url>] [--mac-host]
+//   waitboard-agent run [--simulate mac|ios] [--github-api <url>] [--mac-host [--no-relay]]
 //     --mac-host: run as the Mac's LaunchAgent (see `waitboard daemon install`): data under ~/Library/Application Support/WaitBoard/agent,
-//     polls GitHub for the Mac, unpaired it needs no relay, and its heartbeat tells the app to stop polling
+//     polls GitHub for the Mac and, once the app (or `relay import-keychain`) has handed the Mac's relay identity over in relay-identity.json (which the agent moves into its own Keychain item), runs the Mac's relay
+//     (lease, views, pairing, shared preferences; docs/design/relay-in-agent.md). --no-relay forces the single-Mac poller.
+//   waitboard-agent relay status | import-keychain
 //   waitboard-agent pair '<link>'
 //   waitboard-agent status
 import Foundation
@@ -21,6 +23,7 @@ import WaitBoardRelay
 import WaitBoardHost
 #if os(macOS)
 import WaitBoardAgentIPC
+import WaitBoardAgentRelay
 #endif
 
 func log(_ s: String) {
@@ -36,6 +39,7 @@ struct AgentConfig {
     var kind: DeviceKind
     var debug: Bool
     var macHost = false
+    var noRelay = false
 
     init(arguments: [String], env: [String: String] = ProcessInfo.processInfo.environment) {
         dataDir = env["WB_DATA_DIR"].flatMap { $0.isEmpty ? nil : $0 } ?? "/data"
@@ -49,6 +53,7 @@ struct AgentConfig {
             switch a {
             case "--github-api": if let v = it.next() { githubAPI = v }
             case "--mac-host": macHost = true
+            case "--no-relay": noRelay = true
             case "--simulate": if let v = it.next() { kind = v == "ios" ? .ios : .mac }
             default: break
             }
@@ -89,13 +94,42 @@ func pair(_ c: AgentConfig, link text: String, store: KeyStore) throws -> Enroll
     return try Enrollment.join(link: link, kind: c.kind, meta: DeviceMeta(name: c.name, model: model), store: store)
 }
 
+#if !os(macOS)
+/// `--mac-host` on a platform without the Mac host runner: the unpaired single-machine poller, without IPC.
+func runStandalone(_ c: AgentConfig) -> Never {
+    try? FileManager.default.createDirectory(atPath: c.dataDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    let history = History(path: c.dataDir + "/history.sqlite")
+    let client = GitHubClient(tokens: GhCLIToken(), usage: UsageMeter(history: history), baseURL: c.githubAPI)
+    let engine = Engine(client: client, history: history, prefs: PrefsStore.load(), source: LocalWatchSource())
+    let loop = MacHostLoop(engine: engine)
+    log("mac-host agent polling for this Mac against \(c.githubAPI) (no relay)")
+    var stop = false
+    signal(SIGTERM, SIG_IGN); signal(SIGINT, SIG_IGN)
+    let term = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main), intr = DispatchSource.makeSignalSource(signal: SIGINT, queue: .main)
+    term.setEventHandler { stop = true }; intr.setEventHandler { stop = true }
+    term.resume(); intr.resume()
+    let done = DispatchSemaphore(value: 0)
+    DispatchQueue(label: "waitboard.agent").async {
+        while !stop {
+            if loop.step() { log("poll: requests this hour=\(engine.usedThisHour) interval=\(Int(engine.nextInterval())) s") }
+            Thread.sleep(forTimeInterval: 1)
+        }
+        log("stopping")
+        loop.stop()
+        done.signal()
+    }
+    DispatchQueue.global().async { done.wait(); exit(0) }
+    dispatchMain()
+}
+#endif
+
 #if os(macOS)
-/// The local IPC endpoint of `--mac-host`. A socket that cannot be opened is logged and the agent carries on polling without it.
-func startIPC(_ c: AgentConfig, relayPaired: Bool) -> AgentIPCService? {
+/// The IPC endpoint of the 0.7.0 style paired agent (an agent-vm identity enrolled through `--mac-host`); the relay host of docs/design/relay-in-agent.md has its own.
+func startPairedIPC(_ c: AgentConfig) -> AgentIPCService? {
     let statusPath = MacHostStatus.path(agentDir: c.dataDir)
     let facts: @Sendable () -> AgentFacts = {
         let m = FileManager.default.contents(atPath: statusPath).flatMap { try? WaitJSON.decoder.decode(MacHostStatus.self, from: $0) }
-        return AgentFacts(pollCount: m?.pollCount, githubRequestsThisHour: m?.githubRequestsThisHour, relayPaired: relayPaired)
+        return AgentFacts(pollCount: m?.pollCount, githubRequestsThisHour: m?.githubRequestsThisHour, relayPaired: true)
     }
     do {
         let service = try AgentIPCService(socketPath: AgentIPCPaths.socketPath(agentDir: c.dataDir), supportDir: MacHost.supportDir, facts: facts)
@@ -107,50 +141,65 @@ func startIPC(_ c: AgentConfig, relayPaired: Bool) -> AgentIPCService? {
         return nil
     }
 }
-#endif
 
-/// `--mac-host` without a relay: this Mac's own poller. Same files as the app writes, plus the heartbeat that makes the app stand down.
-func runStandalone(_ c: AgentConfig) -> Never {
-    try? FileManager.default.createDirectory(atPath: c.dataDir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-    let history = History(path: c.dataDir + "/history.sqlite")
-    let client = GitHubClient(tokens: GhCLIToken(), usage: UsageMeter(history: history), baseURL: c.githubAPI)
-    let engine = Engine(client: client, history: history, prefs: PrefsStore.load(), source: LocalWatchSource())
-    let loop = MacHostLoop(engine: engine)
-    log("mac-host agent polling for this Mac against \(c.githubAPI) (no relay)")
-    #if os(macOS)
-    let ipc = startIPC(c, relayPaired: false)
-    #endif
-    var stop = false
-    signal(SIGTERM, SIG_IGN); signal(SIGINT, SIG_IGN)
-    let term = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main), intr = DispatchSource.makeSignalSource(signal: SIGINT, queue: .main)
-    term.setEventHandler { stop = true }; intr.setEventHandler { stop = true }
-    term.resume(); intr.resume()
-    let done = DispatchSemaphore(value: 0)
-    DispatchQueue(label: "waitboard.agent").async {
-        while !stop {
-            if loop.step() {
-                log("poll: requests this hour=\(engine.usedThisHour) interval=\(Int(engine.nextInterval())) s")
-                #if os(macOS)
-                ipc?.tick()
-                #endif
-            }
-            Thread.sleep(forTimeInterval: 1)
-        }
-        log("stopping")
-        #if os(macOS)
-        ipc?.stop()
-        #endif
-        loop.stop()
-        done.signal()
+func identityDescription(_ p: AgentIdentityStore.Presence) -> String {
+    switch p {
+    case .enrolled: return "enrolled (Keychain item \(AgentIdentityStore.service), or the hand-over file not yet moved into it)"
+    case .none: return "none"
+    case .unknown: return "unknown (the Keychain cannot be asked from this session)"
     }
-    DispatchQueue.global().async { done.wait(); exit(0) }
-    dispatchMain()
 }
+
+/// `waitboard-agent relay status | import-keychain | reset`.
+func relayCommand(_ args: [String]) -> Int32 {
+    switch args.first {
+    case "status":
+        guard let reply = RelayControlClient().hello() else { print("the agent does not answer on \(RelayPaths.controlSocket())"); return 1 }
+        print("relay: \(reply.state?.rawValue ?? "unknown"), agent pid \(reply.pid ?? 0), version \(reply.version ?? "?")")
+        print("relay identity: \(identityDescription(AgentIdentityStore.standard(supportDir: MacHost.supportDir, log: { _ in }).presence()))")
+        return 0
+    case "import-keychain":
+        // For a Mac whose relay was enrolled by an app that never moved it to the identity file. This is the one place the agent touches the Keychain, and only because
+        // the user ran this command; macOS may ask once for the Keychain password. Refused while anything could still be running the relay from the old copy.
+        if AgentLock.isRelayOwned() { print("a process holds the relay of this Mac (relay-owner.lock); quit WaitBoard.app or stop the agent first"); return 1 }
+        if AgentRelayIntent.relayJSONIsFresh() { print("relay.json was written within the last minute: an app is still running the relay from the Keychain. Quit it first."); return 1 }
+        if AgentIdentityStore.standard(supportDir: MacHost.supportDir, log: { _ in }).presence() == .enrolled { print("the agent already holds a relay identity for this Mac; nothing to import"); return 1 }
+        guard let lock = AgentLock.tryAcquireRelayOwner() else { print("could not take relay-owner.lock"); return 1 }
+        defer { lock.release() }
+        do {
+            switch try RelayMigration.run(from: KeychainKeyStore(service: Defaults.keychainPrefix() + "WaitBoard Relay", interaction: .allowed), identityPath: RelayPaths.identity()) {
+            case .nothingToMigrate: print("the Keychain holds no relay enrollment for this Mac"); return 1
+            case .migrated(let n): print("moved \(n) items to \(RelayPaths.identity()); the agent picks the relay up within a few seconds and moves the file into its own Keychain item"); return 0
+            case .alreadyMigrated(let n): print("the identity file was already there (removed \(n) leftover Keychain items)"); return 0
+            }
+        } catch { print("could not import: \(LogSafe.clean("\(error)"))"); return 1 }
+    case "reset":
+        // The way out of an identity the agent refuses to open (a planted Keychain item, an incomplete one, a leave that could not finish): removes every trace of this Mac's
+        // relay identity from the agent's Keychain items and files. It does not tell the relay: an owner device revokes this Mac by hand. A foreground command, so macOS may ask.
+        guard let lock = AgentLock.tryAcquireRelayOwner() else { print("a process runs the relay of this Mac (relay-owner.lock); stop the background service and quit WaitBoard.app first"); return 1 }
+        defer { lock.release() }
+        let store = AgentIdentityStore.standard(supportDir: MacHost.supportDir, interaction: .allowed, log: { print($0) })
+        guard store.destroyAll() else { print("not everything could be removed (see above); run this again, or remove the Keychain items of service \(AgentIdentityStore.service) in Keychain Access"); return 1 }
+        RelayOwnerInfo.remove()
+        try? FileManager.default.removeItem(atPath: RelayPaths.relayJSON())
+        print("the relay identity of this Mac is removed; set the relay up again in Settings > Devices. An owner device should revoke the old entry of this Mac")
+        return 0
+    default:
+        print("usage: waitboard-agent relay status | import-keychain | reset"); return 64
+    }
+}
+#endif
 
 func run(_ c: AgentConfig) throws {
     let store = try openStore(c)
     var enrolled = try Enrollment.restore(store: store)
-    if enrolled == nil, c.macHost, c.pairingLink == nil { runStandalone(c) }
+    if enrolled == nil, c.macHost, c.pairingLink == nil {
+        #if os(macOS)
+        MacHostRunner(MacHostConfig(githubAPI: c.githubAPI, noRelay: c.noRelay, log: { log($0) })).run()
+        #else
+        runStandalone(c)
+        #endif
+    }
     if enrolled == nil {
         guard let link = c.pairingLink else { log("not paired: set WB_PAIRING_LINK or run `waitboard-agent pair <link>`"); exit(2) }
         enrolled = try pair(c, link: link, store: store)
@@ -177,7 +226,7 @@ func run(_ c: AgentConfig) throws {
     term.resume(); intr.resume()
 
     #if os(macOS)
-    let ipc = c.macHost ? startIPC(c, relayPaired: true) : nil
+    let ipc = c.macHost ? startPairedIPC(c) : nil
     #endif
     var lastState = ""
     let statusPath = c.dataDir + "/agent-status.json"
@@ -237,9 +286,14 @@ func run(_ c: AgentConfig) throws {
 let args = Array(CommandLine.arguments.dropFirst())
 let command = args.first ?? "run"
 let config = AgentConfig(arguments: args)
+KeychainAccessLog.sink = { log($0) }      // one line before every Keychain call that may prompt (only `relay import-keychain` and `relay reset` make any)
 do {
     switch command {
-    case "run": try run(config)
+    case "run":
+        #if os(macOS)
+        KeychainUI.forbidForThisProcess()      // the background service never puts up a Keychain dialog (`relay import-keychain` is the one command that may)
+        #endif
+        try run(config)
     case "pair":
         guard args.count >= 2 else { log("usage: waitboard-agent pair '<link>'"); exit(64) }
         let store = try openStore(config)
@@ -258,6 +312,12 @@ do {
             exit(1)
         }
         log("revoked \(device.config.deviceId) and removed the local identity; an owner device rotates the vault key")
+    case "relay":
+        #if os(macOS)
+        exit(relayCommand(Array(args.dropFirst())))
+        #else
+        log("relay commands are for the Mac host agent"); exit(64)
+        #endif
     case "status":
         // without --mac-host the Mac host agent's own status file is the fallback
         var path = config.dataDir + "/agent-status.json"

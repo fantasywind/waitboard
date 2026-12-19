@@ -4,7 +4,7 @@ import Foundation
 import WaitBoardCore
 
 /// One row of the device list.
-public struct RelayDeviceRow: Identifiable, Equatable {
+public struct RelayDeviceRow: Identifiable, Equatable, Codable {
     public var id: String
     public var name: String
     public var kind: String
@@ -19,11 +19,45 @@ public struct RelayDeviceRow: Identifiable, Equatable {
     }
 }
 
-public struct PendingClaim: Equatable {
+public struct PendingClaim: Equatable, Codable {
     public var name: String
     public var kind: String
     public var fingerprint: String
     public init(name: String, kind: String, fingerprint: String) { self.name = name; self.kind = kind; self.fingerprint = fingerprint }
+}
+
+/// The claim the page shows and the one the manager would approve, always changed together on the main queue. Approving names the fingerprint on screen, so a second
+/// claim that arrives while the first is being read can never be approved by mistake.
+struct ClaimSlot<Pending> {
+    private(set) var pending: Pending?
+    private(set) var shown: PendingClaim?
+
+    /// Takes the claim unless one is already there (a late answer for an older poll or a replaced host finds the slot taken or the host changed, and is dropped).
+    mutating func offer(_ p: Pending, shown claim: PendingClaim) -> Bool {
+        guard pending == nil, shown == nil else { return false }
+        pending = p; shown = claim
+        return true
+    }
+
+    /// The claim to approve, only when its fingerprint is the one the user was shown; it is handed out once.
+    mutating func take(matching fingerprint: String) -> Pending? {
+        guard let p = pending, shown?.fingerprint == fingerprint else { return nil }
+        pending = nil
+        return p
+    }
+
+    mutating func clear() { pending = nil; shown = nil }
+}
+
+/// A `ClaimSlot` that any queue may touch: `stopLocal()` runs on whichever thread stops the runtime, while the page and the poll work on the main queue.
+final class LockedClaim<Pending> {
+    private var slot = ClaimSlot<Pending>()
+    private let lock = NSLock()
+    func with<T>(_ body: (inout ClaimSlot<Pending>) -> T) -> T { lock.lock(); defer { lock.unlock() }; return body(&slot) }
+    var shown: PendingClaim? { with { $0.shown } }
+    func offer(_ p: Pending, shown claim: PendingClaim) -> Bool { with { $0.offer(p, shown: claim) } }
+    func take(matching fingerprint: String) -> Pending? { with { $0.take(matching: fingerprint) } }
+    func clear() { with { $0.clear() } }
 }
 
 /// What the Devices page shows of the relay's cloud agent (DESIGN 8.3).
@@ -72,6 +106,23 @@ open class RelayModel {
     public var isOwner = true { willSet { onWillChange?() } }
     /// Nil until the relay has answered.
     public var cloud: CloudAgentRow? { willSet { onWillChange?() } }
+    /// The relay runs in the background service and this page only shows and steers it (docs/design/relay-in-agent.md 6).
+    public var managedByAgent = false { willSet { onWillChange?() } }
+    /// The identity of this Mac is in the background service's Keychain items and the service is not running: the page shows no set up and offers a restart.
+    public var agentUnavailable = false { willSet { onWillChange?() } }
+    /// Set while `agentUnavailable` and the service *does* answer: it is running but has not taken the relay over, and this is what it (or we) say about it (a localization key).
+    /// Nil while it does not answer at all: only then the page says "not running" and offers the restart.
+    public var agentWaitingReason: String? { willSet { onWillChange?() } }
+
+    /// The page for what `RelayCoordinator` reports about the background service.
+    public func apply(_ unavailable: AgentUnavailability?) {
+        let down = unavailable != nil
+        var reason: String?
+        if case .waiting(let r)? = unavailable { reason = r ?? AgentUnavailability.defaultWaitingReason }
+        if agentUnavailable != down { agentUnavailable = down }
+        if agentWaitingReason != reason { agentWaitingReason = reason }
+    }
+    public var restartAgent: () -> Void = {}
 
     public var setUp: (String, String, String) -> Void = { _, _, _ in }
     public var join: (String, String) -> Void = { _, _ in }
@@ -83,7 +134,8 @@ open class RelayModel {
     public var leave: () -> Void = {}
     public var startPairing: () -> Void = {}
     public var cancelPairing: () -> Void = {}
-    public var approvePairing: () -> Void = {}
+    /// Approves the claim whose fingerprint is given (the one the page shows); another claim, or none, is ignored.
+    public var approvePairing: (String) -> Void = { _ in }
     public var rejectPairing: () -> Void = {}
     /// The GitHub token the user typed, after they accepted the trust statement. Never stored.
     public var enableCloudAgent: (String) -> Void = { _ in }
@@ -119,11 +171,11 @@ public protocol RelaySensing: AnyObject {
 
 #if canImport(Darwin)
 // Apple platforms only: the push channel needs URLSessionWebSocketTask.
-public final class RelayManager: NSObject, RelayRuntimeDelegate {
+public final class RelayManager: NSObject, RelayRuntimeDelegate, LocalRelay {
     public var model = RelayModel()
     weak var controller: RelayHosting?
     public let sensors: RelaySensing
-    private let makeKeyStore: () -> KeyStore
+    private let makeKeyStore: () throws -> KeyStore
     private let hostName: () -> String?
     public private(set) var runtime: RelayRuntime?
     private var session: RelaySession?
@@ -136,8 +188,24 @@ public final class RelayManager: NSObject, RelayRuntimeDelegate {
     private var lastPolledAt: Date?
     private var viewApplied = false
     private let defaults = Defaults.store
+    /// The process holds `relay-owner.lock` while it runs the relay of this Mac (docs/design/relay-in-agent.md 2). The agent takes the lock itself before it builds a manager.
+    public var acquiresOwnerLock = true
+    public var supportDir = MacHost.supportDir
+    /// True for a key store that must hold a complete enrollment once `config` is there (the agent's Keychain items): see `Enrollment.restore(store:requireComplete:)`.
+    public var requiresCompleteEnrollment: (KeyStore) -> Bool = { _ in false }
+    /// Written to `relay.json` so `waitboard relay status` and the app can tell who runs the relay.
+    public var ownerKind: RelayOwnerInfo.Owner = .app
+    /// Whether something on this Mac can show a notice right now. The app always can; the agent only while the app is attached. When it cannot, the manifest says so and
+    /// the holder's planner sends the notice to another device instead of dropping it here.
+    public var canDisplayNotices: () -> Bool = { true }
+    private let ownerLockGuard = NSLock()
+    private var _ownerLock: AgentLock?
+    private var ownerLock: AgentLock? {
+        get { ownerLockGuard.lock(); defer { ownerLockGuard.unlock() }; return _ownerLock }
+        set { ownerLockGuard.lock(); _ownerLock = newValue; ownerLockGuard.unlock() }
+    }
 
-    public init(sensors: RelaySensing, makeKeyStore: @escaping () -> KeyStore, hostName: @escaping () -> String?) {
+    public init(sensors: RelaySensing, makeKeyStore: @escaping () throws -> KeyStore, hostName: @escaping () -> String?) {
         self.sensors = sensors; self.makeKeyStore = makeKeyStore; self.hostName = hostName
     }
 
@@ -152,6 +220,7 @@ public final class RelayManager: NSObject, RelayRuntimeDelegate {
 
     // MARK: setup
 
+    /// Binds the host and the page. Nothing is opened: `startLocal()` takes the owner lock and starts the runtime.
     public func attach(_ c: RelayHosting, model: RelayModel) {
         controller = c
         self.model = model
@@ -161,6 +230,11 @@ public final class RelayManager: NSObject, RelayRuntimeDelegate {
         sensors.userAllowsPolling = model.pollHere
         sensors.onChange = { [weak self] in self?.work.async { self?.runtime?.conditionsChanged() } }
         sensors.start()
+        installModelActions()
+    }
+
+    /// The page's actions on this manager (again after a remote mode has replaced them).
+    public func installModelActions() {
         model.setUp = { [weak self] url, secret, name in self?.setUp(url: url, secret: secret, name: name) }
         model.join = { [weak self] link, name in self?.join(link: link, name: name) }
         model.setSyncing = { [weak self] on in self?.setSyncing(on) }
@@ -175,16 +249,64 @@ public final class RelayManager: NSObject, RelayRuntimeDelegate {
         model.leave = { [weak self] in self?.leave() }
         model.startPairing = { [weak self] in self?.startPairing() }
         model.cancelPairing = { [weak self] in self?.endPairing(reject: false) }
-        model.approvePairing = { [weak self] in self?.approvePending() }
+        model.approvePairing = { [weak self] fingerprint in self?.approvePending(fingerprint: fingerprint) }
         model.rejectPairing = { [weak self] in self?.endPairing(reject: true) }
         model.enableCloudAgent = { [weak self] token in self?.enableCloudAgent(token) }
         model.disableCloudAgent = { [weak self] in self?.disableCloudAgent() }
-        let store = makeKeyStore()
-        self.store = store
-        restoreLeftoverBackup()
+    }
+
+    // MARK: running the relay of this Mac (LocalRelay)
+
+    /// True while this process holds the owner lock (with or without an enrollment: a Mac that is not enrolled yet may be set up on the page).
+    public var isRunning: Bool { ownerLock != nil || !acquiresOwnerLock }
+
+    public func startLocal() -> LocalStart {
+        // the page's model and the cloud refresh belong to the main queue
+        if Thread.isMainThread { return startLocalOnMain() }
+        return DispatchQueue.main.sync { startLocalOnMain() }
+    }
+
+    private func startLocalOnMain() -> LocalStart {
+        if acquiresOwnerLock, ownerLock == nil {
+            guard let lock = AgentLock.tryAcquireRelayOwner(supportDir: supportDir) else { return .lockedElsewhere }
+            ownerLock = lock
+        }
+        try? RelayOwnerInfo(owner: ownerKind).write(supportDir: supportDir)
+        if runtime != nil || session != nil { return .started }
         do {
-            if let device = try Enrollment.restore(store: store) { try open(device) }
-        } catch { model.error = L("Could not open the relay enrollment: ") + Self.text(error) }
+            let store = try makeKeyStore()
+            self.store = store
+            restoreLeftoverBackup()
+            guard let device = try Enrollment.restore(store: store, requireComplete: requiresCompleteEnrollment(store)) else {
+                model.configured = false
+                setStartFailureKey(nil)
+                return .notEnrolled
+            }
+            try open(device)
+            setStartFailureKey(nil)
+            return .started
+        } catch {
+            setStartFailureKey(RelayErrorMessage.key(for: error))
+            model.error = L("Could not open the relay enrollment: ") + Self.text(error)
+            return .failed(LogSafe.clean("\(error)"))
+        }
+    }
+
+    /// Stops the runtime (the lease is released before this returns), drops the session and lets go of the owner lock. The identity stays where it is.
+    public func stopLocal() {
+        socket?.stop(); socket = nil
+        DispatchQueue.main.async { self.pairingTimer?.invalidate(); self.pairingTimer = nil }
+        host = nil; claim.clear()
+        let rt = runtime
+        runtime = nil
+        let stopRuntime = {
+            self.timer?.cancel(); self.timer = nil
+            rt?.shutdown(); rt?.stop()
+        }
+        if work === DispatchQueue.main && Thread.isMainThread { stopRuntime() } else { work.sync(execute: stopRuntime) }
+        session = nil; config = nil; store = nil
+        ownerLock?.release(); ownerLock = nil
+        RelayOwnerInfo.remove(supportDir: supportDir)
     }
 
     private func open(_ device: EnrolledDevice) throws {
@@ -205,7 +327,11 @@ public final class RelayManager: NSObject, RelayRuntimeDelegate {
                                   let load = c.engine.loadedSessions()
                                   return SessionManifest.of(load, contexts: c.engine.contexts(for: load.sessions), now: Date())
                               },
-                              localPrefs: { [weak c] in DevicePrefs(c?.engine.prefs ?? Prefs()) })
+                              localPrefs: { [weak c, weak self] in
+                                  var p = DevicePrefs(c?.engine.prefs ?? Prefs())
+                                  if self?.canDisplayNotices() == false { p.canDisplay = false }
+                                  return p
+                              })
         rt.delegate = self
         rt.log = { FileHandle.standardError.write(Data(("[relay] " + $0 + "\n").utf8)) }
         rt.notifyOn = model.notifyOn
@@ -248,13 +374,24 @@ public final class RelayManager: NSObject, RelayRuntimeDelegate {
     }
 
     private var ticks = 0
+    private let startFailureGuard = NSLock()
+    private var _lastStartFailureKey: String?
+    /// The sentence (a localization key) for why the last `startLocal()` could not open the identity; nil after a start that worked or never ran.
+    public var lastStartFailureKey: String? { startFailureGuard.lock(); defer { startFailureGuard.unlock() }; return _lastStartFailureKey }
+    private func setStartFailureKey(_ k: String?) { startFailureGuard.lock(); _lastStartFailureKey = k; startFailureGuard.unlock() }
 
     // MARK: actions
 
     private func deviceMeta(_ name: String) -> DeviceMeta { DeviceMeta(name: name.isEmpty ? (hostName() ?? "Mac") : name, model: "Mac") }
 
+    /// The page's set up and join can arrive before `startLocal()` has opened the key store (the coordinator starts it on its own queue): say so instead of doing nothing.
+    private func notReady() { model.busy = false; model.error = L("The relay is not ready yet. Try again in a moment.") }
+
+    /// True once `startLocal()` has opened the key store, so that `setUp` and `join` have something to write to. Main queue.
+    public var isReadyToEnroll: Bool { store != nil }
+
     private func setUp(url: String, secret: String, name: String) {
-        guard let store else { return }
+        guard let store else { notReady(); return }
         model.busy = true; model.error = nil
         DispatchQueue.global().async {
             do {
@@ -265,7 +402,7 @@ public final class RelayManager: NSObject, RelayRuntimeDelegate {
     }
 
     private func join(link: String, name: String) {
-        guard let store else { return }
+        guard let store else { notReady(); return }
         model.busy = true; model.error = nil
         DispatchQueue.global().async {
             do {
@@ -367,14 +504,24 @@ public final class RelayManager: NSObject, RelayRuntimeDelegate {
         }
     }
 
+    /// Called on the main queue after this Mac left the relay and its key store was wiped: the host removes what the store does not know about (hand over files, markers,
+    /// the Keychain items of the agent). Returns false when something of the identity could not be removed.
+    public var afterLeave: (() -> Bool)?
+
     private func leave() {
         guard let s = session, let c = config, let store else { return }
         stopRuntime()
         DispatchQueue.global().async {
-            _ = try? s.leaveRelay(client: RelayHTTPClient(baseURL: c.relayURL, identity: s.identity), store: store)
+            // the relay's answer does not matter here (a declaration that did not get through is revoked by an owner by hand); a store that could not be wiped does
+            var wipeFailure: Error?
+            do { _ = try s.leaveRelay(client: RelayHTTPClient(baseURL: c.relayURL, identity: s.identity), store: store) } catch { wipeFailure = error }
             DispatchQueue.main.async {
                 self.session = nil; self.config = nil
                 self.model.configured = false; self.model.devices = []; self.model.statusLine = ""; self.model.cloud = nil
+                try? FileManager.default.removeItem(atPath: RelayPaths.relayJSON(supportDir: self.supportDir))
+                let cleaned = self.afterLeave?() ?? true
+                // a leave that left keys behind is not shown as a success
+                if wipeFailure != nil || !cleaned { self.model.error = L(RelayErrorMessage.localSentences["identity_leave_pending"] ?? RelayErrorMessage.genericKey) }
                 self.controller?.schedulePoll(after: 0)
             }
         }
@@ -443,19 +590,24 @@ public final class RelayManager: NSObject, RelayRuntimeDelegate {
     private func pollPairing() {
         guard let h = host else { return }
         if let end = model.pairingExpires, Date() > end { endPairing(reject: false); return }
-        guard model.pendingClaim == nil else { return }
+        guard claim.shown == nil else { return }
         DispatchQueue.global().async {
-            if let p = try? h.pending() {
-                self.pendingClaimValue = p
-                DispatchQueue.main.async { self.model.pendingClaim = PendingClaim(name: p.meta?.name ?? L("Unnamed device"), kind: p.kind.rawValue, fingerprint: p.fingerprint) }
+            guard let p = try? h.pending() else { return }
+            DispatchQueue.main.async {
+                // an answer for a host that was cancelled or replaced, or one that comes after another claim is already on screen, is not shown
+                guard self.host === h else { return }
+                let shown = PendingClaim(name: p.meta?.name ?? L("Unnamed device"), kind: p.kind.rawValue, fingerprint: p.fingerprint)
+                if self.claim.offer(p, shown: shown) { self.model.pendingClaim = shown }
             }
         }
     }
 
-    private var pendingClaimValue: PairingHost.Pending?
+    /// `pending` and what the page shows change together, under one lock.
+    private let claim = LockedClaim<PairingHost.Pending>()
 
-    private func approvePending() {
-        guard let h = host, let p = pendingClaimValue else { return }
+    private func approvePending(fingerprint: String) {
+        if !Thread.isMainThread { DispatchQueue.main.sync { approvePending(fingerprint: fingerprint) }; return }
+        guard let h = host, let p = claim.take(matching: fingerprint) else { return }
         DispatchQueue.global().async {
             do { try h.approve(p) } catch { DispatchQueue.main.async { self.model.error = Self.text(error) } }
             DispatchQueue.main.async { self.endPairing(reject: false) }
@@ -465,7 +617,7 @@ public final class RelayManager: NSObject, RelayRuntimeDelegate {
     private func endPairing(reject: Bool) {
         if reject { host?.reject() }
         pairingTimer?.invalidate(); pairingTimer = nil
-        host = nil; pendingClaimValue = nil
+        host = nil; claim.clear()
         model.pairingLink = nil; model.pendingClaim = nil; model.pairingExpires = nil
         work.async { self.runtime?.manifestChanged() }
     }
@@ -524,10 +676,10 @@ public final class RelayManager: NSObject, RelayRuntimeDelegate {
     private func writeRelayJSON() {
         guard let rt = runtime, let c = config else { return }
         let st = rt.status
-        let o: [String: Any] = ["mode": "relay", "device": c.deviceId, "relay": c.relayURL, "state": st.state.rawValue, "holder": st.holder as Any, "leaseEpoch": st.leaseEpoch,
+        let o: [String: Any] = ["mode": "relay", "owner": ownerKind.rawValue, "device": c.deviceId, "relay": c.relayURL, "state": st.state.rawValue, "holder": st.holder as Any, "leaseEpoch": st.leaseEpoch,
                                 "lastViewAt": st.lastViewAt.map { ISO8601DateFormatter().string(from: $0) } as Any, "degraded": st.degraded]
         if let d = try? JSONSerialization.data(withJSONObject: o.compactMapValues { $0 is NSNull ? nil : $0 }, options: [.sortedKeys]) {
-            try? WaitJSON.writeAtomically(d, to: WaitFiles.supportDir + "/relay.json")
+            try? WaitJSON.writeAtomically(d, to: RelayPaths.relayJSON(supportDir: supportDir))
         }
     }
 
@@ -550,8 +702,30 @@ public final class RelayManager: NSObject, RelayRuntimeDelegate {
     public func runHeadless(_ args: [String]) {
         func value(_ flag: String, _ n: Int = 1) -> [String]? { args.firstIndex(of: flag).flatMap { $0 + n < args.count ? Array(args[($0 + 1)...($0 + n)]) : nil } }
         func say(_ s: String) { FileHandle.standardError.write(Data(("[relay-headless] " + s + "\n").utf8)) }
-        if let v = value("--relay-setup", 2), !model.configured { say("setting up"); model.setUp(v[0], v[1], value("--relay-name")?.first ?? "E2E Mac") }
-        if let v = value("--relay-join"), !model.configured { say("joining"); model.join(v[0], value("--relay-name")?.first ?? "E2E Mac") }
+        let name = value("--relay-name")?.first ?? "E2E Mac"
+        let setup = value("--relay-setup", 2), join = value("--relay-join")
+        if setup != nil || join != nil {
+            // the coordinator opens the key store on its own queue: wait for it, then enroll, and leave with a status when that does not work out
+            func fail(_ why: String) -> Never { say("failed: " + why); exit(1) }
+            let deadline = Date().addingTimeInterval(30)
+            var requested = false
+            let waiter = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { t in
+                if !requested {
+                    guard self.isReadyToEnroll else {
+                        if Date() > deadline { fail("the relay did not open its key store within 30 s (the background service may hold the identity or the owner lock)") }
+                        return
+                    }
+                    requested = true
+                    if self.model.configured { say("already enrolled"); t.invalidate(); return }
+                    if let v = setup { say("setting up"); self.model.setUp(v[0], v[1], name) } else if let v = join { say("joining"); self.model.join(v[0], name) }
+                    return
+                }
+                if let e = self.model.error { fail(e) }
+                if self.model.configured && !self.model.busy { say("enrolled"); t.invalidate() }
+                else if Date() > deadline.addingTimeInterval(60) { fail("enrolling did not finish within 90 s") }
+            }
+            _ = waiter
+        }
         // scripted runs only, with a fake token in a file: the app has no other way to enable the cloud agent without the dialog
         if let file = value("--relay-enable-cloud")?.first, args.contains("--relay-accept-cloud-trust") {
             let waiter = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { t in
@@ -579,7 +753,7 @@ public final class RelayManager: NSObject, RelayRuntimeDelegate {
                 self.model.startPairing()
                 if let l = self.model.pairingLink { try? l.write(toFile: out, atomically: true, encoding: .utf8); say("pairing link written") }
                 Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { t2 in
-                    if let c = self.model.pendingClaim { say("approving \(c.name) (\(c.kind))"); self.model.approvePairing(); t2.invalidate() }
+                    if let c = self.model.pendingClaim { say("approving \(c.name) (\(c.kind))"); self.model.approvePairing(c.fingerprint); t2.invalidate() }
                 }
             }
             _ = waiter

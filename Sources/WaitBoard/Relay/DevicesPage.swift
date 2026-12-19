@@ -31,7 +31,7 @@ struct DevicesPage: View {
 
     var body: some View {
         Form {
-            if !model.configured { setupSections } else { configuredSections }
+            if model.agentUnavailable { agentDownSection } else if !model.configured { setupSections } else { configuredSections }
             if let e = model.error {
                 Section { Text(e).font(.caption).foregroundStyle(.red).textSelection(.enabled) }
             }
@@ -62,6 +62,21 @@ struct DevicesPage: View {
         }
     }
 
+    /// The relay keys live in the background service. Nothing is offered here that could make a second identity. A service that answers but waits (its Keychain is locked) is
+    /// not "not running": the page says what the service says and offers no restart, which would change nothing.
+    @ViewBuilder private var agentDownSection: some View {
+        Section {
+            if let reason = model.agentWaitingReason {
+                Label(L("The background service is waiting."), systemImage: "hourglass").foregroundStyle(.orange)
+                Text(L(reason)).font(.caption).foregroundStyle(.secondary)
+            } else {
+                Label(L("The background service is not running."), systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                Text(L("This Mac's relay keys are held by the background service (waitboard-agent), so the relay is paused until it runs again. WaitBoard keeps checking.")).font(.caption).foregroundStyle(.secondary)
+                Button(L("Restart background service")) { model.restartAgent() }
+            }
+        }
+    }
+
     @ViewBuilder private var setupSections: some View {
         Section {
             Picker(L("Mode"), selection: .constant(0)) { Text(L("This Mac only")).tag(0); Text(L("Sync with other devices")).tag(1) }.disabled(true)
@@ -87,6 +102,7 @@ struct DevicesPage: View {
         Section {
             Toggle(L("Sync with other devices"), isOn: Binding(get: { model.syncing }, set: { model.setSyncing($0) }))
             Text(model.statusLine).font(.caption).foregroundStyle(.secondary)
+            if model.managedByAgent { Text(L("Runs in the background service (waitboard-agent). It keeps going when WaitBoard is quit.")).font(.caption).foregroundStyle(.secondary) }
         }
         Section(L("Devices")) {
             ForEach(model.devices) { d in
@@ -162,7 +178,7 @@ struct DevicesPage: View {
                 }
                 if let c = model.pendingClaim {
                     Text(LF("Add '%1$@'? Kind: %2$@. Fingerprint: %3$@", c.name, c.kind, c.fingerprint))
-                    HStack { Button(L("Add")) { model.approvePairing() }; Button(L("Reject"), role: .cancel) { model.rejectPairing() } }
+                    HStack { Button(L("Add")) { model.approvePairing(c.fingerprint) }; Button(L("Reject"), role: .cancel) { model.rejectPairing() } }
                 } else {
                     Button(L("Cancel"), role: .cancel) { model.cancelPairing() }
                 }

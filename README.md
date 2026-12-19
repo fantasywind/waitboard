@@ -30,7 +30,17 @@ brew trust fantasywind/waitboard     # recent Homebrew versions require trusting
 brew install --cask waitboard
 ```
 
-Update with `brew upgrade`.
+The cask ships `waitboard-agent` too, so `waitboard daemon install` works right away.
+
+Update with `brew upgrade`; the background agent keeps running across upgrades.
+
+To uninstall, run `waitboard daemon uninstall` first, then `brew uninstall --cask waitboard`. Uninstalling the cask alone does not remove the LaunchAgent (`brew uninstall --zap` does).
+
+If this Mac is part of a relay, its relay keys stay in the login Keychain (service `com.waitboard.relay.identity`) after `waitboard daemon uninstall`, which says so. To leave the relay properly, use Settings › Devices › Leave while the background service runs. `brew uninstall --zap --cask waitboard` also deletes those Keychain items (macOS may ask for the keychain password); after an uninstall without zap, `/Applications/WaitBoard.app/Contents/Resources/bin/waitboard-agent relay reset` removes them. Either way an owner device should revoke this Mac.
+
+When the background agent runs the relay, it keeps this Mac's relay keys in its own login Keychain item (`com.waitboard.relay.identity`), readable without a prompt only by the agent itself. If another program asks for them, macOS shows its "allow access" dialog: deny it. A keychain that is locked or unavailable (an ssh session, for example) is reported as an error and the agent tries again later; a new identity is never written to a plain file. If the app's hand-over file (`relay-identity.json`, kept out of backups) is still there when the keychain is unavailable, the agent keeps the relay running on that file only until the keychain answers again: it checks every 30 seconds (less often after a move that keeps failing), restarts the relay on the keychain item and destroys the file.
+
+If the background service is not running while it holds those keys, Settings › Devices says so and offers *Restart background service* (the same as `waitboard daemon restart`); WaitBoard itself never starts a second relay identity for this Mac, and leaving the relay removes every copy of the keys.
 
 ### Download
 
@@ -43,6 +53,8 @@ git clone https://github.com/fantasywind/waitboard && cd waitboard
 scripts/build-app.sh           # dist/WaitBoard.app (ad-hoc signed; needs Xcode Command Line Tools)
 open dist/WaitBoard.app
 ```
+
+An ad-hoc signature is a new code identity with every build. The relay keys of the background agent sit in Keychain items that only the program that created them may read without asking, so after each rebuild macOS no longer recognizes the new `waitboard-agent` as that program: a command you run in the foreground (`waitboard-agent relay reset`, `import-keychain`) gets the "allow access" dialog, and the background service, which never shows a dialog, finds that the items are not bound to it, reports "the relay keys were not made by WaitBoard's background service" on the Devices page, and asks again only every 10 minutes (this is a permanent failure, not a locked Keychain). Run `waitboard-agent relay reset` and set the relay up again. (The ACL comparison behind this is covered by tests against a fake only; an ad-hoc rebuild that is not recognized that way would show as an unavailable Keychain and be retried every 30 seconds, with the same remedy.) To keep one identity across rebuilds, sign with a stable certificate: `SIGN_IDENTITY="Apple Development: …" scripts/build-app.sh`. Released builds are not affected.
 
 ### Requirements
 

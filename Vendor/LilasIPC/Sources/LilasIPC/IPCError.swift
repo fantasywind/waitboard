@@ -15,9 +15,8 @@ public enum IPCUnavailableReason: Equatable, Sendable {
     case refused
     case connectTimedOut
     case connectFailed(errno: Int32)
-    /// Something answered, but its code is not the server the client expects
-    /// (see `IPCServerVerifier`); nothing was sent to it.
-    case untrustedServer
+    /// A `PeerGate` refused the connected peer before anything was sent; the code is the gate's own.
+    case peerRejected(String)
 }
 
 public enum IPCError: Error, Equatable, Sendable {
@@ -28,6 +27,10 @@ public enum IPCError: Error, Equatable, Sendable {
     case responseTooLarge(limit: Int)
     /// The peer answered with a JSON-RPC error.
     case remote(code: Int, message: String)
+    /// A high-risk `invoke` was not run: a human has to confirm it first. The
+    /// id names the pending confirmation (the nonce travels only in the
+    /// `confirmation.requested` event, never in this error).
+    case confirmationRequired(id: String)
     case decodingFailed(String)
     /// The peer speaks another protocol major; the client is degraded and
     /// refuses every method except `hello`.

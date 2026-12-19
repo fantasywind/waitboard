@@ -53,6 +53,32 @@ final class DeliveryPlannerTests: XCTestCase {
         XCTAssertEqual(all.first?.targets, ["mac", "phone"])
     }
 
+    /// An agent without an app cannot show a notice: the Mac that says so is not a target, whoever is "active", and the phone gets it instead.
+    func testADeviceThatCannotDisplayIsNeverATarget() {
+        let p = DeliveryPlanner()
+        let blind = dev("mac", active: true) { $0.canDisplay = false }
+        XCTAssertEqual(p.plan(events: [fail()], devices: [blind, dev("phone")], notifyOn: .activeDevice, now: t0).map(\.targets), [["phone"]])
+        XCTAssertEqual(p.plan(events: [fail()], devices: [blind, dev("phone")], notifyOn: .allDevices, now: t0).map(\.targets), [["phone"]])
+        XCTAssertEqual(p.plan(events: [fail()], devices: [blind], notifyOn: .activeDevice, now: t0).map(\.targets), [["mac"]], "nobody can show it: it still goes to the ring rather than being dropped")
+        let sees = dev("mac", active: true) { $0.canDisplay = true }
+        XCTAssertEqual(p.plan(events: [fail()], devices: [sees, dev("phone")], notifyOn: .activeDevice, now: t0).map(\.targets), [["mac"]])
+        XCTAssertEqual(try JSONDecoder().decode(DevicePrefs.self, from: Data("{\"notifyCIFailed\":true,\"notifyCIDone\":true,\"notifyRunnerQueue\":true,\"notifyTrainStall\":true,\"ciScope\":\"all\",\"timeZone\":\"UTC\"}".utf8)).canDisplay, nil, "a manifest from an older build still decodes")
+    }
+
+    /// The fallback is for "no device can display at all"; a phone that is muted or opted out keeps its decision, and the blind agent does not get what the phone refused.
+    func testTheFallbackToBlindDevicesOnlyAppliesWhenNoDeviceCanDisplay() {
+        var p = DeliveryPlanner()          // a fresh planner per case: a muted device's held counts would come back as a summary
+        let blind = dev("mac") { $0.canDisplay = false }
+        let muted = dev("phone") { $0.mutedUntil = t0.addingTimeInterval(3600) }
+        XCTAssertEqual(p.plan(events: [fail()], devices: [blind, muted], notifyOn: .allDevices, now: t0).count, 0, "the phone is muted on purpose: the blind Mac is not a way around it")
+        p = DeliveryPlanner()
+        let optedOut = dev("phone") { $0.notifyCIFailed = false }
+        XCTAssertEqual(p.plan(events: [fail()], devices: [blind, optedOut], notifyOn: .allDevices, now: t0).count, 0)
+        let blindOff = dev("mac") { $0.canDisplay = false; $0.notifyCIFailed = false }
+        XCTAssertEqual(p.plan(events: [fail()], devices: [blindOff], notifyOn: .allDevices, now: t0).count, 0, "the blind device's own switches still apply")
+        XCTAssertEqual(p.plan(events: [fail()], devices: [blind, dev("cloud") { $0.canDisplay = false }], notifyOn: .allDevices, now: t0).first?.targets, ["mac", "cloud"])
+    }
+
     func testEachDevicesOwnSwitchesAndScopeApply() {
         let p = DeliveryPlanner()
         let out = p.plan(events: [fail(), pass()], devices: [dev("a") { $0.notifyCIDone = false }, dev("b") { $0.ciScope = .marked }, dev("c")], notifyOn: .allDevices, now: t0)

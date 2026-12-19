@@ -15,7 +15,7 @@ enum RequestFailure: Error {
 enum RequestParsing {
     /// Validates one NDJSON line against protocol 1.0: envelope first (-32700,
     /// -32600), then the method (-32601), then its params (-32602). Unknown
-    /// params fields are ignored (the token travels in `params.auth`).
+    /// params fields are ignored.
     static func parse(_ line: Data) throws -> ParsedRequest {
         let object: Any
         do {
@@ -112,6 +112,7 @@ enum RequestParsing {
             guard nonEmptyString(params["action"]) != nil else { return false }
             if let args = params["args"], scalars(args) == nil { return false }
             if let confirm = params["confirm"], !isBoolean(confirm) { return false }
+            if let proof = params["confirmation"], confirmation(proof) == nil { return false }
             return true
         case IPCProtocol.Method.configGet:
             if let keys = params["keys"] {
@@ -125,11 +126,11 @@ enum RequestParsing {
         }
     }
 
-    /// The pairing token a request carries as `params.auth.token`.
-    static func presentedToken(_ params: [String: Any]) -> String? {
-        guard let token = (params["auth"] as? [String: Any])?["token"] else { return nil }
-        // A token field of the wrong type is a presented-but-invalid token,
-        // never "no token": it must not fall through to another credential.
-        return token as? String ?? ""
+    /// `{id, nonce}` of a confirmation proof; nil when the shape is wrong.
+    static func confirmation(_ value: Any?) -> (id: String, nonce: String)? {
+        guard let object = value as? [String: Any],
+              let id = nonEmptyString(object["id"]), let nonce = nonEmptyString(object["nonce"])
+        else { return nil }
+        return (id, nonce)
     }
 }

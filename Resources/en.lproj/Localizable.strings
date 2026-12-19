@@ -293,6 +293,7 @@
 "Reject" = "Reject";
 "Not syncing" = "Not syncing";
 "Could not open the relay enrollment: " = "Could not open the relay enrollment: ";
+"The relay is not ready yet. Try again in a moment." = "The relay is not ready yet. Try again in a moment.";
 "Polling GitHub: this Mac" = "Polling GitHub: this Mac";
 "Polling GitHub: %@" = "Polling GitHub: %@";
 "Relay unreachable · polling locally for your requests only" = "Relay unreachable · polling locally for your requests only";
@@ -368,6 +369,11 @@
 "Turn on" = "Turn on";
 "The relay has no cloud agent to turn off." = "The relay has no cloud agent to turn off.";
 "Enter a GitHub token of at most 512 characters." = "Enter a GitHub token of at most 512 characters.";
+"The Keychain is not available right now. Unlock it or sign in to this Mac's session; the background service tries again by itself." = "The Keychain is not available right now. Unlock it or sign in to this Mac's session; the background service tries again by itself.";
+"The background service is not running." = "The background service is not running.";
+"This Mac's relay keys are held by the background service (waitboard-agent), so the relay is paused until it runs again. WaitBoard keeps checking." = "This Mac's relay keys are held by the background service (waitboard-agent), so the relay is paused until it runs again. WaitBoard keeps checking.";
+"Restart background service" = "Restart background service";
+"The background service could not be restarted. Run `waitboard daemon install` in a terminal." = "The background service could not be restarted. Run `waitboard daemon install` in a terminal.";
 "Read and accept the statement before turning the cloud agent on." = "Read and accept the statement before turning the cloud agent on.";
 "The cloud agent runs inside your Cloudflare account, as part of your relay Worker. To poll GitHub and publish your board, it holds your WaitBoard vault key, its own device keys and a GitHub token. Cloudflare, and anyone with access to your Cloudflare account, can technically read them, and through them your board contents and the GitHub data the token can read. End-to-end encryption does not apply to a relay that runs the cloud agent. Use a VM agent instead if that matters to you. Use a read-only fine-grained token." = "The cloud agent runs inside your Cloudflare account, as part of your relay Worker. To poll GitHub and publish your board, it holds your WaitBoard vault key, its own device keys and a GitHub token. Cloudflare, and anyone with access to your Cloudflare account, can technically read them, and through them your board contents and the GitHub data the token can read. End-to-end encryption does not apply to a relay that runs the cloud agent. Use a VM agent instead if that matters to you. Use a read-only fine-grained token.";
 
@@ -461,3 +467,11 @@
 "Unseen failures" = "Unseen failures";
 "%d/%d busy · %d queued" = "%d/%d busy · %d queued";
 "GitHub quota left: %d" = "GitHub quota left: %d";
+"Runs in the background service (waitboard-agent). It keeps going when WaitBoard is quit." = "Runs in the background service (waitboard-agent). It keeps going when WaitBoard is quit.";
+"The background service did not answer." = "The background service did not answer.";
+"The background service refused this." = "The background service refused this.";
+"The relay keys in the Keychain were not made by WaitBoard's background service, so they are not used. Run `waitboard-agent relay reset` in a terminal and set the relay up again." = "The relay keys in the Keychain were not made by WaitBoard's background service, so they are not used. Run `waitboard-agent relay reset` in a terminal and set the relay up again.";
+"Leaving the relay did not finish removing the keys from this Mac. The background service keeps trying; set the relay up again once it has. If it does not finish, run `waitboard-agent relay reset` in a terminal first." = "Leaving the relay did not finish removing the keys from this Mac. The background service keeps trying; set the relay up again once it has. If it does not finish, run `waitboard-agent relay reset` in a terminal first.";
+"The Keychain refused to keep the relay keys on this Mac. Waiting does not help: check the login keychain in Keychain Access, then restart the background service." = "The Keychain refused to keep the relay keys on this Mac. Waiting does not help: check the login keychain in Keychain Access, then restart the background service.";
+"The background service is waiting." = "The background service is waiting.";
+"The background service is running but has not taken over the relay yet. WaitBoard keeps checking." = "The background service is running but has not taken over the relay yet. WaitBoard keeps checking.";

@@ -59,12 +59,71 @@ final class FixtureDecodingTests: XCTestCase {
 
         let notification = try decode(EventNotification.self, "event.notification.json"); mark("event.notification.json")
         XCTAssertEqual(notification.params.event.severity, .warning)
-        XCTAssertEqual(notification.params.event.actions, ["loop.retry"])
+        XCTAssertEqual(notification.params.event.actions, ["loop.retry", "approval.approve", "approval.reject"])
+        let approvalArgs: [String: IPCScalar] = [
+            "id": "apr-0123456789abcdef0123456789abcdef",
+            "digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        ]
+        XCTAssertEqual(
+            notification.params.event.actionArgs,
+            ["approval.approve": approvalArgs, "approval.reject": approvalArgs]
+        )
         XCTAssertTrue(notification.params.event.hasValidBody)
+
+        let confirmed = try decode(IPCRequest<InvokeParams>.self, "invoke-confirmed.request.json"); mark("invoke-confirmed.request.json")
+        XCTAssertEqual(confirmed.params?.confirm, true)
+        XCTAssertEqual(
+            confirmed.params?.confirmation,
+            ConfirmationProof(id: "cfm_0123456789abcdef0123456789abcdef", nonce: "n0")
+        )
+        let pending = try decode(IPCResponse<EmptyParams>.self, "error.confirmation-required.json"); mark("error.confirmation-required.json")
+        XCTAssertEqual(pending.error?.code, IPCErrorCode.confirmationRequired)
+        XCTAssertEqual(pending.error?.data?.confirmationId, "cfm_0123456789abcdef0123456789abcdef")
+        let requested = try decode(EventNotification.self, "event.confirmation-requested.json"); mark("event.confirmation-requested.json")
+        XCTAssertEqual(requested.params.event.type, IPCProtocol.confirmationEventType)
+        XCTAssertEqual(requested.params.event.confirmation?.nonce, "n0")
+        XCTAssertTrue(requested.params.event.hasValidBody)
 
         // A new fixture without a case above fails here, not silently.
         XCTAssertEqual(covered, Set(Fixtures.names))
-        XCTAssertEqual(Fixtures.names.count, 16)
+        XCTAssertEqual(Fixtures.names.count, 19)
+    }
+
+    /// An event from a daemon that predates `actionArgs` decodes with none.
+    func testEventWithoutActionArgsDecodesAsEmpty() throws {
+        let json = #"""
+        {"id":"evt-1","source":"loop","type":"approval-new","severity":"notice","title":"t","body":"b","actions":["approval.approve"],"ts":1}
+        """#
+        let event = try decoder.decode(Event.self, from: Data(json.utf8))
+        XCTAssertEqual(event.actions, ["approval.approve"])
+        XCTAssertTrue(event.actionArgs.isEmpty)
+    }
+
+    /// Args with a key outside the whitelist are dropped for that action only.
+    func testEventActionArgsWithUnknownKeyAreDropped() throws {
+        let json = #"""
+        {"id":"evt-1","source":"loop","type":"approval-new","severity":"notice","title":"t","body":"b",
+         "actions":["approval.approve","approval.reject"],
+         "actionArgs":{"approval.approve":{"id":"a","digest":"d","body":"secret"},
+                       "approval.reject":{"id":"a","digest":"d"}},"ts":1}
+        """#
+        let event = try decoder.decode(Event.self, from: Data(json.utf8))
+        XCTAssertNil(event.actionArgs["approval.approve"])
+        XCTAssertEqual(event.actionArgs["approval.reject"], ["id": "a", "digest": "d"])
+        let unknown = #"""
+        {"id":"evt-1","source":"loop","type":"approval-new","severity":"notice","title":"t","body":"b",
+         "actions":["approval.approve"],"actionArgs":{"approval.approve":{"id":"a","extra":"x"}},"ts":1}
+        """#
+        XCTAssertTrue(try decoder.decode(Event.self, from: Data(unknown.utf8)).actionArgs.isEmpty)
+    }
+
+    func testEventActionArgsRoundTrip() throws {
+        let event = Event(
+            id: "e", source: "loop", type: "approval-new", severity: .notice, title: "t", body: "b",
+            actions: ["work.complete"], actionArgs: ["work.complete": ["id": "task-1", "projectId": "project-1", "requestId": "req-1"]], ts: 1
+        )
+        let again = try decoder.decode(Event.self, from: try JSONEncoder().encode(event))
+        XCTAssertEqual(again, event)
     }
 
     func testRequestsEncodeBackToTheirFixtures() throws {
@@ -80,6 +139,7 @@ final class FixtureDecodingTests: XCTestCase {
         try assertRoundTrip(IPCRequest<HelloParams>.self, "hello.request.json")
         try assertRoundTrip(IPCRequest<SubscribeParams>.self, "subscribe.request.json")
         try assertRoundTrip(IPCRequest<InvokeParams>.self, "invoke.request.json")
+        try assertRoundTrip(IPCRequest<InvokeParams>.self, "invoke-confirmed.request.json")
         try assertRoundTrip(IPCRequest<ConfigGetParams>.self, "config.get.request.json")
         try assertRoundTrip(IPCRequest<ConfigSetParams>.self, "config.set.request.json")
     }

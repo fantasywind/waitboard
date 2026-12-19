@@ -1,0 +1,24 @@
+{
+  "highRisk": [
+    "approval.approve",
+    "assistant.outbound.approve",
+    "line.chat.bind",
+    "line.chat.enable",
+    "line.chat.include",
+    "line.mode.switch-sync",
+    "line.pairing.approve",
+    "recording.start",
+    "secret.import",
+    "setup.leftovers.purge"
+  ],
+  "downgradedToNormal": [
+    "heavy.job.cancel",
+    "line.pairing.revoke",
+    "assistant.disable",
+    "line.chat.disable",
+    "line.chat.exclude",
+    "line.chat.unbind",
+    "line.mode.switch-local",
+    "recording.discard"
+  ]
+}

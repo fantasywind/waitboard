@@ -25,11 +25,14 @@ public final class AgentLock {
     /// nil when another process holds it.
     public static func tryAcquire(path: String = MacHost.lockPath) -> AgentLock? {
         try? FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
-        let fd = open(path, O_RDWR | O_CREAT, 0o600)
+        let fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
         guard fd >= 0 else { return nil }
         guard flock(fd, LOCK_EX | LOCK_NB) == 0 else { close(fd); return nil }
         return AgentLock(fd: fd)
     }
+
+    /// The descriptor that holds the flock: a test checks that it is not inherited by child processes (`gh`, `launchctl`), which would keep the lock after the agent died.
+    var descriptorForTests: Int32 { fd }
 
     public func release() {
         guard fd >= 0 else { return }
@@ -39,7 +42,7 @@ public final class AgentLock {
     /// True while some process holds the lock. The app asks this before every poll: it takes the lock for an instant and gives it back.
     public static func isHeld(path: String = MacHost.lockPath) -> Bool {
         guard FileManager.default.fileExists(atPath: path) else { return false }
-        let fd = open(path, O_RDWR)
+        let fd = open(path, O_RDWR | O_CLOEXEC)
         guard fd >= 0 else { return false }
         defer { close(fd) }
         if flock(fd, LOCK_EX | LOCK_NB) == 0 { flock(fd, LOCK_UN); return false }

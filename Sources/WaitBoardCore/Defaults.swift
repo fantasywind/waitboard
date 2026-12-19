@@ -13,11 +13,17 @@ public enum Defaults {
         return "iso-" + String(h, radix: 16)
     }
 
-    /// `.standard` for a normal run, a suite named after the isolation otherwise.
+    /// The preferences domain of WaitBoard.app. `waitboard-agent --mac-host` reads and writes it too (`useAppDomain`), so the app's settings are the agent's settings.
+    public static let appDomain = "io.github.fantasywind.waitboard"
+
+    /// Set once by the agent at start-up: outside an isolated run `.standard` of a command line tool is a domain of its own, not the app's.
+    public static var useAppDomain = false
+
+    /// `.standard` for a normal run (the app's domain for the agent), a suite named after the isolation otherwise.
     public static func suite(environment: [String: String] = ProcessInfo.processInfo.environment) -> UserDefaults {
         let iso = isolation(environment: environment)
-        guard !iso.isEmpty, let d = UserDefaults(suiteName: "io.github.fantasywind.waitboard." + iso) else { return .standard }
-        return d
+        if iso.isEmpty { return useAppDomain ? (UserDefaults(suiteName: appDomain) ?? .standard) : .standard }
+        return UserDefaults(suiteName: appDomain + "." + iso) ?? .standard
     }
 
     public static var store: UserDefaults { suite() }

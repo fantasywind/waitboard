@@ -4,156 +4,6 @@ import LilasIPC
 import XCTest
 @testable import LilasIPCServer
 
-final class ServerAuthorizationTests: XCTestCase {
-    private let signed = VerifiedPeer(identifier: "com.lilas.test.good", teamId: "TEAM123456")
-
-    func testUnsignedPeerCannotInvoke() throws {
-        let fixture = try ServerFixture(
-            authorizer: DefaultAuthorizer(pairing: PairingAuthorizer(store: FilePairingStore(path: "/nonexistent"))),
-            verifier: StubPeerVerifier(answer: .rejected("requirement-not-satisfied"))
-        )
-        defer { fixture.stop() }
-        let client = try fixture.client()
-        XCTAssertEqual(errorCode(client.call(1, "invoke", ["action": "loop.pause"])), IPCErrorCode.unauthorized)
-        XCTAssertEqual(errorCode(client.call(2, "config.set", ["values": ["mode": "x"]])), IPCErrorCode.unauthorized)
-        // Read level stays open to anyone who reaches the 0600 socket.
-        XCTAssertEqual((client.call(3, "status")?["result"] as? [String: Any])?["health"] as? String, "ok")
-        XCTAssertEqual(fixture.ran.current, [])
-        let entries = fixture.waitForAudit(3)
-        XCTAssertEqual(entries.first?.outcome, .denied)
-        XCTAssertNil(entries.first?.peer)
-    }
-
-    func testMissingPeerEvidenceFailsClosed() throws {
-        let fixture = try ServerFixture(
-            authorizer: DefaultAuthorizer(pairing: PairingAuthorizer(store: FilePairingStore(path: "/nonexistent")))
-        )
-        defer { fixture.stop() }
-        // Default verifier denies everyone.
-        XCTAssertEqual(errorCode(try fixture.client().call(1, "invoke", ["action": "loop.pause"])), IPCErrorCode.unauthorized)
-    }
-
-    func testVerifiedPeerCanInvokeAndSetConfig() throws {
-        let fixture = try ServerFixture(
-            authorizer: DefaultAuthorizer(pairing: PairingAuthorizer(store: FilePairingStore(path: "/nonexistent"))),
-            verifier: StubPeerVerifier(answer: .verified(signed))
-        )
-        defer { fixture.stop() }
-        let client = try fixture.client()
-        let invoked = client.call(1, "invoke", ["action": "loop.pause", "args": ["minutes": 30]])
-        XCTAssertEqual((invoked?["result"] as? [String: Any])?["ok"] as? Bool, true)
-        XCTAssertEqual(fixture.ran.current, ["loop.pause"])
-        XCTAssertNotNil(client.call(2, "config.set", ["values": ["mode": "quiet"]])?["result"])
-        let entries = fixture.waitForAudit(2)
-        XCTAssertEqual(entries.first?.peer, "com.lilas.test.good")
-        XCTAssertEqual(entries.first?.source, .verifiedPeer)
-        XCTAssertEqual(entries.first?.action, "loop.pause")
-    }
-
-    func testHighRiskNeedsVerifiedPeerAndConfirm() throws {
-        let verified = try ServerFixture(
-            authorizer: DefaultAuthorizer(pairing: PairingAuthorizer(store: FilePairingStore(path: "/nonexistent"))),
-            verifier: StubPeerVerifier(answer: .verified(signed))
-        )
-        defer { verified.stop() }
-        let client = try verified.client()
-        XCTAssertEqual(errorCode(client.call(1, "invoke", ["action": "pairing.revoke"])), IPCErrorCode.confirmationRequired)
-        XCTAssertEqual(verified.ran.current, [])
-        XCTAssertNotNil(client.call(2, "invoke", ["action": "pairing.revoke", "confirm": true])?["result"])
-        XCTAssertEqual(verified.ran.current, ["pairing.revoke"])
-    }
-
-    func testPairedTokenCanInvokeWithinScope() throws {
-        let fixtureTokens = try TokenFixture.load()
-        let token = try XCTUnwrap(fixtureTokens.examples.first { $0.valid }?.token)
-        let directory = try makeSocketDirectory()
-        defer { try? FileManager.default.removeItem(atPath: directory) }
-        let nowMs = Date().timeIntervalSince1970 * 1000
-        let path = try writePairings([
-            PairingRecord(
-                id: "p1", label: "t", hash: PairingToken.hash(token), scopes: ["loop.pause", "pairing.revoke"],
-                createdAt: nowMs - 1000, expiresAt: nowMs + 3_600_000
-            ),
-        ], in: directory)
-        let fixture = try ServerFixture(
-            authorizer: DefaultAuthorizer(pairing: PairingAuthorizer(store: FilePairingStore(path: path)))
-        )
-        defer { fixture.stop() }
-        let client = try fixture.client()
-        let auth: [String: Any] = ["token": token]
-
-        let inScope = client.call(1, "invoke", ["action": "loop.pause", "auth": auth])
-        XCTAssertEqual((inScope?["result"] as? [String: Any])?["ok"] as? Bool, true)
-        XCTAssertEqual(fixture.ran.current, ["loop.pause"])
-        // Outside the scope list.
-        XCTAssertEqual(errorCode(client.call(2, "invoke", ["action": "loop.resume", "auth": auth])), IPCErrorCode.unauthorized)
-        // High-risk is refused even when listed in the scope.
-        XCTAssertEqual(
-            errorCode(client.call(3, "invoke", ["action": "pairing.revoke", "confirm": true, "auth": auth])),
-            IPCErrorCode.unauthorized
-        )
-        // config.set needs its own scope.
-        XCTAssertEqual(errorCode(client.call(4, "config.set", ["values": ["a": 1], "auth": auth])), IPCErrorCode.unauthorized)
-        // Read level is allowed.
-        XCTAssertNotNil(client.call(5, "status", ["auth": auth])?["result"])
-        // No token and no verified peer: the same action is refused.
-        XCTAssertEqual(errorCode(client.call(6, "invoke", ["action": "loop.pause"])), IPCErrorCode.unauthorized)
-        XCTAssertEqual(fixture.ran.current, ["loop.pause"])
-        XCTAssertEqual(fixture.waitForAudit(6)[0].source, .pairingToken)
-    }
-
-    func testBadTokensAreDeniedEvenForRead() throws {
-        let token = try XCTUnwrap(TokenFixture.load().examples.first?.token)
-        let directory = try makeSocketDirectory()
-        defer { try? FileManager.default.removeItem(atPath: directory) }
-        let nowMs = Date().timeIntervalSince1970 * 1000
-        let path = try writePairings([
-            PairingRecord(id: "expired", hash: PairingToken.hash(token), scopes: ["loop.pause"], createdAt: nowMs - 2000, expiresAt: nowMs - 1000),
-            PairingRecord(id: "revoked", hash: PairingToken.hash("lipc_" + String(repeating: "A", count: 43)), scopes: ["loop.pause"],
-                          createdAt: nowMs - 2000, expiresAt: nowMs + 100_000, revokedAt: nowMs - 10),
-        ], in: directory)
-        let fixture = try ServerFixture(authorizer: DefaultAuthorizer(pairing: PairingAuthorizer(store: FilePairingStore(path: path))))
-        defer { fixture.stop() }
-        let client = try fixture.client()
-        let revokedToken = "lipc_" + String(repeating: "A", count: 43)
-        for (index, candidate) in [token, revokedToken, "lipc_short", "", "lipc_" + String(repeating: "B", count: 43)].enumerated() {
-            let response = client.call(index + 1, "status", ["auth": ["token": candidate]])
-            XCTAssertEqual(errorCode(response), IPCErrorCode.unauthorized, "token \(candidate)")
-        }
-        // A token field of the wrong type is a presented-but-invalid token.
-        XCTAssertEqual(errorCode(client.call(9, "status", ["auth": ["token": 12]])), IPCErrorCode.unauthorized)
-    }
-
-    func testPairingFileWithLooseModeIsIgnored() throws {
-        let token = try XCTUnwrap(TokenFixture.load().examples.first?.token)
-        let directory = try makeSocketDirectory()
-        defer { try? FileManager.default.removeItem(atPath: directory) }
-        let nowMs = Date().timeIntervalSince1970 * 1000
-        let path = try writePairings(
-            [PairingRecord(id: "p", hash: PairingToken.hash(token), scopes: ["loop.pause"], createdAt: nowMs, expiresAt: nowMs + 100_000)],
-            in: directory, mode: 0o644
-        )
-        let fixture = try ServerFixture(authorizer: DefaultAuthorizer(pairing: PairingAuthorizer(store: FilePairingStore(path: path))))
-        defer { fixture.stop() }
-        XCTAssertEqual(
-            errorCode(try fixture.client().call(1, "invoke", ["action": "loop.pause", "auth": ["token": token]])),
-            IPCErrorCode.unauthorized
-        )
-    }
-
-    func testTokenFixtureFromTSVerifies() throws {
-        let file = try TokenFixture.load()
-        XCTAssertFalse(file.examples.isEmpty)
-        for example in file.examples {
-            XCTAssertEqual(PairingToken.isWellFormed(example.token), example.valid)
-            XCTAssertEqual(PairingToken.hash(example.token), example.sha256)
-        }
-        for invalid in file.invalid {
-            XCTAssertFalse(PairingToken.isWellFormed(invalid), invalid)
-        }
-    }
-}
-
 final class ServerProtocolTests: XCTestCase {
     func testUnknownMethodRejected() throws {
         let fixture = try ServerFixture()
@@ -194,8 +44,20 @@ final class ServerProtocolTests: XCTestCase {
         XCTAssertEqual((capabilities?["actions"] as? [[String: Any]])?.count, 4)
     }
 
+    func testStatusViewIsServedOnlyWhenTheDaemonHasIt() throws {
+        let fixture = try ServerFixture(statusViews: ["chats": { StatusResult(health: .ok, summary: "chats:0") }])
+        defer { fixture.stop() }
+        let client = try fixture.client()
+        XCTAssertEqual((client.call(1, "status", ["view": "chats"])?["result"] as? [String: Any])?["summary"] as? String, "chats:0")
+        XCTAssertEqual((client.call(2, "status")?["result"] as? [String: Any])?["summary"] as? String, "all good")
+        // A view the daemon does not serve is refused, never answered with the plain status.
+        XCTAssertEqual(errorCode(client.call(3, "status", ["view": "pairings"])), IPCErrorCode.invalidParams)
+        XCTAssertEqual(errorCode(client.call(4, "status", ["view": "nope"])), IPCErrorCode.invalidParams)
+        XCTAssertEqual(errorCode(client.call(5, "status", ["view": 7])), IPCErrorCode.invalidParams)
+    }
+
     func testInvokeOfUnknownActionAndOversizedSummary() throws {
-        let fixture = try ServerFixture(authorizer: AllowAllAuthorizer())
+        let fixture = try ServerFixture()
         defer { fixture.stop() }
         let client = try fixture.client()
         XCTAssertEqual(errorCode(client.call(1, "invoke", ["action": "nope"])), IPCErrorCode.invalidParams)
@@ -232,16 +94,12 @@ final class ServerProtocolTests: XCTestCase {
         XCTAssertTrue(limiter.tryTake(key: "a"))
     }
 
-    func testRateLimitKeyFollowsIdentity() {
-        XCTAssertEqual(IPCServer.rateLimitKey(nil, uid: 501), "uid:501")
-        XCTAssertEqual(IPCServer.rateLimitKey(VerifiedPeer(identifier: "com.x", teamId: "T1")), "peer:T1:com.x")
-        XCTAssertNotEqual(
-            IPCServer.rateLimitKey(VerifiedPeer(identifier: "com.x", teamId: "T1")),
-            IPCServer.rateLimitKey(VerifiedPeer(identifier: "com.x", teamId: "T2"))
-        )
+    func testRateLimitKeyIsOneBucketPerAccount() {
+        XCTAssertEqual(IPCServer.rateLimitKey(uid: 501), "uid:501")
+        XCTAssertEqual(IPCServer.rateLimitKey(), "uid:\(getuid())")
     }
 
-    func testReconnectingDoesNotRefillAnUnverifiedCallersBucket() throws {
+    func testReconnectingDoesNotRefillTheBucket() throws {
         let limiter = RateLimiter(capacity: 3, refillPerSecond: 0.001) { 0 }
         let fixture = try ServerFixture(rateLimiter: limiter)
         defer { fixture.stop() }
@@ -251,22 +109,6 @@ final class ServerProtocolTests: XCTestCase {
             if errorCode(client.call(index, "status")) == IPCErrorCode.rateLimited { limited += 1 }
         }
         XCTAssertEqual(limited, 7)
-    }
-
-    func testReconnectingDoesNotRefillAVerifiedCallersBucket() throws {
-        let limiter = RateLimiter(capacity: 3, refillPerSecond: 0.001) { 0 }
-        let fixture = try ServerFixture(
-            verifier: StubPeerVerifier(answer: .verified(VerifiedPeer(identifier: "com.lilas.test.good", teamId: "T1"))),
-            rateLimiter: limiter
-        )
-        defer { fixture.stop() }
-        var limited = 0
-        for index in 0..<10 {
-            let client = try fixture.client()
-            // Two requests per connection, a fresh connection each round.
-            for call in 0..<2 where errorCode(client.call(index * 2 + call, "status")) == IPCErrorCode.rateLimited { limited += 1 }
-        }
-        XCTAssertEqual(limited, 17)
     }
 
     func testOversizedRequestClosesTheConnection() throws {
@@ -282,12 +124,11 @@ final class ServerProtocolTests: XCTestCase {
         let directory = try makeSocketDirectory()
         defer { try? FileManager.default.removeItem(atPath: directory) }
         let auditPath = directory + "/audit/ipc.jsonl"
-        let token = try XCTUnwrap(TokenFixture.load().examples.first?.token)
         let fixture = try ServerFixture(audit: FileAuditLog(path: auditPath))
         defer { fixture.stop() }
         let client = try fixture.client()
         _ = client.call(1, "status")
-        _ = client.call(2, "invoke", ["action": "loop.pause", "args": ["secret": "hunter2"], "auth": ["token": token]])
+        _ = client.call(2, "invoke", ["action": "loop.pause", "args": ["secret": "hunter2"]])
         _ = client.call(3, "bogus.method")
         _ = fixture.waitForAudit(3)
 
@@ -297,12 +138,11 @@ final class ServerProtocolTests: XCTestCase {
         let text = try String(contentsOfFile: auditPath, encoding: .utf8)
         let lines = text.split(separator: "\n")
         XCTAssertEqual(lines.count, 3)
-        XCTAssertFalse(text.contains(token))
         XCTAssertFalse(text.contains("hunter2"))
         let second = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(lines[1].utf8)) as? [String: Any])
         XCTAssertEqual(second["method"] as? String, "invoke")
         XCTAssertEqual(second["action"] as? String, "loop.pause")
-        XCTAssertEqual(second["outcome"] as? String, "denied")
+        XCTAssertEqual(second["outcome"] as? String, "ok")
         XCTAssertEqual(second["level"] as? String, "write")
     }
 
@@ -336,13 +176,9 @@ final class ServerTransportTests: XCTestCase {
         XCTAssertEqual(status.summary, "all good")
         let capabilities = try await client.capabilities()
         XCTAssertEqual(capabilities.methods, IPCProtocol.Method.all)
-        // The server has no verified peer for this client, so write is refused.
-        do {
-            _ = try await client.invoke(action: "loop.pause")
-            XCTFail("an unverified client must not invoke")
-        } catch IPCError.remote(let code, _) {
-            XCTAssertEqual(code, IPCErrorCode.unauthorized)
-        }
+        // The same account may write without any pairing.
+        let invoked = try await client.invoke(action: "loop.pause")
+        XCTAssertTrue(invoked.ok)
     }
 
     func testSubscribeStreamReceivesPublishedEventsAndGap() async throws {
@@ -363,26 +199,6 @@ final class ServerTransportTests: XCTestCase {
         // A body that breaks the envelope rule is never pushed.
         let long = Event(id: "bad", source: "t", type: "note", severity: .critical, title: "t", body: String(repeating: "x", count: 121), ts: 1)
         XCTAssertEqual(fixture.server.publish(long), 0)
-    }
-
-    func testServeAdoptedDescriptorTrustsOnlyTheVouchedPeer() throws {
-        let fixture = try ServerFixture(
-            authorizer: DefaultAuthorizer(pairing: PairingAuthorizer(store: FilePairingStore(path: "/nonexistent")))
-        )
-        defer { fixture.stop() }
-        func pair() throws -> (RawClient, Int32) {
-            var fds: [Int32] = [0, 0]
-            XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &fds), 0)
-            return (RawClient(adopting: fds[0]), fds[1])
-        }
-        let (vouchedClient, vouchedEnd) = try pair()
-        XCTAssertTrue(fixture.server.serve(adoptedDescriptor: vouchedEnd, verifiedPeer: VerifiedPeer(identifier: "com.lilas.front")))
-        XCTAssertNotNil(vouchedClient.call(1, "invoke", ["action": "loop.pause"])?["result"])
-
-        let (strangerClient, strangerEnd) = try pair()
-        XCTAssertTrue(fixture.server.serve(adoptedDescriptor: strangerEnd, verifiedPeer: nil))
-        XCTAssertEqual(errorCode(strangerClient.call(1, "invoke", ["action": "loop.pause"])), IPCErrorCode.unauthorized)
-        XCTAssertEqual(fixture.waitForAudit(2).first?.peer, "com.lilas.front")
     }
 
     func testListenRefusesUnsafePlacesAndReplacesStaleSockets() throws {
@@ -421,7 +237,295 @@ final class ServerTransportTests: XCTestCase {
     }
 }
 
-/// Test-only: allows every level.
-struct AllowAllAuthorizer: Authorizer {
-    func authorize(_ request: AuthRequest) -> AuthDecision { .allowed(.verifiedPeer) }
+final class SlowClientTests: XCTestCase {
+    func testSlowClientIsDropped() throws {
+        let fixture = try ServerFixture(requestDeadlineMs: 300)
+        defer { fixture.stop() }
+        let slow = try fixture.client()
+        // Trickle a never-finished line: each byte arrives well inside the idle
+        // timeout, so only the whole-request deadline can end it.
+        for _ in 0..<12 {
+            slow.send(partial: "{")
+            usleep(60_000)
+        }
+        let reply = slow.readJSON(timeoutMs: 2000)
+        XCTAssertEqual(errorCode(reply), IPCErrorCode.invalidRequest)
+        XCTAssertNil(slow.readJSON(timeoutMs: 1000), "the connection is closed after the error")
+        // A prompt client on the same server is unaffected.
+        XCTAssertEqual(try fixture.client().call(1, "hello")?["result"] != nil, true)
+    }
+
+    func testPromptRequestSurvivesAfterSlowStart() throws {
+        let fixture = try ServerFixture(requestDeadlineMs: 2000)
+        defer { fixture.stop() }
+        let client = try fixture.client()
+        XCTAssertNotNil(client.call(1, "hello")?["result"])
+        usleep(300_000)
+        XCTAssertNotNil(client.call(2, "status")?["result"])
+    }
+}
+
+final class HighRiskActionListTests: XCTestCase {
+    private struct Golden: Decodable {
+        let highRisk: [String]
+        let downgradedToNormal: [String]
+    }
+
+    private func golden() throws -> Golden {
+        let url = Bundle.module.resourceURL!.appendingPathComponent("Fixtures/high-risk-actions.golden.json")
+        return try JSONDecoder().decode(Golden.self, from: Data(contentsOf: url))
+    }
+
+    func testListMatchesGoldenSharedWithTypeScript() throws {
+        XCTAssertEqual(ActionRegistry.highRiskActions, Set(try golden().highRisk))
+    }
+
+    func testHighRiskIdsMustBeDeclaredHigh() throws {
+        for id in try golden().highRisk {
+            let registry = ActionRegistry()
+            XCTAssertThrowsError(try registry.registerAction(CapabilityAction(id: id)) { _ in ActionOutcome(ok: true) })
+            XCTAssertNoThrow(try registry.registerAction(CapabilityAction(id: id, risk: .high)) { _ in ActionOutcome(ok: true) })
+        }
+    }
+
+    func testDowngradedIdsRegisterAsNormal() throws {
+        for id in try golden().downgradedToNormal {
+            XCTAssertFalse(ActionRegistry.highRiskActions.contains(id))
+            XCTAssertNoThrow(try ActionRegistry().registerAction(CapabilityAction(id: id)) { _ in ActionOutcome(ok: true) })
+        }
+    }
+}
+
+final class SameAccountTrustTests: XCTestCase {
+    func testSameUidWritesWithoutConfirmationAndAuditsTheLevel() throws {
+        let fixture = try ServerFixture()
+        defer { fixture.stop() }
+        let client = try fixture.client()
+        XCTAssertEqual((client.call(1, "invoke", ["action": "loop.pause"])?["result"] as? [String: Any])?["ok"] as? Bool, true)
+        XCTAssertNotNil(client.call(2, "config.set", ["values": ["mode": "x"]])?["result"])
+        XCTAssertEqual(fixture.ran.current, ["loop.pause"])
+        let entries = fixture.waitForAudit(2)
+        XCTAssertEqual(entries.map(\.level), [.write, .write])
+        XCTAssertEqual(entries.map(\.outcome), [.ok, .ok])
+    }
+
+    func testAuthFieldsAreIgnored() throws {
+        let fixture = try ServerFixture()
+        defer { fixture.stop() }
+        let reply = try fixture.client().call(1, "invoke", ["action": "loop.pause", "auth": ["token": "lipc_x"]])
+        XCTAssertNotNil(reply?["result"])
+    }
+}
+
+final class HighRiskConfirmationTests: XCTestCase {
+    private let args: [String: Any] = ["id": "a1"]
+
+    /// A client already subscribed to confirmations; returns it with its stream.
+    private func subscribed(_ fixture: ServerFixture, types: [String]?) throws -> RawClient {
+        let watcher = try fixture.client()
+        var params: [String: Any] = [:]
+        if let types { params["types"] = types }
+        XCTAssertNotNil(watcher.call(1, "subscribe", params)?["result"])
+        return watcher
+    }
+
+    private func proof(from event: [String: Any]?) throws -> (id: String, nonce: String) {
+        let params = try XCTUnwrap(event?["params"] as? [String: Any])
+        let confirmation = try XCTUnwrap((params["event"] as? [String: Any])?["confirmation"] as? [String: Any])
+        return (try XCTUnwrap(confirmation["id"] as? String), try XCTUnwrap(confirmation["nonce"] as? String))
+    }
+
+    private func request(_ client: RawClient, id: Int, args: [String: Any]? = nil, proof: (id: String, nonce: String)? = nil, confirm: Bool = true) -> [String: Any]? {
+        var params: [String: Any] = ["action": "approval.approve"]
+        if let args { params["args"] = args }
+        if confirm { params["confirm"] = true }
+        if let proof { params["confirmation"] = ["id": proof.id, "nonce": proof.nonce] }
+        return client.call(id, "invoke", params)
+    }
+
+    func testUnconfirmedHighRiskDoesNotRunAndNeverLeaksTheNonce() throws {
+        let fixture = try ServerFixture()
+        defer { fixture.stop() }
+        let watcher = try subscribed(fixture, types: ["confirmation.requested"])
+        let client = try fixture.client()
+        let reply = client.call(1, "invoke", ["action": "approval.approve", "args": args])
+        XCTAssertEqual(errorCode(reply), IPCErrorCode.confirmationRequired)
+        let error = try XCTUnwrap(reply?["error"] as? [String: Any])
+        XCTAssertEqual(error["message"] as? String, "High-risk action: needs human confirmation")
+        let data = try XCTUnwrap(error["data"] as? [String: Any])
+        XCTAssertEqual(data["code"] as? String, "CONFIRMATION_REQUIRED")
+        let confirmationId = try XCTUnwrap(data["confirmationId"] as? String)
+        XCTAssertTrue(confirmationId.hasPrefix("cfm_"))
+        XCTAssertEqual(confirmationId.count, 4 + 32)
+        XCTAssertEqual(fixture.ran.current, [])
+
+        let event = watcher.readJSON()
+        let granted = try proof(from: event)
+        XCTAssertEqual(granted.id, confirmationId)
+        XCTAssertEqual(granted.nonce.count, 32)
+        let text = String(decoding: try JSONSerialization.data(withJSONObject: reply as Any), as: UTF8.self)
+        XCTAssertFalse(text.contains(granted.nonce), "the nonce must never be in the response")
+        let pushed = try XCTUnwrap((event?["params"] as? [String: Any])?["event"] as? [String: Any])
+        XCTAssertEqual(pushed["type"] as? String, "confirmation.requested")
+        XCTAssertEqual(pushed["source"] as? String, "test-daemon")
+        XCTAssertEqual(pushed["severity"] as? String, "notice")
+        XCTAssertEqual(pushed["body"] as? String, "approval.approve")
+        XCTAssertEqual(pushed["title"] as? String, "approval.approve")
+        XCTAssertEqual(pushed["id"] as? String, "confirm-\(confirmationId)")
+        XCTAssertEqual(pushed["actions"] as? [String], [])
+
+        // The event is not in the audit, and neither is the nonce.
+        let entry = fixture.waitForAudit(2).first { $0.method == "invoke" }
+        XCTAssertEqual(entry?.outcome, .confirmationRequired)
+        XCTAssertEqual(entry?.level, .highRisk)
+        XCTAssertEqual(entry?.action, "approval.approve")
+    }
+
+    func testConfirmTrueWithoutAProofIsTreatedAsUnconfirmed() throws {
+        let fixture = try ServerFixture()
+        defer { fixture.stop() }
+        let client = try fixture.client()
+        XCTAssertEqual(errorCode(request(client, id: 1)), IPCErrorCode.confirmationRequired)
+        XCTAssertEqual(fixture.ran.current, [])
+    }
+
+    func testOnlyExplicitTypeSubscriptionsGetTheEvent() throws {
+        let fixture = try ServerFixture()
+        defer { fixture.stop() }
+        let unspecified = try subscribed(fixture, types: nil)
+        let other = try subscribed(fixture, types: ["note"])
+        let explicit = try subscribed(fixture, types: ["note", "confirmation.requested"])
+        _ = request(try fixture.client(), id: 1, confirm: false)
+        XCTAssertNotNil(explicit.readJSON())
+        XCTAssertNil(unspecified.readJSON(timeoutMs: 300))
+        XCTAssertNil(other.readJSON(timeoutMs: 300))
+        // Ordinary events still reach a subscription without types.
+        XCTAssertEqual(fixture.server.publish(Event(id: "n", source: "t", type: "note", severity: .info, title: "t", body: "b", ts: 1)), 3)
+    }
+
+    func testProofRunsTheActionExactlyOnce() throws {
+        let fixture = try ServerFixture()
+        defer { fixture.stop() }
+        let watcher = try subscribed(fixture, types: ["confirmation.requested"])
+        let client = try fixture.client()
+        _ = request(client, id: 1, args: args, confirm: false)
+        let granted = try proof(from: watcher.readJSON())
+        let done = request(client, id: 2, args: args, proof: granted)
+        XCTAssertEqual((done?["result"] as? [String: Any])?["ok"] as? Bool, true)
+        XCTAssertEqual(fixture.ran.current, ["approval.approve"])
+        XCTAssertEqual(errorCode(request(client, id: 3, args: args, proof: granted)), IPCErrorCode.unauthorized)
+        XCTAssertEqual(fixture.ran.current, ["approval.approve"])
+    }
+
+    func testWrongNonceBurnsTheEntry() throws {
+        let fixture = try ServerFixture()
+        defer { fixture.stop() }
+        let watcher = try subscribed(fixture, types: ["confirmation.requested"])
+        let client = try fixture.client()
+        _ = request(client, id: 1, confirm: false)
+        let granted = try proof(from: watcher.readJSON())
+        let reply = request(client, id: 2, proof: (granted.id, String(repeating: "0", count: 32)))
+        XCTAssertEqual(errorCode(reply), IPCErrorCode.unauthorized)
+        XCTAssertEqual((reply?["error"] as? [String: Any])?["message"] as? String, "Confirmation invalid or expired")
+        // The right nonce no longer works.
+        XCTAssertEqual(errorCode(request(client, id: 3, proof: granted)), IPCErrorCode.unauthorized)
+        XCTAssertEqual(fixture.ran.current, [])
+        XCTAssertEqual(fixture.waitForAudit(4).filter { $0.method == "invoke" }.map(\.outcome), [.confirmationRequired, .denied, .denied])
+    }
+
+    func testChangedArgsAreRefusedAndBurnTheEntry() throws {
+        let fixture = try ServerFixture()
+        defer { fixture.stop() }
+        let watcher = try subscribed(fixture, types: ["confirmation.requested"])
+        let client = try fixture.client()
+        _ = request(client, id: 1, args: args, confirm: false)
+        let granted = try proof(from: watcher.readJSON())
+        XCTAssertEqual(errorCode(request(client, id: 2, args: ["id": "other"], proof: granted)), IPCErrorCode.unauthorized)
+        XCTAssertEqual(errorCode(request(client, id: 3, args: args, proof: granted)), IPCErrorCode.unauthorized)
+        XCTAssertEqual(fixture.ran.current, [])
+    }
+
+    func testExpiredConfirmationIsRefused() throws {
+        let clock = Locked<Double>(1_000)
+        let fixture = try ServerFixture(confirmationClock: { clock.current })
+        defer { fixture.stop() }
+        let watcher = try subscribed(fixture, types: ["confirmation.requested"])
+        let client = try fixture.client()
+        _ = request(client, id: 1, confirm: false)
+        let granted = try proof(from: watcher.readJSON())
+        clock.mutate { $0 += 121 }
+        XCTAssertEqual(errorCode(request(client, id: 2, proof: granted)), IPCErrorCode.unauthorized)
+        XCTAssertEqual(fixture.ran.current, [])
+    }
+
+    func testStillValidJustBeforeTheTTL() throws {
+        let clock = Locked<Double>(1_000)
+        let fixture = try ServerFixture(confirmationClock: { clock.current })
+        defer { fixture.stop() }
+        let watcher = try subscribed(fixture, types: ["confirmation.requested"])
+        let client = try fixture.client()
+        _ = request(client, id: 1, confirm: false)
+        let granted = try proof(from: watcher.readJSON())
+        clock.mutate { $0 += 119 }
+        XCTAssertNotNil(request(client, id: 2, proof: granted)?["result"])
+    }
+
+    func testAnUnknownProofIsRefused() throws {
+        let fixture = try ServerFixture()
+        defer { fixture.stop() }
+        XCTAssertEqual(errorCode(request(try fixture.client(), id: 1, proof: ("cfm_nope", "00"))), IPCErrorCode.unauthorized)
+    }
+
+    func testAMalformedProofIsInvalidParams() throws {
+        let fixture = try ServerFixture()
+        defer { fixture.stop() }
+        let client = try fixture.client()
+        XCTAssertEqual(
+            errorCode(client.call(1, "invoke", ["action": "approval.approve", "confirm": true, "confirmation": ["id": 1]])),
+            IPCErrorCode.invalidParams
+        )
+    }
+
+    func testUnknownActionStaysInvalidParams() throws {
+        let fixture = try ServerFixture()
+        defer { fixture.stop() }
+        XCTAssertEqual(errorCode(try fixture.client().call(1, "invoke", ["action": "nope", "confirm": true])), IPCErrorCode.invalidParams)
+    }
+
+    func testPendingConfirmationsAreCappedAtThirtyTwo() {
+        let store = ConfirmationStore()
+        let first = store.create(action: "a", args: [:])
+        for _ in 0..<32 { _ = store.create(action: "a", args: [:]) }
+        XCTAssertEqual(store.count, 32)
+        XCTAssertFalse(store.consume(id: first.id, nonce: first.nonce, action: "a", args: [:]), "the oldest was dropped")
+    }
+
+    func testArgsDigestIgnoresKeyOrderButNotValues() {
+        let a: ActionArgs = ["x": 1, "y": "z"]
+        let b: ActionArgs = ["y": "z", "x": 1]
+        XCTAssertEqual(ConfirmationStore.digest(action: "k", args: a), ConfirmationStore.digest(action: "k", args: b))
+        XCTAssertNotEqual(ConfirmationStore.digest(action: "k", args: a), ConfirmationStore.digest(action: "k", args: ["x": 2, "y": "z"]))
+        XCTAssertNotEqual(ConfirmationStore.digest(action: "k", args: a), ConfirmationStore.digest(action: "j", args: a))
+    }
+
+    func testClientInvokeThrowsConfirmationRequiredThenSucceedsWithTheProof() async throws {
+        let fixture = try ServerFixture()
+        defer { fixture.stop() }
+        let ipc = IPCClient(socketPath: fixture.socketPath, clientName: "swift-client", timeoutMs: 5000)
+        let subscription = try await ipc.subscribe(types: [IPCProtocol.confirmationEventType])
+        var confirmationId = ""
+        do {
+            _ = try await ipc.invoke(action: "approval.approve")
+            XCTFail("a high-risk call must ask for confirmation")
+        } catch let IPCError.confirmationRequired(id) {
+            confirmationId = id
+        }
+        var iterator = subscription.events.makeAsyncIterator()
+        let event = await iterator.next()
+        let granted = try XCTUnwrap(event?.confirmation)
+        XCTAssertEqual(granted.id, confirmationId)
+        let result = try await ipc.invoke(action: "approval.approve", confirm: true, confirmation: granted)
+        XCTAssertTrue(result.ok)
+        XCTAssertEqual(fixture.ran.current, ["approval.approve"])
+    }
 }

@@ -11,29 +11,25 @@ public enum AuditOutcome: String, Sendable, Equatable {
     case error
 }
 
-/// One audited request. Never carries params, args, results or a token: only
-/// who asked for what at which level, and the outcome.
+/// One audited request. Never carries params, args, results, a confirmation
+/// nonce or any token: only which method and action at which level, and the
+/// outcome.
 public struct AuditEntry: Sendable, Equatable {
     public var connectionId: Int
     public var method: String
     public var action: String?
     public var level: AuthLevel?
-    public var source: AuthSource?
-    /// Signing identifier of the verified peer, when known.
-    public var peer: String?
     public var outcome: AuditOutcome
     public var code: Int?
 
     public init(
         connectionId: Int, method: String, action: String? = nil, level: AuthLevel? = nil,
-        source: AuthSource? = nil, peer: String? = nil, outcome: AuditOutcome, code: Int? = nil
+        outcome: AuditOutcome, code: Int? = nil
     ) {
         self.connectionId = connectionId
         self.method = method
         self.action = action
         self.level = level
-        self.source = source
-        self.peer = peer
         self.outcome = outcome
         self.code = code
     }
@@ -79,8 +75,6 @@ public final class FileAuditLog: AuditLog, @unchecked Sendable {
         ]
         if let action = entry.action { object["action"] = action }
         if let level = entry.level { object["level"] = level.rawValue }
-        if let source = entry.source { object["source"] = source.rawValue }
-        if let peer = entry.peer { object["peer"] = peer }
         if let code = entry.code { object["code"] = code }
         guard var line = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) else { return }
         line.append(UInt8(ascii: "\n"))

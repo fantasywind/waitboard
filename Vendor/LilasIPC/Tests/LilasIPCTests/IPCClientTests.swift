@@ -38,6 +38,29 @@ final class IPCClientTests: XCTestCase {
         XCTAssertTrue(set.ok)
     }
 
+    func testTelemetrySendsTheViewParamsAndKeepsThePartialFlag() async throws {
+        let server = try start { connection in
+            defer { connection.close() }
+            while let line = connection.readLine() {
+                let request = ((try? JSONSerialization.jsonObject(with: line)) as? [String: Any]) ?? [:]
+                let id = request["id"] ?? 1
+                if request["method"] as? String == "hello" {
+                    connection.write(#"{"jsonrpc":"2.0","id":\#(id),"result":{"tool":"lilas","version":"1.0.0","protocol":"1.0"}}"#)
+                    continue
+                }
+                let params = (request["params"] as? [String: Any]) ?? [:]
+                let echoed = ["view", "chart", "range", "loop"].compactMap { key in (params[key] as? String).map { "\(key)=\($0)" } }
+                    .joined(separator: ",")
+                connection.write(
+                    #"{"jsonrpc":"2.0","id":\#(id),"result":{"health":"ok","summary":"\#(echoed)","metrics":[{"name":"telemetry.kpi.wakesToday","value":3,"series":[{"ts":1,"value":2},{"ts":2,"value":3,"partial":true}]}],"items":[]}}"#
+                )
+            }
+        }
+        let result = try await client(server).telemetry(chart: "kpi", range: "7d")
+        XCTAssertEqual(result.summary, "view=telemetry,chart=kpi,range=7d")
+        XCTAssertEqual(result.metrics.first?.series?.map(\.partial), [nil, true])
+    }
+
     func testMajorMismatchDegrades() async throws {
         let server = try start { connection in
             defer { connection.close() }
@@ -213,68 +236,117 @@ final class IPCClientTests: XCTestCase {
         }
     }
 
-    // MARK: - Server identity
+    // MARK: - Human confirmation
 
-    private struct Verdict: IPCServerVerifier {
-        let trusted: Bool
-        func isTrusted(auditToken: Data?) -> Bool { trusted && auditToken != nil }
-    }
-
-    func testAServerTheVerifierRefusesNeverSeesARequest() async throws {
-        let received = Counter()
+    func testInvokeSurfacesAConfirmationRequestAsATypedError() async throws {
         let server = try start { connection in
-            if connection.readLine() != nil { received.bump() }
+            defer { connection.close() }
+            while let line = connection.readLine() {
+                let text = String(decoding: line, as: UTF8.self)
+                let id = (try? JSONSerialization.jsonObject(with: line) as? [String: Any])?["id"] ?? 0
+                if text.contains(#""method":"hello""#) {
+                    connection.write(#"{"jsonrpc":"2.0","id":\#(id),"result":{"tool":"t","version":"1","protocol":"1.0"}}"#)
+                } else {
+                    connection.write(
+                        #"{"jsonrpc":"2.0","id":\#(id),"error":{"code":-32003,"message":"High-risk action: needs human confirmation","data":{"code":"CONFIRMATION_REQUIRED","confirmationId":"cfm_abc"}}}"#
+                    )
+                }
+            }
         }
-        let ipc = IPCClient(
-            socketPath: server.socketPath, clientName: "tests", timeoutMs: 1_500,
-            serverVerifier: Verdict(trusted: false)
-        )
+        let ipc = client(server)
         do {
-            _ = try await ipc.hello()
-            XCTFail("a refused server must not answer")
+            _ = try await ipc.invoke(action: "approval.approve")
+            XCTFail("expected a confirmation request")
         } catch let error as IPCError {
-            XCTAssertEqual(error, .unavailable(.untrustedServer))
+            XCTAssertEqual(error, .confirmationRequired(id: "cfm_abc"))
         }
-        usleep(200_000)
-        XCTAssertEqual(received.value, 0)
     }
 
-    func testATrustedServerIsServedAndTheKernelNamedIt() async throws {
-        let server = try start(fixtureResponder())
-        let ipc = IPCClient(socketPath: server.socketPath, clientName: "tests", timeoutMs: 3_000, serverVerifier: Verdict(trusted: true))
-        let hello = try await ipc.hello()
-        XCTAssertEqual(hello.tool, "lilas")
+    // MARK: - Peer gate
+
+    /// Records what each accepted connection received.
+    private final class Tally: @unchecked Sendable {
+        private let lock = NSLock()
+        private var connectionMethods: [[String]] = []
+        func add(_ methods: [String]) { lock.withLock { connectionMethods.append(methods) } }
+        var perConnection: [[String]] { lock.withLock { connectionMethods } }
     }
 
-    func testASwappedInServerFailsTheRealCodeSignatureCheck() async throws {
-        // The test process is not the gate: a program that took over the
-        // socket path is turned away by the real Security check.
-        let server = try start(fixtureResponder())
-        let ipc = IPCClient(
-            socketPath: server.socketPath, clientName: "tests", timeoutMs: 1_500,
-            serverVerifier: SecCodeServerVerifier(identifier: "com.lilas.ipc-gate", allowAdHoc: true)
-        )
+    private func recordingServer(_ tally: Tally) throws -> TestServer {
+        try start { connection in
+            defer { connection.close() }
+            var methods: [String] = []
+            while let line = connection.readLine() {
+                let request = ((try? JSONSerialization.jsonObject(with: line)) as? [String: Any]) ?? [:]
+                let id = request["id"] ?? 0
+                let method = (request["method"] as? String) ?? ""
+                methods.append(method)
+                tally.add(methods)
+                if method == "hello" {
+                    connection.write(#"{"jsonrpc":"2.0","id":\#(id),"result":{"tool":"t","version":"1","protocol":"1.0"}}"#)
+                } else {
+                    connection.write(#"{"jsonrpc":"2.0","id":\#(id),"result":{"ok":true,"summary":"done"}}"#)
+                }
+            }
+        }
+    }
+
+    func testThePeerGateRunsOnTheConnectionThatThenCarriesTheRequest() async throws {
+        let tally = Tally()
+        let server = try recordingServer(tally)
+        let gated = Locked<[Int32]>([])
+        let requestsSeenByGate = Locked<[Int]>([])
+        let ipc = client(server)
+        _ = try await ipc.invoke(action: "secret.import", args: ["key": "k"], peerGate: { descriptor in
+            gated.mutate { $0.append(descriptor) }
+            // A connected socket, and no request has been written yet.
+            var address = sockaddr_un()
+            var length = socklen_t(MemoryLayout<sockaddr_un>.size)
+            let named = withUnsafeMutablePointer(to: &address) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getpeername(descriptor, $0, &length) }
+            }
+            XCTAssertEqual(named, 0)
+            requestsSeenByGate.mutate { $0.append(tally.perConnection.filter { $0.contains("invoke") }.count) }
+            return nil
+        })
+        XCTAssertEqual(gated.value.count, 1, "the gate ran once, on one connection")
+        XCTAssertEqual(requestsSeenByGate.value, [0], "before the gate returned nothing had been sent")
+        // `hello` has its own connection and carries no secret; `invoke` has one, used once.
+        let invokeConnections = tally.perConnection.filter { $0.contains("invoke") }
+        XCTAssertEqual(invokeConnections.count, 1)
+        XCTAssertEqual(invokeConnections.first, ["invoke"], "nothing else shares the vetted connection")
+    }
+
+    func testARefusedPeerGetsNoRequestAndIsNotRetried() async throws {
+        let tally = Tally()
+        let server = try recordingServer(tally)
+        let gateRuns = Locked<Int>(0)
+        let ipc = client(server)
         do {
-            _ = try await ipc.hello()
-            XCTFail("an impostor must be refused")
+            _ = try await ipc.invoke(action: "secret.import", args: ["key": "k"], peerGate: { _ in
+                gateRuns.mutate { $0 += 1 }
+                return "peer-signature"
+            })
+            XCTFail("expected the peer to be refused")
         } catch let error as IPCError {
-            XCTAssertEqual(error, .unavailable(.untrustedServer))
+            XCTAssertEqual(error, .unavailable(.peerRejected("peer-signature")))
         }
+        XCTAssertEqual(gateRuns.value, 1, "no reconnect and retry, which would need a new check")
+        XCTAssertTrue(tally.perConnection.allSatisfy { !$0.contains("invoke") }, "the request never left")
     }
 
-    func testTheVerifierTrustsNobodyWithoutATeamOrTheAdHocSwitch() {
-        XCTAssertNil(SecCodeServerVerifier(identifier: "com.lilas.ipc-gate").requirement)
-        XCTAssertNil(SecCodeServerVerifier(identifier: "bad id", allowAdHoc: true).requirement)
-        XCTAssertNil(SecCodeServerVerifier(identifier: "a.b", teamId: #"X" or "1"="1"#).requirement)
-        XCTAssertTrue(SecCodeServerVerifier(identifier: "a.b", teamId: "ABCDE12345").requirement?.hasPrefix("anchor apple generic") == true)
-        XCTAssertFalse(SecCodeServerVerifier(identifier: "a.b").isTrusted(auditToken: Data(repeating: 1, count: 32)))
-        XCTAssertFalse(SecCodeServerVerifier(identifier: "a.b", allowAdHoc: true).isTrusted(auditToken: nil))
+    func testACallWithoutAGateIsUnchanged() async throws {
+        let tally = Tally()
+        let server = try recordingServer(tally)
+        let result = try await client(server).invoke(action: "loop.pause")
+        XCTAssertTrue(result.ok)
     }
 }
 
-private final class Counter: @unchecked Sendable {
+private final class Locked<Value>: @unchecked Sendable {
     private let lock = NSLock()
-    private var count = 0
-    var value: Int { lock.withLock { count } }
-    func bump() { lock.withLock { count += 1 } }
+    private var stored: Value
+    init(_ value: Value) { stored = value }
+    var value: Value { lock.withLock { stored } }
+    func mutate(_ change: (inout Value) -> Void) { lock.withLock { change(&stored) } }
 }

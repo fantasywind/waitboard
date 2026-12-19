@@ -90,7 +90,7 @@ final class AgentBoardMappingTests: XCTestCase {
 final class AgentLinkHubTests: XCTestCase {
     func testConcurrentFirstReadsSeeOneLink() {
         for _ in 0..<50 {
-            let hub = AgentLinkHub(socketPath: "/nonexistent/x.sock", serverVerifier: nil)
+            let hub = AgentLinkHub(socketPath: "/nonexistent/x.sock")
             let seen = Changes2()
             DispatchQueue.concurrentPerform(iterations: 64) { _ in seen.add(ObjectIdentifier(hub.link)) }
             XCTAssertEqual(Set(seen.ids).count, 1)
@@ -98,7 +98,7 @@ final class AgentLinkHubTests: XCTestCase {
     }
 
     func testHandlerSetAfterInitIsCalledByTheLink() {
-        let hub = AgentLinkHub(socketPath: "/nonexistent/x.sock", serverVerifier: nil)
+        let hub = AgentLinkHub(socketPath: "/nonexistent/x.sock")
         let got = Changes()
         hub.onChange { got.add($0) }
         let exp = expectation(description: "no agent leaves nil")
@@ -114,27 +114,6 @@ private final class Changes2: @unchecked Sendable {
     private var all: [ObjectIdentifier] = []
     func add(_ i: ObjectIdentifier) { lock.withLock { all.append(i) } }
     var ids: [ObjectIdentifier] { lock.withLock { all } }
-}
-
-private struct Trust: IPCServerVerifier { let ok: Bool; func isTrusted(auditToken: Data?) -> Bool { ok } }
-
-final class AgentServerTrustTests: XCTestCase {
-    private func requirement(_ v: IPCServerVerifier) -> String? { (v as? SecCodeServerVerifier)?.requirement }
-
-    func testReleaseTrustsOnlyTheSameTeam() {
-        XCTAssertEqual(requirement(AgentServerTrust.verifier(isDebug: false, teamId: "TEAM123")),
-                       "anchor apple generic and identifier \"waitboard-agent\" and certificate leaf[subject.OU] = \"TEAM123\"")
-        XCTAssertNil(requirement(AgentServerTrust.verifier(isDebug: false, teamId: nil)), "no Team ID: trust nobody")
-    }
-
-    func testDebugWithoutATeamAcceptsTheIdentifierAlone() {
-        XCTAssertEqual(requirement(AgentServerTrust.verifier(isDebug: true, teamId: nil)), "identifier \"waitboard-agent\"")
-        XCTAssertNotNil(requirement(AgentServerTrust.verifier(isDebug: true, teamId: "T")))
-    }
-
-    func testNobodyIsTrustedWithoutAPeer() {
-        XCTAssertFalse(AgentServerTrust.verifier(isDebug: true, teamId: nil).isTrusted(auditToken: nil))
-    }
 }
 
 /// Against the real server: the same code the agent runs, on a temporary socket.
@@ -159,34 +138,24 @@ final class AgentLinkLiveTests: XCTestCase {
         service = s
     }
 
-    func testFetchOnceReadsTheAgentAndAWriteIsRefusedInWords() async throws {
+    func testFetchOnceReadsTheAgentAndAnAckIsAccepted() async throws {
         try startServer()
-        let snap = try await AgentLink.fetchOnce(socketPath: socket, serverVerifier: nil)
+        let snap = try await AgentLink.fetchOnce(socketPath: socket)
         XCTAssertEqual(snap.running, 1); XCTAssertEqual(snap.failed, 1); XCTAssertEqual(snap.unseenFailures, 1); XCTAssertEqual(snap.runnersQueued, 3)
-        let link = AgentLink(socketPath: socket, serverVerifier: nil) { _ in }
+        let link = AgentLink(socketPath: socket) { _ in }
         let outcome = await link.ack()
-        XCTAssertEqual(outcome, .notAuthorized)
-        XCTAssertNotNil(outcome.notice)
-    }
-
-    func testAServerTheVerifierRefusesIsNeverUsed() async throws {
-        try startServer()
-        do { _ = try await AgentLink.fetchOnce(socketPath: socket, serverVerifier: Trust(ok: false)); XCTFail("expected a refusal") } catch {}
-        let link = AgentLink(socketPath: socket, serverVerifier: Trust(ok: false)) { _ in }
-        let outcome = await link.ack()
-        XCTAssertNotEqual(outcome, .notAuthorized, "the request must not have reached the server")
-        _ = try await AgentLink.fetchOnce(socketPath: socket, serverVerifier: Trust(ok: true))
+        XCTAssertEqual(outcome, .done("Acknowledged 1 failure"))
     }
 
     func testNoSocketMeansNoAgent() async {
-        do { _ = try await AgentLink.fetchOnce(socketPath: socket, serverVerifier: nil); XCTFail("expected an error") } catch { XCTAssertTrue((error as? IPCError)?.isUnavailable ?? false) }
-        let outcome = await AgentLink(socketPath: socket, serverVerifier: nil) { _ in }.ack()
+        do { _ = try await AgentLink.fetchOnce(socketPath: socket); XCTFail("expected an error") } catch { XCTAssertTrue((error as? IPCError)?.isUnavailable ?? false) }
+        let outcome = await AgentLink(socketPath: socket) { _ in }.ack()
         XCTAssertEqual(outcome, .agentGone)
     }
 
     func testLinkConnectsThenFollowsTheAgentAwayAndBack() async throws {
         let changes = Changes()
-        let link = AgentLink(socketPath: socket, backoff: ReconnectBackoff(base: 0.1, cap: 0.2), timeoutMs: 1500, serverVerifier: nil) { changes.add($0) }
+        let link = AgentLink(socketPath: socket, backoff: ReconnectBackoff(base: 0.1, cap: 0.2), timeoutMs: 1500) { changes.add($0) }
         link.statusInterval = 0.2
         link.start()
         defer { link.stop() }

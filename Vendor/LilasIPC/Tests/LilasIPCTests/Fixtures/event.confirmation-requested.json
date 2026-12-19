@@ -1,0 +1,21 @@
+{
+  "jsonrpc": "2.0",
+  "method": "event",
+  "params": {
+    "subscription": "sub-1",
+    "event": {
+      "id": "confirm-cfm_0123456789abcdef0123456789abcdef",
+      "source": "lilas",
+      "type": "confirmation.requested",
+      "severity": "notice",
+      "title": "Approve a proposed action",
+      "body": "approval.approve",
+      "actions": [],
+      "ts": 1765800000,
+      "confirmation": {
+        "id": "cfm_0123456789abcdef0123456789abcdef",
+        "nonce": "n0"
+      }
+    }
+  }
+}

@@ -23,15 +23,22 @@ SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 cd "$ROOT"
 if (( UNIVERSAL )); then
   swift build -c release --product WaitBoard --arch arm64 --arch x86_64
+  swift build -c release --product waitboard-agent --arch arm64 --arch x86_64
   BIN="$(swift build -c release --product WaitBoard --arch arm64 --arch x86_64 --show-bin-path)/WaitBoard"
+  AGENT_BIN="$(swift build -c release --product waitboard-agent --arch arm64 --arch x86_64 --show-bin-path)/waitboard-agent"
 else
   swift build -c release --product WaitBoard
+  swift build -c release --product waitboard-agent
   BIN="$(swift build -c release --product WaitBoard --show-bin-path)/WaitBoard"
+  AGENT_BIN="$(swift build -c release --product waitboard-agent --show-bin-path)/waitboard-agent"
 fi
 APP="$OUT/WaitBoard.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/WaitBoard"
+# the background service (`waitboard daemon install` looks for it next to the app executable); it needs no SwiftPM resource bundle (the engine bundle below is the app's only one)
+cp "$AGENT_BIN" "$APP/Contents/MacOS/waitboard-agent"
+chmod +x "$APP/Contents/MacOS/waitboard-agent"
 # the TypeScript engine bundle (shadow mode, docs/engine/DESIGN.md 7): SwiftPM's resource bundle of the WaitBoardEngineJS target
 ENGINE_RES="$(dirname "$BIN")/WaitBoard_WaitBoardEngineJS.bundle"
 [[ -d "$ENGINE_RES" ]] && cp -R "$ENGINE_RES" "$APP/Contents/Resources/"
@@ -64,6 +71,8 @@ PLIST
 # hardened runtime and timestamps only matter for Developer ID (notarization)
 opts=(--force --sign "$SIGN_IDENTITY")
 [[ "$SIGN_IDENTITY" != "-" ]] && opts+=(--options runtime --timestamp)
+# the agent is a nested executable: sign it on its own first (notarization needs hardened runtime and a timestamp on it), then the bundle
+codesign "${opts[@]}" --identifier io.github.fantasywind.waitboard.agent "$APP/Contents/MacOS/waitboard-agent"
 codesign "${opts[@]}" "$APP"
 codesign --verify --deep --strict "$APP"
 echo "$APP ($VERSION build $BUILD, signed with $SIGN_IDENTITY)"

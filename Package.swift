@@ -41,9 +41,16 @@ var targets: [Target] = [
         dependencies: [
             "WaitBoardCore", "WaitBoardRelay", "WaitBoardHost",
             .target(name: "WaitBoardAgentIPC", condition: .when(platforms: [.macOS])),
+            .target(name: "WaitBoardAgentRelay", condition: .when(platforms: [.macOS])),
         ],
         path: "Sources/waitboard-agent",
-        exclude: ["IPC"]
+        exclude: ["IPC", "Relay"]
+    ),
+    // The relay of this Mac inside the agent: host, sensors and the mac-host state machine (docs/design/relay-in-agent.md). macOS only: IOKit, Network, CoreGraphics.
+    .target(
+        name: "WaitBoardAgentRelay",
+        dependencies: ["WaitBoardCore", "WaitBoardRelay", "WaitBoardHost", "WaitBoardAgentIPC"],
+        path: "Sources/waitboard-agent/Relay"
     ),
     // The agent's local IPC endpoint (LilasIPC protocol 1.0). macOS only: the vendored package uses Darwin and Security.
     .target(
@@ -103,6 +110,11 @@ var targets: [Target] = [
         name: "WaitBoardEngineJSTests",
         dependencies: ["WaitBoardCore", "WaitBoardEngineJS", "WaitBoardRelay"],
         path: "Tests/WaitBoardEngineJSTests"
+    ),
+    .testTarget(
+        name: "WaitBoardAgentRelayTests",
+        dependencies: ["WaitBoardCore", "WaitBoardRelay", "WaitBoardHost", "WaitBoardAgentIPC", "WaitBoardAgentRelay"],
+        path: "Tests/WaitBoardAgentRelayTests"
     ),
     .testTarget(
         name: "WaitBoardRelayTests",

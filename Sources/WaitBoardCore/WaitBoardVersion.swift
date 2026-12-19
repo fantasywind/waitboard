@@ -1,2 +1,2 @@
 // The release version. Kept equal to the VERSION file at the repo root (a test checks it); the app bundle's Info.plist wins when there is one.
-public let waitBoardVersion = "0.7.0"
+public let waitBoardVersion = "0.8.0"

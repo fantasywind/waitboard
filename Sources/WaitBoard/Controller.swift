@@ -69,12 +69,18 @@ final class Controller: NSObject {
     let requests = WaitRequestStore()
     var waitObserver: NSObjectProtocol?
     let relay = RelayManager(sensors: MacSensors(), makeKeyStore: makeRelayKeyStore, hostName: { Host.current().localizedName })
+    /// Who runs the relay: this app (as before) or waitboard-agent, with this app as its UI (docs/design/relay-in-agent.md).
+    lazy var relayRemote = RelayRemote(model: settingsModel.relay)
+    lazy var relayCoordinator = RelayCoordinator(local: relay, remote: relayRemote, keychain: makeKeychainRelayStore,
+                                                          agentHoldsIdentity: { AgentIdentityStore.standard(supportDir: MacHost.supportDir, log: { _ in }).heldByAgent })
     /// Shadow mode (docs/engine/DESIGN.md 7): nil unless `WB_ENGINE=shadow` or the `WBEngine` default says so.
     var shadow: ShadowRunner?
     /// The link to waitboard-agent. While `agentLink.snapshot` is non-nil the app only listens; otherwise it works as it always did.
     let agentHub = AgentLinkHub()
     var agentLink: AgentLink { agentHub.link }
-    var agentSnapshot: AgentSnapshot? { agentLink.snapshot }
+    /// The agent's board, only while the agent is looking at GitHub for this Mac. An agent that waits for the app's lock or for the identity move polls nothing:
+    /// its board is frozen, so the app falls back to its own polling (docs/design/relay-in-agent.md 3.2).
+    var agentSnapshot: AgentSnapshot? { AgentRelayState.agentPolls(relayCoordinator.agentState) ? agentLink.snapshot : nil }
 
     override init() {
         prefs = PrefsStore.load()
@@ -86,6 +92,7 @@ final class Controller: NSObject {
         notifyEngine = NotifyEngine(store: history)
         settingsModel = SettingsModel(prefs: prefs)
         super.init()
+        installKeychainAccessLog()
         agentHub.onChange { [weak self] _ in self?.work.async { self?.publish() } }
         if ShadowRunner.isEnabled() { shadow = ShadowRunner(client: engine.client, history: history) }
     }
@@ -171,6 +178,18 @@ final class Controller: NSObject {
         startUsageLog()
         startWaitSupport()
         relay.attach(self, model: settingsModel.relay)
+        relayRemote.onNotices = { [weak self] notices in DispatchQueue.main.async { self?.notifier.deliver(notices) } }
+        relayRemote.onPrefsChanged = { [weak self] in self?.reloadPrefs() }
+        relayCoordinator.log = { FileHandle.standardError.write(Data(("[relay] " + $0 + "\n").utf8)) }
+        relayCoordinator.onAgentState = { [weak self] _ in self?.work.async { self?.schedulePoll(after: 0) } }
+        relayCoordinator.onAgentUnavailable = { [weak self] why in DispatchQueue.main.async { self?.settingsModel.relay.apply(why) } }
+        settingsModel.relay.restartAgent = { [weak self] in
+            DispatchQueue.global().async {
+                do { try DaemonCLI.restart(.current()) }
+                catch { DispatchQueue.main.async { self?.settingsModel.relay.error = L("The background service could not be restarted. Run `waitboard daemon install` in a terminal.") } }
+            }
+        }
+        relayCoordinator.start()
         agentLink.start()
     }
 
@@ -379,6 +398,15 @@ final class Controller: NSObject {
         relay.localPrefsChanged(p)
     }
 
+    /// The background service saved preferences (shared ones from another device): take them over without writing them back.
+    func reloadPrefs() {
+        let p = PrefsStore.load()
+        guard p != prefs else { return }
+        prefs = p
+        if settingsModel.prefs != p { settingsModel.prefs = p }
+        work.async { [weak self] in self?.engine.prefs = p; self?.publish() }
+    }
+
     func toggleMute() {
         update { $0.mutedUntil = $0.isMuted(Date()) ? nil : Date().addingTimeInterval(3600) }
     }
@@ -423,6 +451,7 @@ final class Controller: NSObject {
         panel.setFrame(NSRect(x: x, y: anchor.minY - size.height - 4, width: size.width, height: size.height), display: true)
         panel.orderFrontRegardless()
         relay.sensors.viewing = true
+        relayCoordinator.setViewing(true)
         monitors.append(NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in self?.close() } as Any)
         monitors.append(NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] e in
             if e.keyCode == 53 { self?.close(); return nil }
@@ -434,6 +463,7 @@ final class Controller: NSObject {
     func close() {
         panel.orderOut(nil)
         relay.sensors.viewing = false
+        relayCoordinator.setViewing(false)
         // Drop the hosted views: SwiftUI keeps running their animations (the running-segment fade) while the panel is hidden.
         panel.contentView?.subviews.forEach { $0.removeFromSuperview() }
         hover.reset()

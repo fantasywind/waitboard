@@ -4,13 +4,6 @@ import LilasIPC
 import XCTest
 @testable import LilasIPCServer
 
-/// A verifier that answers what the test says; the real code-signature check
-/// is replaced so tests need no signed binaries.
-struct StubPeerVerifier: PeerVerifier {
-    let answer: PeerVerification
-    func verify(_ evidence: PeerEvidence?) -> PeerVerification { answer }
-}
-
 final class RecordingAudit: AuditLog, @unchecked Sendable {
     private let lock = NSLock()
     private var stored: [AuditEntry] = []
@@ -57,13 +50,13 @@ final class RawClient {
         guard result == 0 else { throw POSIXError(.ECONNREFUSED) }
     }
 
-    init(adopting descriptor: Int32) {
-        fd = descriptor
-        var quiet: Int32 = 1
-        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &quiet, socklen_t(MemoryLayout<Int32>.size))
-    }
-
     deinit { close(fd) }
+
+    /// Raw bytes, no newline added.
+    func send(partial text: String) {
+        let data = Array(text.utf8)
+        _ = data.withUnsafeBytes { write(fd, $0.baseAddress!, data.count) }
+    }
 
     func send(_ text: String) {
         let data = Array((text + "\n").utf8)
@@ -98,7 +91,7 @@ func errorCode(_ response: [String: Any]?) -> Int? {
 }
 
 /// An IPC server on a private socket with a recording audit and a registry
-/// holding a normal action, a scoped action and one provisional high-risk one.
+/// holding normal actions and one high-risk one.
 final class ServerFixture {
     let directory: String
     let socketPath: String
@@ -107,10 +100,11 @@ final class ServerFixture {
     let ran = Locked<[String]>([])
 
     init(
-        authorizer: Authorizer = ReadOnlyAuthorizer(),
-        verifier: PeerVerifier = DenyAllPeerVerifier(),
         rateLimiter: RateLimiter = RateLimiter(),
-        audit extraAudit: AuditLog? = nil
+        audit extraAudit: AuditLog? = nil,
+        requestDeadlineMs: Int = 10_000,
+        confirmationClock: @escaping @Sendable () -> Double = { Date().timeIntervalSince1970 },
+        statusViews: [String: @Sendable () throws -> StatusResult] = [:]
     ) throws {
         directory = try makeSocketDirectory()
         socketPath = directory + "/s.sock"
@@ -121,8 +115,8 @@ final class ServerFixture {
             return ActionOutcome(ok: true, summary: "paused \(args.count) args")
         }
         try registry.registerAction(CapabilityAction(id: "loop.resume")) { _ in ActionOutcome(ok: true) }
-        try registry.registerAction(CapabilityAction(id: "pairing.revoke", risk: .high)) { _ in
-            ran.mutate { $0.append("pairing.revoke") }
+        try registry.registerAction(CapabilityAction(id: "approval.approve", risk: .high)) { _ in
+            ran.mutate { $0.append("approval.approve") }
             return ActionOutcome(ok: true)
         }
         try registry.registerAction(CapabilityAction(id: "loop.long")) { _ in
@@ -130,10 +124,11 @@ final class ServerFixture {
         }
         let sink = MultiAudit([audit] + (extraAudit.map { [$0] } ?? []))
         server = IPCServer(configuration: IPCServerConfiguration(
-            tool: "test-daemon", version: "1.2.3", registry: registry, authorizer: authorizer,
-            peerVerifier: verifier,
+            tool: "test-daemon", version: "1.2.3", registry: registry,
             status: { StatusResult(health: .ok, summary: "all good") },
-            config: StubConfig(), audit: sink, rateLimiter: rateLimiter
+            statusViews: statusViews,
+            config: StubConfig(), audit: sink, rateLimiter: rateLimiter,
+            requestDeadlineMs: requestDeadlineMs, confirmationClock: confirmationClock
         ))
         try server.listen(path: socketPath)
     }
@@ -172,35 +167,5 @@ func makeSocketDirectory() throws -> String {
     guard mkdtemp(&template) != nil else { throw POSIXError(.EIO) }
     let path = String(cString: template)
     chmod(path, 0o700)
-    return path
-}
-
-enum TokenFixture {
-    struct Example: Decodable {
-        let token: String
-        let sha256: String
-        let valid: Bool
-    }
-
-    struct File: Decodable {
-        let examples: [Example]
-        let invalid: [String]
-    }
-
-    static func load() throws -> File {
-        let url = Bundle.module.resourceURL!.appendingPathComponent("Fixtures/pairing-token.golden.json")
-        return try JSONDecoder().decode(File.self, from: Data(contentsOf: url))
-    }
-}
-
-/// Writes a `pairings.json` as the TS side does (0600) and returns its path.
-func writePairings(_ records: [PairingRecord], in directory: String, mode: mode_t = 0o600) throws -> String {
-    let path = directory + "/pairings.json"
-    struct Shape: Encodable {
-        let version = 1
-        let pairings: [PairingRecord]
-    }
-    try JSONEncoder().encode(Shape(pairings: records)).write(to: URL(fileURLWithPath: path))
-    chmod(path, mode)
     return path
 }

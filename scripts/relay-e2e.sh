@@ -17,7 +17,7 @@ WORK="$(mktemp -d /tmp/wb-e2e.XXXXXX)"
 RELAY_PORT="${WB_E2E_RELAY_PORT:-8788}"; GH_PORT="${WB_E2E_GH_PORT:-9911}"
 RELAY="http://127.0.0.1:$RELAY_PORT"
 SECRET="e2e-$(openssl rand -hex 24)"
-APP="$ROOT/dist/WaitBoard.app/Contents/MacOS/WaitBoard"
+APP="${WB_E2E_APP:-$ROOT/dist/WaitBoard.app/Contents/MacOS/WaitBoard}"
 AGENT_KIND="${WB_E2E_AGENT:-swift}"; UPGRADE="${WB_E2E_UPGRADE:-0}"
 [[ "$AGENT_KIND" == swift || "$AGENT_KIND" == node ]] || { echo "WB_E2E_AGENT must be swift or node"; exit 64; }
 (( UPGRADE )) && AGENT_KIND=swift   # an upgrade starts from the Swift agent

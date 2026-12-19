@@ -109,6 +109,42 @@ public final class FileKeyStore: KeyStore {
         let dir = URL(fileURLWithPath: path).deletingLastPathComponent().path
         try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         guard chmod(dir, 0o700) == 0 else { throw CocoaError(.fileWriteNoPermission) }
+        // Earlier builds excluded the whole folder, which also kept history.sqlite and state.json out of backups: lift that, keep only the key file excluded.
+        Self.includeInBackup(dir)
+        if FileManager.default.fileExists(atPath: path) { Self.excludeFromBackup(path) }
+    }
+
+    /// The extended attribute Time Machine and Migration Assistant look at. `URLResourceValues.isExcludedFromBackup` answers from a cache and is also true for children of
+    /// an excluded folder, so neither the guards nor the tests rely on it: the attribute itself is read and written.
+    static let backupExclusionAttribute = "com.apple.metadata:com_apple_backup_excludeItem"
+
+    /// Marks `path` as excluded from Time Machine and Migration Assistant. The flag lives on the inode, so a file that is replaced by `rename` needs it again.
+    /// Only the identity file gets it, never its folder: the folder also holds data that belongs in a backup.
+    public static func excludeFromBackup(_ path: String) {
+        #if canImport(Darwin)
+        var url = URL(fileURLWithPath: path)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? url.setResourceValues(values)
+        #endif
+    }
+
+    /// Removes the exclusion from `path` (a folder that an earlier build excluded as a whole). A no-op when the flag is not set.
+    public static func includeInBackup(_ path: String) {
+        #if canImport(Darwin)
+        guard isExcludedFromBackup(path) else { return }
+        // dropping the attribute itself is exact; setting the resource value to false can leave a marker that merely says "not excluded"
+        removexattr(path, backupExclusionAttribute, XATTR_NOFOLLOW)
+        #endif
+    }
+
+    /// True when `path` itself carries the exclusion attribute (read with `getxattr`, never from the resource value cache).
+    public static func isExcludedFromBackup(_ path: String) -> Bool {
+        #if canImport(Darwin)
+        return getxattr(path, backupExclusionAttribute, nil, 0, 0, XATTR_NOFOLLOW) >= 0
+        #else
+        return false
+        #endif
     }
 
     /// A missing file is an empty store; a file that cannot be read or does not parse is an error (an empty answer would look like "never enrolled" and a later
@@ -141,6 +177,8 @@ public final class FileKeyStore: KeyStore {
         guard fsync(fd) == 0 else { throw CocoaError(.fileWriteUnknown) }
         guard close(fd) == 0 else { done = false; throw CocoaError(.fileWriteUnknown) }
         done = true
+        // the new inode has no exclusion flag of its own: set it before the rename so the key is never in a backup, not even for an instant
+        Self.excludeFromBackup(tmp)
         guard rename(tmp, path) == 0 else { unlink(tmp); throw CocoaError(.fileWriteUnknown) }
     }
 

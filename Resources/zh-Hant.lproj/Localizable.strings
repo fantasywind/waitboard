@@ -293,6 +293,7 @@
 "Reject" = "拒絕";
 "Not syncing" = "未同步";
 "Could not open the relay enrollment: " = "無法開啟中繼站設定：";
+"The relay is not ready yet. Try again in a moment." = "中繼站尚未就緒，請稍後再試。";
 "Polling GitHub: this Mac" = "由這台 Mac 輪詢 GitHub";
 "Polling GitHub: %@" = "由「%@」輪詢 GitHub";
 "Relay unreachable · polling locally for your requests only" = "連不上中繼站 · 只替你的請求在本機輪詢";
@@ -368,6 +369,11 @@
 "Turn on" = "開啟";
 "The relay has no cloud agent to turn off." = "中繼站沒有可關閉的雲端代理。";
 "Enter a GitHub token of at most 512 characters." = "請輸入 GitHub token（最多 512 個字元）。";
+"The Keychain is not available right now. Unlock it or sign in to this Mac's session; the background service tries again by itself." = "鑰匙圈已鎖定或暫時無法使用。解鎖鑰匙圈或登入這台 Mac 的使用者工作階段後，背景服務會自動恢復。";
+"The background service is not running." = "背景服務未執行。";
+"This Mac's relay keys are held by the background service (waitboard-agent), so the relay is paused until it runs again. WaitBoard keeps checking." = "這台 Mac 的中繼站金鑰由背景服務（waitboard-agent）保管，服務恢復執行前中繼站會暫停。WaitBoard 會持續偵測。";
+"Restart background service" = "重新啟動背景服務";
+"The background service could not be restarted. Run `waitboard daemon install` in a terminal." = "無法重新啟動背景服務。請在終端機執行 `waitboard daemon install`。";
 "Read and accept the statement before turning the cloud agent on." = "請先閱讀並接受聲明，才能開啟雲端代理。";
 "The cloud agent runs inside your Cloudflare account, as part of your relay Worker. To poll GitHub and publish your board, it holds your WaitBoard vault key, its own device keys and a GitHub token. Cloudflare, and anyone with access to your Cloudflare account, can technically read them, and through them your board contents and the GitHub data the token can read. End-to-end encryption does not apply to a relay that runs the cloud agent. Use a VM agent instead if that matters to you. Use a read-only fine-grained token." = "雲端代理在你的 Cloudflare 帳號內執行，是你的中繼站 Worker 的一部分。為了輪詢 GitHub 並發布你的看板，它持有你的 WaitBoard 保管庫金鑰、它自己的裝置金鑰，以及一組 GitHub token。Cloudflare，以及任何能存取你 Cloudflare 帳號的人，技術上都能讀取這些內容，並藉此讀取你的看板內容與該 token 能讀取的 GitHub 資料。執行雲端代理的中繼站不適用端對端加密。若這對你很重要，請改用 VM 代理。請使用唯讀的細粒度 token。";
 
@@ -461,3 +467,11 @@
 "Unseen failures" = "未讀失敗";
 "%d/%d busy · %d queued" = "忙碌 %d/%d · 排隊 %d";
 "GitHub quota left: %d" = "GitHub 剩餘額度：%d";
+"Runs in the background service (waitboard-agent). It keeps going when WaitBoard is quit." = "由背景服務（waitboard-agent）執行，結束 WaitBoard 後仍會持續運作。";
+"The background service did not answer." = "背景服務沒有回應。";
+"The background service refused this." = "背景服務拒絕了這個操作。";
+"The relay keys in the Keychain were not made by WaitBoard's background service, so they are not used. Run `waitboard-agent relay reset` in a terminal and set the relay up again." = "鑰匙圈裡的中繼站金鑰不是由 WaitBoard 背景服務建立的，因此不會使用。請在終端機執行 `waitboard-agent relay reset`，再重新設定中繼站。";
+"Leaving the relay did not finish removing the keys from this Mac. The background service keeps trying; set the relay up again once it has. If it does not finish, run `waitboard-agent relay reset` in a terminal first." = "離開中繼站時，這台 Mac 上的金鑰沒有完全移除。背景服務會持續重試，完成後再重新設定中繼站。若一直沒有完成，請先在終端機執行 `waitboard-agent relay reset`。";
+"The Keychain refused to keep the relay keys on this Mac. Waiting does not help: check the login keychain in Keychain Access, then restart the background service." = "鑰匙圈拒絕保存這台 Mac 的中繼站金鑰。等待無法解決：請在「鑰匙圈存取」檢查登入鑰匙圈，然後重新啟動背景服務。";
+"The background service is waiting." = "背景服務等待中。";
+"The background service is running but has not taken over the relay yet. WaitBoard keeps checking." = "背景服務正在執行，但尚未接手中繼站。WaitBoard 會持續偵測。";

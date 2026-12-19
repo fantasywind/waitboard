@@ -10,16 +10,10 @@ let package = Package(
     products: [
         .library(name: "LilasIPC", targets: ["LilasIPC"]),
         .library(name: "LilasIPCServer", targets: ["LilasIPCServer"]),
-        .executable(name: "lilas-ipc-gate", targets: ["lilas-ipc-gate"]),
     ],
     targets: [
         .target(name: "LilasIPC"),
         .target(name: "LilasIPCServer", dependencies: ["LilasIPC"]),
-        .executableTarget(name: "lilas-ipc-gate", dependencies: ["LilasIPC", "LilasIPCServer"]),
-        .testTarget(
-            name: "LilasIPCGateTests",
-            dependencies: ["lilas-ipc-gate", "LilasIPCServer", "LilasIPC"]
-        ),
         .testTarget(
             name: "LilasIPCTests",
             dependencies: ["LilasIPC"],

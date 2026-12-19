@@ -1,0 +1,16 @@
+{
+  "jsonrpc": "2.0",
+  "id": 9,
+  "method": "invoke",
+  "params": {
+    "action": "approval.approve",
+    "args": {
+      "id": "apr-0123456789abcdef0123456789abcdef"
+    },
+    "confirm": true,
+    "confirmation": {
+      "id": "cfm_0123456789abcdef0123456789abcdef",
+      "nonce": "n0"
+    }
+  }
+}

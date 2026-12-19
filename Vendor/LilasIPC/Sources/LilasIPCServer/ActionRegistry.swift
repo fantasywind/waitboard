@@ -32,16 +32,22 @@ public typealias ActionHandler = @Sendable (ActionArgs) throws -> ActionOutcome
 /// What a tool offers through the fixed methods: metrics, items, event types
 /// and actions. New features register here; they never add methods.
 public final class ActionRegistry: @unchecked Sendable {
-    /// PROVISIONAL, mirrors the TS registry: high-risk actions need a verified
-    /// peer plus `confirm: true`; a pairing token can never run them.
-    public static let provisionalHighRiskActions: Set<String> = [
-        "line.mode.switch", "assistant.outbound.approve", "heavy.job.cancel",
-        "setup.leftovers.purge", "pairing.revoke", "assistant.disable",
+    /// High-risk actions as ruled by the user, mirroring the TS registry
+    /// (`high-risk-actions.golden.json`): they run only after a human
+    /// confirmation (`ConfirmationStore`). `line.mode.switch`
+    /// is split by direction: only `-sync` is high, `-local` is a normal write.
+    /// `recording.discard` is a normal write since the 2026-12-16 ruling;
+    /// `recording.start` is high-risk (the microphone permission belongs to the
+    /// recorder, so no same-account caller may start it on its own).
+    public static let highRiskActions: Set<String> = [
+        "approval.approve", "assistant.outbound.approve",
+        "line.chat.bind", "line.chat.enable", "line.chat.include", "line.mode.switch-sync",
+        "line.pairing.approve", "recording.start", "secret.import", "setup.leftovers.purge",
     ]
 
     public enum RegistrationError: Error, Equatable {
         case duplicate(String)
-        /// A provisional high-risk id must be declared `.high`.
+        /// A high-risk id must be declared `.high`.
         case mustBeHighRisk(String)
     }
 
@@ -66,7 +72,7 @@ public final class ActionRegistry: @unchecked Sendable {
     public func registerAction(_ action: CapabilityAction, handler: @escaping ActionHandler) throws {
         try lock.withLock {
             guard actions[action.id] == nil else { throw RegistrationError.duplicate(action.id) }
-            if Self.provisionalHighRiskActions.contains(action.id), action.risk != .high {
+            if Self.highRiskActions.contains(action.id), action.risk != .high {
                 throw RegistrationError.mustBeHighRisk(action.id)
             }
             actions[action.id] = Entry(action: action, handler: handler)
@@ -76,6 +82,10 @@ public final class ActionRegistry: @unchecked Sendable {
 
     public func risk(of id: String) -> ActionRisk? {
         lock.withLock { actions[id]?.action.risk }
+    }
+
+    func action(_ id: String) -> CapabilityAction? {
+        lock.withLock { actions[id]?.action }
     }
 
     func run(_ id: String, args: ActionArgs) throws -> ActionOutcome {

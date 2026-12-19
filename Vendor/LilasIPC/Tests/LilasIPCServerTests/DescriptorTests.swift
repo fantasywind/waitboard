@@ -17,24 +17,6 @@ final class DescriptorTests: XCTestCase {
         XCTAssertTrue(accepted.allSatisfy(FileDescriptors.hasCloseOnExec))
     }
 
-    func testChildChannelKeepsOnlyTheChildEndInheritable() throws {
-        let channel = try ChildChannel.make()
-        defer { close(channel.serverEnd); close(channel.childEnd) }
-        XCTAssertTrue(FileDescriptors.hasCloseOnExec(channel.serverEnd))
-        XCTAssertFalse(FileDescriptors.hasCloseOnExec(channel.childEnd))
-    }
-
-    func testAdoptedDescriptorBecomesCloseOnExec() throws {
-        let fixture = try ServerFixture()
-        defer { fixture.stop() }
-        var pair: [Int32] = [0, 0]
-        XCTAssertEqual(socketpair(AF_UNIX, SOCK_STREAM, 0, &pair), 0)
-        defer { close(pair[0]) }
-        XCTAssertFalse(FileDescriptors.hasCloseOnExec(pair[1]))
-        XCTAssertTrue(fixture.server.serve(adoptedDescriptor: pair[1], verifiedPeer: nil))
-        XCTAssertTrue(FileDescriptors.hasCloseOnExec(pair[1]))
-    }
-
     /// Spawns a child with plain `posix_spawn` (everything not close-on-exec
     /// is inherited) and has it list the descriptors it holds.
     private func descriptorsHeldByChild() throws -> Set<Int32> {
@@ -65,12 +47,7 @@ final class DescriptorTests: XCTestCase {
         defer { fixture.stop() }
         let client = try fixture.client()
         XCTAssertNotNil(client.call(1, "hello")?["result"])
-        let channel = try ChildChannel.make()
-        defer { close(channel.serverEnd); close(channel.childEnd) }
-
         let held = try descriptorsHeldByChild()
-        XCTAssertTrue(held.contains(channel.childEnd), "the child's end is the one descriptor meant to be inherited")
-        XCTAssertFalse(held.contains(channel.serverEnd), "the server end of the pair must stay here")
         XCTAssertFalse(held.contains(fixture.server.listeningDescriptor), "the listen descriptor must not leak")
         for connection in fixture.server.connectionDescriptors {
             XCTAssertFalse(held.contains(connection), "an accepted connection must not leak")

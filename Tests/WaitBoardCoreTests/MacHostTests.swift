@@ -34,7 +34,7 @@ final class MacHostTests: XCTestCase {
     }
 
     private func env(launchctl: String?, test: Bool = true) -> DaemonCLI.Environment {
-        DaemonCLI.Environment(launchctlOverride: launchctl, launchAgentsDir: dir + "/LaunchAgents", uid: 501, underTest: test, agentBinary: nil, logDir: dir + "/logs", presencePath: dir + "/agent-alive.json", lockPath: dir + "/agent.lock")
+        DaemonCLI.Environment(launchctlOverride: launchctl, launchAgentsDir: dir + "/LaunchAgents", uid: 501, underTest: test, agentBinary: nil, logDir: dir + "/logs", presencePath: dir + "/agent-alive.json", lockPath: dir + "/agent.lock", supportDir: dir + "/support")
     }
 
     // MARK: single poller
@@ -48,6 +48,16 @@ final class MacHostTests: XCTestCase {
         lock.release()
         XCTAssertFalse(AgentLock.isHeld(path: path), "a stopped agent frees the lock: the app polls again")
         XCTAssertNotNil(AgentLock.tryAcquire(path: path))
+    }
+
+    /// A child process (`gh`, `launchctl`) that inherited the descriptor would keep the flock after the agent is gone.
+    func testLockDescriptorsAreNotInheritedByChildren() throws {
+        let path = dir + "/cloexec.lock"
+        let lock = try XCTUnwrap(AgentLock.tryAcquire(path: path))
+        let flags = fcntl(lock.descriptorForTests, F_GETFD)
+        XCTAssertGreaterThanOrEqual(flags, 0)
+        XCTAssertNotEqual(flags & FD_CLOEXEC, 0, "O_CLOEXEC is set")
+        lock.release()
     }
 
     func testPresenceFileIsPrivateFromTheStart() throws {
@@ -157,6 +167,54 @@ final class MacHostTests: XCTestCase {
         try DaemonCLI.uninstall(e)
         XCTAssertFalse(FileManager.default.fileExists(atPath: e.plistPath))
         XCTAssertTrue(try String(contentsOfFile: lc.log, encoding: .utf8).hasSuffix("bootout gui/501/com.waitboard.agent\n"))
+    }
+
+    /// An agent that holds this Mac's relay identity leaves it behind when it is uninstalled: the command says so and says how to leave, and still does what it was asked.
+    func testUninstallWarnsWhenTheAgentHoldsTheRelayIdentity() throws {
+        let lc = try fakeLaunchctl()
+        var e = env(launchctl: lc.path)
+        var said: [String] = []
+        e.warn = { said.append($0) }
+        try DaemonCLI.install(e, agent: try fakeAgent())
+        try DaemonCLI.uninstall(e)
+        XCTAssertEqual(said, [], "no relay identity of the agent: nothing to warn about")
+        XCTAssertNil(DaemonCLI.identityWarning(e))
+
+        try FileManager.default.createDirectory(atPath: e.supportDir, withIntermediateDirectories: true)
+        FileManager.default.createFile(atPath: e.supportDir + "/relay-identity.json.in-keychain", contents: Data("{}".utf8))
+        try DaemonCLI.install(e, agent: try fakeAgent())
+        XCTAssertEqual(DaemonCLI.main(["uninstall"], environment: e), 0, "the uninstall still happens")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: e.plistPath))
+        let text = try XCTUnwrap(said.first)
+        XCTAssertEqual(said.count, 1)
+        for part in ["com.waitboard.relay.identity", "does not remove it", "Settings > Devices > Leave", "relay reset", "brew uninstall --zap"] {
+            XCTAssertTrue(text.contains(part), part)
+        }
+        // an identity whose leave is still being removed counts as held as well
+        try FileManager.default.removeItem(atPath: e.supportDir + "/relay-identity.json.in-keychain")
+        XCTAssertNil(DaemonCLI.identityWarning(e))
+        FileManager.default.createFile(atPath: e.supportDir + "/relay-identity.json.pending-destroy", contents: Data("{}".utf8))
+        XCTAssertNotNil(DaemonCLI.identityWarning(e))
+    }
+
+    func testRestartKickstartsALoadedAgentAndRefusesWithoutAPlist() throws {
+        let lc = try fakeLaunchctl()
+        let e = env(launchctl: lc.path)
+        XCTAssertThrowsError(try DaemonCLI.restart(e)) { XCTAssertEqual($0 as? DaemonCLI.Failure, .agentNotFound(DaemonCLI.label)) }
+        try DaemonCLI.install(e, agent: try fakeAgent())
+        try? FileManager.default.removeItem(atPath: lc.log)
+        try DaemonCLI.restart(e)
+        let calls = try String(contentsOfFile: lc.log, encoding: .utf8).split(separator: "\n").map(String.init)
+        XCTAssertEqual(calls, ["print gui/501/com.waitboard.agent", "kickstart -k gui/501/com.waitboard.agent"])
+        XCTAssertEqual(DaemonCLI.main(["restart"], environment: e), 0)
+        XCTAssertThrowsError(try DaemonCLI.restart(env(launchctl: nil))) { XCTAssertEqual($0 as? DaemonCLI.Failure, .launchctlRefused) }
+    }
+
+    func testRestartReportsALaunchctlFailure() throws {
+        let e = env(launchctl: try fakeLaunchctl().path)
+        try DaemonCLI.install(e, agent: try fakeAgent())
+        let failing = env(launchctl: try fakeLaunchctl(status: 5).path)
+        XCTAssertThrowsError(try DaemonCLI.restart(failing)) { guard case .launchctlFailed = $0 as? DaemonCLI.Failure else { return XCTFail("\($0)") } }
     }
 
     func testInstallReportsALaunchctlFailureAndMissingAgent() throws {

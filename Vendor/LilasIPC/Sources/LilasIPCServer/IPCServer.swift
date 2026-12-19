@@ -6,9 +6,9 @@ public struct IPCServerConfiguration: Sendable {
     public var tool: String
     public var version: String
     public var registry: ActionRegistry
-    public var authorizer: Authorizer
-    public var peerVerifier: PeerVerifier
     public var status: @Sendable () throws -> StatusResult
+    /// Answers of `status {view}` besides the plain status, by view name (`chats`).
+    public var statusViews: [String: @Sendable () throws -> StatusResult]
     public var config: ConfigProvider?
     public var audit: AuditLog?
     public var rateLimiter: RateLimiter
@@ -17,14 +17,18 @@ public struct IPCServerConfiguration: Sendable {
     public var maxConnections: Int
     public var maxSubscriptionsPerConnection: Int
     public var writeTimeoutMs: Int
+    /// A request line must be complete this long after its first byte; a
+    /// client that trickles bytes (slowloris) is dropped.
+    public var requestDeadlineMs: Int
+    /// Epoch seconds; injectable so tests can expire confirmations.
+    public var confirmationClock: @Sendable () -> Double
 
     public init(
         tool: String,
         version: String,
         registry: ActionRegistry = ActionRegistry(),
-        authorizer: Authorizer = ReadOnlyAuthorizer(),
-        peerVerifier: PeerVerifier = DenyAllPeerVerifier(),
         status: @escaping @Sendable () throws -> StatusResult,
+        statusViews: [String: @Sendable () throws -> StatusResult] = [:],
         config: ConfigProvider? = nil,
         audit: AuditLog? = nil,
         rateLimiter: RateLimiter = RateLimiter(),
@@ -32,14 +36,15 @@ public struct IPCServerConfiguration: Sendable {
         idleTimeoutMs: Int = 60_000,
         maxConnections: Int = 32,
         maxSubscriptionsPerConnection: Int = 4,
-        writeTimeoutMs: Int = 5_000
+        writeTimeoutMs: Int = 5_000,
+        requestDeadlineMs: Int = 10_000,
+        confirmationClock: @escaping @Sendable () -> Double = { Date().timeIntervalSince1970 }
     ) {
         self.tool = tool
         self.version = version
         self.registry = registry
-        self.authorizer = authorizer
-        self.peerVerifier = peerVerifier
         self.status = status
+        self.statusViews = statusViews
         self.config = config
         self.audit = audit
         self.rateLimiter = rateLimiter
@@ -48,6 +53,8 @@ public struct IPCServerConfiguration: Sendable {
         self.maxConnections = maxConnections
         self.maxSubscriptionsPerConnection = maxSubscriptionsPerConnection
         self.writeTimeoutMs = writeTimeoutMs
+        self.requestDeadlineMs = requestDeadlineMs
+        self.confirmationClock = confirmationClock
     }
 }
 
@@ -63,13 +70,13 @@ public enum IPCServerStartError: Error, Equatable {
 }
 
 /// Server for local IPC protocol 1.0 on a Unix socket: the seven fixed
-/// methods, per-connection rate limit, request validation, authorization at
-/// the level the call needs, and an audit line for every request.
+/// methods, rate limit, request validation, and an audit line for every
+/// request.
 ///
-/// The server decides nothing about identity itself. A caller's identity comes
-/// from the injected `PeerVerifier` (code signature, by audit token) or from a
-/// pairing token checked by the `Authorizer`; with neither, only read level is
-/// served. Every failure on the way denies.
+/// Trust is the macOS account: the socket is 0600 in a 0700 directory and a
+/// connection from another uid is dropped at accept, so every caller that is
+/// served may read and write. A high-risk `invoke` additionally needs a human
+/// confirmation (see `ConfirmationStore`), whoever the caller is.
 public final class IPCServer: @unchecked Sendable {
     public let configuration: IPCServerConfiguration
 
@@ -80,9 +87,11 @@ public final class IPCServer: @unchecked Sendable {
     private var nextConnectionId = 0
     private var connections: [Int: ServerConnection] = [:]
     private var nextSubscription = 0
+    private let confirmations: ConfirmationStore
 
     public init(configuration: IPCServerConfiguration) {
         self.configuration = configuration
+        confirmations = ConfirmationStore(now: configuration.confirmationClock)
     }
 
     deinit { stop() }
@@ -173,35 +182,14 @@ public final class IPCServer: @unchecked Sendable {
                 Darwin.close(client)
                 continue
             }
-            adopt(client, identity: .fromKernel(PeerEvidence.read(fd: client)))
+            adopt(client)
         }
     }
 
     // MARK: - Connections
 
-    /// How a connection's caller is identified.
-    enum PeerIdentity {
-        /// Evidence read from the socket the caller connected on.
-        case fromKernel(PeerEvidence?)
-        /// A front program that held the real connection already verified the
-        /// caller (the socketpair-inherited descriptor case).
-        case vouched(VerifiedPeer?)
-    }
-
-    /// Serves an already connected descriptor, for example one end of a
-    /// `socketpair` inherited from a signed front program that verified the
-    /// real caller. The server takes ownership of `descriptor`. `verifiedPeer`
-    /// is that front program's verdict: nil serves read level only.
-    ///
-    /// Do not pass a descriptor whose peer is untrusted together with a
-    /// non-nil `verifiedPeer`.
     @discardableResult
-    public func serve(adoptedDescriptor descriptor: Int32, verifiedPeer: VerifiedPeer?) -> Bool {
-        adopt(descriptor, identity: .vouched(verifiedPeer))
-    }
-
-    @discardableResult
-    private func adopt(_ descriptor: Int32, identity: PeerIdentity) -> Bool {
+    private func adopt(_ descriptor: Int32) -> Bool {
         // Every descriptor the server serves stays out of any child process.
         FileDescriptors.setCloseOnExec(descriptor)
         var noSigPipe: Int32 = 1
@@ -210,7 +198,7 @@ public final class IPCServer: @unchecked Sendable {
         let connection: ServerConnection? = lock.withLock {
             guard !stopped, connections.count < configuration.maxConnections else { return nil }
             nextConnectionId += 1
-            let made = ServerConnection(id: nextConnectionId, fd: descriptor, identity: identity)
+            let made = ServerConnection(id: nextConnectionId, fd: descriptor)
             connections[made.id] = made
             return made
         }
@@ -269,11 +257,21 @@ public final class IPCServer: @unchecked Sendable {
         var buffer = Data()
         var chunk = [UInt8](repeating: 0, count: 64 * 1024)
         var idleSince = DispatchTime.now().uptimeNanoseconds
+        // When the oldest unfinished line began; nil while the buffer is empty.
+        var partialSince: UInt64?
+        func overDeadline() -> Bool {
+            guard let started = partialSince else { return false }
+            return (DispatchTime.now().uptimeNanoseconds - started) / 1_000_000 > UInt64(configuration.requestDeadlineMs)
+        }
         while !isStopped {
             var poller = pollfd(fd: connection.fd, events: Int16(POLLIN), revents: 0)
             let ready = poll(&poller, 1, 200)
             if ready < 0 && errno != EINTR { return }
             if ready <= 0 {
+                if overDeadline() {
+                    respondError(connection, id: nil, code: IPCErrorCode.invalidRequest, message: "Request timed out")
+                    return
+                }
                 let idleMs = (DispatchTime.now().uptimeNanoseconds - idleSince) / 1_000_000
                 if idleMs > UInt64(configuration.idleTimeoutMs), !connection.hasSubscriptions { return }
                 continue
@@ -285,8 +283,11 @@ public final class IPCServer: @unchecked Sendable {
                 return
             }
             idleSince = DispatchTime.now().uptimeNanoseconds
+            if buffer.isEmpty { partialSince = DispatchTime.now().uptimeNanoseconds }
             buffer.append(contentsOf: chunk[0..<count])
+            var lineFinished = false
             while let newline = buffer.firstIndex(of: UInt8(ascii: "\n")) {
+                lineFinished = true
                 let line = Data(buffer[buffer.startIndex..<newline])
                 buffer = Data(buffer[buffer.index(after: newline)...])
                 guard line.count <= configuration.maxRequestBytes else {
@@ -300,6 +301,16 @@ public final class IPCServer: @unchecked Sendable {
                 respondError(connection, id: nil, code: IPCErrorCode.invalidRequest, message: "Request too large")
                 return
             }
+            if buffer.isEmpty {
+                partialSince = nil
+            } else {
+                // A line finished above restarts the clock for what is left.
+                if lineFinished { partialSince = DispatchTime.now().uptimeNanoseconds }
+                if overDeadline() {
+                    respondError(connection, id: nil, code: IPCErrorCode.invalidRequest, message: "Request timed out")
+                    return
+                }
+            }
         }
     }
 
@@ -307,18 +318,15 @@ public final class IPCServer: @unchecked Sendable {
 
     private func handle(_ line: Data, on connection: ServerConnection) {
         var entry = AuditEntry(connectionId: connection.id, method: "?", outcome: .ok)
-        func fail(_ id: Any?, _ code: Int, _ message: String) {
+        func fail(_ id: Any?, _ code: Int, _ message: String, _ data: [String: Any]? = nil) {
             entry.outcome = Self.outcome(of: code)
             entry.code = code
             configuration.audit?.record(entry)
-            respondError(connection, id: id, code: code, message: message)
+            respondError(connection, id: id, code: code, message: message, data: data)
         }
 
-        // Identity first (cached per connection), so the limit follows the
-        // caller and not the connection: reconnecting buys no fresh bucket.
-        let peer = resolvePeer(connection)
-        entry.peer = peer?.identifier
-        guard configuration.rateLimiter.tryTake(key: Self.rateLimitKey(peer)) else {
+        // One bucket per account, not per connection: reconnecting buys no fresh bucket.
+        guard configuration.rateLimiter.tryTake(key: Self.rateLimitKey()) else {
             // Before parsing: a flood costs one bucket check, not a parse.
             fail(nil, IPCErrorCode.rateLimited, "Rate limit exceeded; slow down")
             return
@@ -342,22 +350,18 @@ public final class IPCServer: @unchecked Sendable {
         entry.level = level
         entry.action = action
 
-        let credentials = ConnectionCredentials(peer: peer, pairingToken: RequestParsing.presentedToken(request.params))
-        let decision = configuration.authorizer.authorize(AuthRequest(
-            connectionId: connection.id, method: request.method, level: level, action: action, credentials: credentials
-        ))
-        guard case let .allowed(source) = decision else {
-            fail(request.id, IPCErrorCode.unauthorized, "Not authorized for this call")
-            return
-        }
-        entry.source = source
-        if level == .highRisk {
-            guard source == .verifiedPeer else {
-                fail(request.id, IPCErrorCode.unauthorized, "High-risk actions need a verified peer")
+        if level == .highRisk, let action {
+            switch gateHighRisk(request, action: action) {
+            case .confirmed:
+                break
+            case let .needsConfirmation(id):
+                fail(
+                    request.id, IPCErrorCode.confirmationRequired, "High-risk action: needs human confirmation",
+                    ["code": "CONFIRMATION_REQUIRED", "confirmationId": id]
+                )
                 return
-            }
-            guard request.params["confirm"] as? Bool == true else {
-                fail(request.id, IPCErrorCode.confirmationRequired, "High-risk action: confirm and retry with confirm=true")
+            case .invalid:
+                fail(request.id, IPCErrorCode.unauthorized, "Confirmation invalid or expired")
                 return
             }
         }
@@ -373,26 +377,35 @@ public final class IPCServer: @unchecked Sendable {
         }
     }
 
-    /// A verified caller is limited by signing identifier plus Team ID; every
-    /// unverified caller by its uid (the accept check admits only our own
-    /// uid, so they share one bucket).
-    static func rateLimitKey(_ peer: VerifiedPeer?, uid: uid_t = getuid()) -> String {
-        guard let peer else { return "uid:\(uid)" }
-        return "peer:\(peer.teamId ?? "-"):\(peer.identifier)"
+    private enum HighRiskGate {
+        case confirmed
+        case needsConfirmation(id: String)
+        case invalid
     }
 
-    /// The verified caller, decided once per connection from the audit token
-    /// captured at accept time. Nil (never "maybe") on any failure.
-    private func resolvePeer(_ connection: ServerConnection) -> VerifiedPeer? {
-        connection.resolvedPeer {
-            switch connection.identity {
-            case let .vouched(peer): return peer
-            case let .fromKernel(evidence):
-                if case let .verified(peer) = configuration.peerVerifier.verify(evidence) { return peer }
-                return nil
-            }
+    /// A high-risk `invoke` runs only with a proof from a human confirmation:
+    /// `confirm: true` plus `confirmation {id, nonce}` that match a live entry
+    /// for this exact action and args. Anything else starts a new pending
+    /// confirmation and announces it on `confirmation.requested`.
+    private func gateHighRisk(_ request: ParsedRequest, action: String) -> HighRiskGate {
+        let args = RequestParsing.scalars(request.params["args"]) ?? [:]
+        if request.params["confirm"] as? Bool == true, let proof = RequestParsing.confirmation(request.params["confirmation"]) {
+            return confirmations.consume(id: proof.id, nonce: proof.nonce, action: action, args: args) ? .confirmed : .invalid
         }
+        let pending = confirmations.create(action: action, args: args)
+        let title = configuration.registry.action(action)?.title ?? action
+        // Never audited or logged: the nonce is in it.
+        publish(Event(
+            id: "confirm-\(pending.id)", source: configuration.tool, type: IPCProtocol.confirmationEventType,
+            severity: .notice, title: title, body: action, actions: [], ts: Date().timeIntervalSince1970,
+            confirmation: ConfirmationProof(id: pending.id, nonce: pending.nonce)
+        ))
+        return .needsConfirmation(id: pending.id)
     }
+
+    /// Every served caller is the same account (the accept check admits only
+    /// our own uid), so they share one bucket.
+    static func rateLimitKey(uid: uid_t = getuid()) -> String { "uid:\(uid)" }
 
     private func dispatch(_ request: ParsedRequest, connection: ServerConnection) throws -> Encodable {
         switch request.method {
@@ -408,6 +421,13 @@ public final class IPCServer: @unchecked Sendable {
         case IPCProtocol.Method.capabilities:
             return configuration.registry.describe(methods: IPCProtocol.Method.all)
         case IPCProtocol.Method.status:
+            // A view this tool does not serve is refused, never answered with the plain status.
+            if let raw = request.params["view"] {
+                guard let view = raw as? String, let answer = configuration.statusViews[view] else {
+                    throw IPCServerError(code: IPCErrorCode.invalidParams, message: "Unknown status view")
+                }
+                return try answer()
+            }
             return try configuration.status()
         case IPCProtocol.Method.subscribe:
             let types = (request.params["types"] as? [String]).map(Set.init)
@@ -484,10 +504,12 @@ public final class IPCServer: @unchecked Sendable {
         if result is SubscribeResult { connection.markSubscriptionsReady() }
     }
 
-    private func respondError(_ connection: ServerConnection, id: Any?, code: Int, message: String) {
-        let object: [String: Any] = [
-            "jsonrpc": "2.0", "id": id ?? NSNull(), "error": ["code": code, "message": message],
-        ]
+    private func respondError(
+        _ connection: ServerConnection, id: Any?, code: Int, message: String, data: [String: Any]? = nil
+    ) {
+        var error: [String: Any] = ["code": code, "message": message]
+        if let data { error["data"] = data }
+        let object: [String: Any] = ["jsonrpc": "2.0", "id": id ?? NSNull(), "error": error]
         guard let line = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) else { return }
         connection.sendLine(line, timeoutMs: configuration.writeTimeoutMs)
     }

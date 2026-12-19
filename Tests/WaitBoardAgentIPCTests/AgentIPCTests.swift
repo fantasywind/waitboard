@@ -7,10 +7,6 @@ import WaitBoardHost
 import XCTest
 @testable import WaitBoardAgentIPC
 
-private struct AllowWrite: Authorizer {
-    func authorize(_ request: AuthRequest) -> AuthDecision { .allowed(.verifiedPeer) }
-}
-
 private let secrets = ["Acme/Widget", "secret-job", "Secret title", "SecretOrg", "feat-branch", "Deploy Prod"]
 private let t0 = Date(timeIntervalSince1970: 1_700_000_000)
 
@@ -49,8 +45,8 @@ final class AgentIPCTests: XCTestCase {
         try s.write(path: dir + "/state.json")
         if let b { try b.write(path: dir + "/board-summary.json") }
     }
-    private func start(authorizer: Authorizer = ReadOnlyAuthorizer(), facts: AgentFacts = AgentFacts(githubRequestsThisHour: 12, relayPaired: false)) throws -> IPCClient {
-        let s = try AgentIPCService(socketPath: socket, supportDir: dir, facts: { facts }, authorizer: authorizer, wake: { [self] in woke += 1 })
+    private func start(facts: AgentFacts = AgentFacts(githubRequestsThisHour: 12, relayPaired: false)) throws -> IPCClient {
+        let s = try AgentIPCService(socketPath: socket, supportDir: dir, facts: { facts }, wake: { [self] in woke += 1 })
         try s.start()
         service = s
         return IPCClient(socketPath: socket, clientName: "wb-test", timeoutMs: 3000)
@@ -134,16 +130,9 @@ final class AgentIPCTests: XCTestCase {
         XCTAssertEqual(AgentIPCSnapshot.events(previous: nil, current: state(runs: [ciRun(1, status: "completed", conclusion: "failure")]), now: t0), [])
     }
 
-    func testWriteActionsAreDeniedWithTheDefaultPolicy() async throws {
-        let client = try start()
-        do { _ = try await client.invoke(action: "ack", args: ["all": true]); XCTFail("must be denied") }
-        catch IPCError.remote(let code, _) { XCTAssertEqual(code, IPCErrorCode.unauthorized) }
-        XCTAssertFalse(FileManager.default.fileExists(atPath: dir + "/ack-requests"))
-    }
-
     func testActionsWriteTheSameRequestFilesTheCommandLineDoes() async throws {
         try write(state(runs: [ciRun(2, status: "completed", conclusion: "failure")]))
-        let client = try start(authorizer: AllowWrite())
+        let client = try start()
         let ack = try await client.invoke(action: "ack", args: ["all": true])
         XCTAssertTrue(ack.ok)
         XCTAssertEqual(AckCLI.pendingKeys(directory: dir + "/ack-requests"), ["Acme/Widget#9"])
@@ -157,7 +146,7 @@ final class AgentIPCTests: XCTestCase {
     }
 
     func testActionsRejectBadArguments() async throws {
-        let client = try start(authorizer: AllowWrite())
+        let client = try start()
         let bad: [(String, [String: IPCScalar])] = [("ack", ["all": IPCScalar.bool(false)]), ("watch", ["op": "add", "repo": "../etc"]), ("watch", ["op": "drop", "repo": "a/b"]),
                                ("notify-session", ["session": "s", "message": .string(String(repeating: "x", count: 501))]), ("notify-session", ["session": "s"])]
         for (action, args) in bad {
@@ -169,7 +158,7 @@ final class AgentIPCTests: XCTestCase {
 
     func testConfigIsReadOnly() async throws {
         try write(state(runs: []))
-        let client = try start(authorizer: AllowWrite(), facts: AgentFacts(relayPaired: true))
+        let client = try start(facts: AgentFacts(relayPaired: true))
         let values = try await client.configGet().values
         XCTAssertEqual(values["relay.paired"], .bool(true))
         XCTAssertEqual(values["poll.intervalSeconds"], .number(15))

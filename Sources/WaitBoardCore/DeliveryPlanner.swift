@@ -13,6 +13,9 @@ public struct DevicePrefs: Codable, Equatable {
     public var quietEndMinute: Int?
     public var mutedUntil: Date?
     public var timeZone: String = TimeZone.current.identifier
+    /// `false`: this device runs without anything that can show a notice (an agent with no app attached), so the planner leaves it out and the notice goes to the
+    /// next device. Absent means "can show" (older builds never wrote it).
+    public var canDisplay: Bool?
     public init() {}
 
     public init(_ p: Prefs, timeZone: TimeZone = .current) {
@@ -61,7 +64,9 @@ public final class DeliveryPlanner {
 
     public func plan(events: [NoticeEvent], devices: [PlannerDevice], notifyOn: NotifyOn, markedTargets: Set<String> = [], now: Date) -> [PlannedEvent] {
         var out: [PlannedEvent] = []
-        let humans = devices.filter(\.isHuman)
+        let humans = devices.filter { $0.isHuman && $0.prefs.canDisplay != false }
+        // Devices that cannot show a notice are only a last resort: with nobody else to take it, the notice still goes to their ring.
+        let fallback = devices.filter { $0.isHuman && $0.prefs.canDisplay == false }
         var summaries: [PlannedEvent] = []
 
         for d in humans {
@@ -78,17 +83,24 @@ public final class DeliveryPlanner {
 
         for e in events {
             // devices whose own settings let this event through
-            var allowed: [PlannerDevice] = []
-            for d in humans where Self.allows(e, d.prefs, markedTargets: markedTargets) {
-                let tz = TimeZone(identifier: d.prefs.timeZone)
-                if d.prefs.mutedUntil.map({ $0 > now }) ?? false {
-                    state.held[d.id, default: .init()].pass += e.passCount
-                    state.held[d.id, default: .init()].fail += e.failCount
-                    continue
+            func eligible(_ list: [PlannerDevice], holdWhileMuted: Bool) -> [PlannerDevice] {
+                var allowed: [PlannerDevice] = []
+                for d in list where Self.allows(e, d.prefs, markedTargets: markedTargets) {
+                    let tz = TimeZone(identifier: d.prefs.timeZone)
+                    if d.prefs.mutedUntil.map({ $0 > now }) ?? false {
+                        if holdWhileMuted {
+                            state.held[d.id, default: .init()].pass += e.passCount
+                            state.held[d.id, default: .init()].fail += e.failCount
+                        }
+                        continue
+                    }
+                    if d.prefs.asPrefs.inQuietHours(now, timeZone: tz) && !e.hasFailure { continue }
+                    allowed.append(d)
                 }
-                if d.prefs.asPrefs.inQuietHours(now, timeZone: tz) && !e.hasFailure { continue }
-                allowed.append(d)
+                return allowed
             }
+            // Only when no device can show a notice at all; a displayable device that is muted or opted out keeps its decision.
+            let allowed = humans.isEmpty ? eligible(fallback, holdWhileMuted: false) : eligible(humans, holdWhileMuted: true)
             let chosen: [PlannerDevice]
             switch notifyOn {
             case .allDevices: chosen = allowed

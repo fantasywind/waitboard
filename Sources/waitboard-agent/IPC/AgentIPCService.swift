@@ -1,6 +1,5 @@
 // The agent's local IPC endpoint: LilasIPC protocol 1.0 on a Unix socket in the agent's own 0700 directory.
-// Read level (hello, capabilities, status, subscribe, config.get) is served to the owner's processes; the write actions need a verified
-// peer or a pairing token, and with the default policy below nobody has either, so they stay closed until a peer gate is wired in.
+// Same-user trust (socket 0600, directory 0700, getpeereid, ADR 0114): every caller that reaches the socket may read and run actions.
 #if os(macOS)
 import Foundation
 import LilasIPC
@@ -49,7 +48,6 @@ public final class AgentIPCService: @unchecked Sendable {
     public init(
         socketPath: String, supportDir: String = MacHost.supportDir, version: String = waitBoardVersion,
         facts: @escaping @Sendable () -> AgentFacts = { AgentFacts() },
-        authorizer: Authorizer = ReadOnlyAuthorizer(), peerVerifier: PeerVerifier = DenyAllPeerVerifier(),
         audit: AuditLog? = nil, wake: @escaping @Sendable () -> Void = { AckCLI.postWakeup() }
     ) throws {
         self.socketPath = socketPath
@@ -65,7 +63,7 @@ public final class AgentIPCService: @unchecked Sendable {
         try Self.registerActions(registry, supportDir: supportDir, summary: readSummary, wake: wake)
 
         server = IPCServer(configuration: IPCServerConfiguration(
-            tool: "waitboard-agent", version: version, registry: registry, authorizer: authorizer, peerVerifier: peerVerifier,
+            tool: "waitboard-agent", version: version, registry: registry,
             status: { AgentIPCSnapshot.status(state: readState(), summary: readSummary(), facts: facts()) },
             config: AgentConfigProvider(state: readState, facts: facts), audit: audit))
         previous = readState()

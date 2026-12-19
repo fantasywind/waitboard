@@ -48,6 +48,10 @@ public enum RelayErrorMessage {
         "cloud_not_offered": "This relay does not run a cloud agent.",
         "cloud_no_agent": "The relay has no cloud agent to turn off.",
         "cloud_token": "Enter a GitHub token of at most 512 characters.",
+        "identity_untrusted": "The relay keys in the Keychain were not made by WaitBoard's background service, so they are not used. Run `waitboard-agent relay reset` in a terminal and set the relay up again.",
+        "identity_leave_pending": "Leaving the relay did not finish removing the keys from this Mac. The background service keeps trying; set the relay up again once it has. If it does not finish, run `waitboard-agent relay reset` in a terminal first.",
+        "identity_keychain_refused": "The Keychain refused to keep the relay keys on this Mac. Waiting does not help: check the login keychain in Keychain Access, then restart the background service.",
+        "keychain_unavailable": "The Keychain is not available right now. Unlock it or sign in to this Mac's session; the background service tries again by itself.",
         "cloud_not_accepted": "Read and accept the statement before turning the cloud agent on.",
     ]
 
@@ -75,7 +79,7 @@ public enum RelayErrorMessage {
             }
         case let e as EnrollmentError:
             switch e {
-            case .legacyTrustRecord, .legacyReceiverRecord, .corruptTrustRecord, .trustRecordMismatch: return local("stored_state")
+            case .legacyTrustRecord, .legacyReceiverRecord, .corruptTrustRecord, .trustRecordMismatch, .incompleteState: return local("stored_state")
             case .timedOut: return local("timed_out")
             case .rejected: return local("rejected")
             case .protocolUnsupported: return relaySentences["protocol_unsupported"] ?? genericKey
@@ -91,6 +95,10 @@ public enum RelayErrorMessage {
             case .notOffered: return local("cloud_not_offered")
             case .agentNotFound: return local("cloud_no_agent")
             }
+        case IdentityStoreError.keychainRefused: return local("identity_keychain_refused")
+        case IdentityStoreError.leavePending: return local("identity_leave_pending")
+        case IdentityStoreError.untrusted: return local("identity_untrusted")
+        case is IdentityStoreError: return local("keychain_unavailable")
         case is VaultError: return local("unattested")
         default: return genericKey
         }

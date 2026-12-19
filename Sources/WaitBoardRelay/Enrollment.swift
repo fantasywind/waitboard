@@ -5,12 +5,14 @@ import WaitBoardCore
 
 public enum EnrollmentError: Error, Equatable {
     case alreadyInitialized, notInitialized, protocolUnsupported, timedOut, rejected, relayIdMissing, corruptTrustRecord, legacyTrustRecord, trustRecordMismatch, legacyReceiverRecord
+    /// `config` is there but the keys, the vault key or the trust record are not: a half deleted or tampered enrollment. Never treated as "not enrolled yet".
+    case incompleteState
 }
 
 extension EnrollmentError: LocalizedError {
     public var errorDescription: String? {
         switch self {
-        case .legacyTrustRecord, .legacyReceiverRecord, .corruptTrustRecord, .trustRecordMismatch: return "The stored relay state cannot be used (\(self)). Leave the relay and pair this device again."
+        case .legacyTrustRecord, .legacyReceiverRecord, .corruptTrustRecord, .trustRecordMismatch, .incompleteState: return "The stored relay state cannot be used (\(self)). Leave the relay and pair this device again."
         default: return nil
         }
     }
@@ -35,14 +37,22 @@ public enum Enrollment {
     /// The relay id that wraps made before the relay assigned one are bound to (see the note in DESIGN 2.2): 16 zero bytes.
     public static let setupRelayId = Data(count: 16)
 
+    /// A new enrollment starts from nothing: whatever the store holds is wiped and a brand new identity is written. An existing item is never read or reused, so an item that
+    /// somebody planted under one of our names (with an ACL of its own) cannot become this device's key. On the agent's Keychain store the first write of each name replaces
+    /// whatever is left in the way (`KeychainKeyStore`).
+    static func startFresh(store: KeyStore) throws -> DeviceIdentity {
+        try store.wipe()
+        let identity = DeviceIdentity()
+        try store.saveIdentity(identity)
+        return identity
+    }
+
     /// Step 1 to 5 of 2.2: generate keys and the vault key, wrap it for ourselves, `POST /v1/setup`.
     /// The relay assigns its id during setup, so the self wrap (which nobody else ever reads) and the first metadata object are bound to `setupRelayId`;
     /// the metadata is published again under the real id right after.
     public static func setUp(relayURL: String, setupSecret: String, meta: DeviceMeta, store: KeyStore, transport: HTTPTransport = URLSessionTransport()) throws -> EnrolledDevice {
         guard RelayURL.isAllowed(relayURL) else { throw PairingError.insecureRelayURL }      // the setup secret goes to this address
-        try store.remove(TrustRecord.name); try store.remove("localRevoked"); try store.remove(EnvelopeReceiver.storeName)   // a new enrollment starts from nothing
-        try store.remove(RelaySession.ownMetaName); try store.remove(RelaySession.publishedEpochName)
-        let identity = try store.identity()
+        let identity = try startFresh(store: store)
         let api = RelayHTTPClient(baseURL: relayURL, identity: identity, transport: transport)
         let info = try api.info()
         guard info.protocols.contains(1) else { throw EnrollmentError.protocolUnsupported }
@@ -72,9 +82,7 @@ public enum Enrollment {
                             now: () -> Date = { Date() }) throws -> EnrolledDevice {
         guard link.approverRole == .owner else { throw PairingError.approverNotOwner }
         guard RelayURL.isAllowed(link.relayURL) else { throw PairingError.insecureRelayURL }
-        try store.remove(TrustRecord.name); try store.remove("localRevoked"); try store.remove(EnvelopeReceiver.storeName)
-        try store.remove(RelaySession.ownMetaName); try store.remove(RelaySession.publishedEpochName)
-        let identity = try store.identity()
+        let identity = try startFresh(store: store)
         let api = RelayHTTPClient(baseURL: link.relayURL, identity: identity, transport: transport)
         let info = try api.info()
         guard info.protocols.contains(1) else { throw EnrollmentError.protocolUnsupported }
@@ -112,13 +120,20 @@ public enum Enrollment {
     }
 
     /// Reopen a stored enrollment (app launch, agent restart). Nil when this device never joined a relay.
-    public static func restore(store: KeyStore) throws -> EnrolledDevice? {
+    ///
+    /// `requireComplete` is for a store that keeps the identity in the agent's Keychain items: `config` is written last, so once it is there the keys, the vault key and the
+    /// trust record (written by the first session, or by the move into the Keychain for an older enrollment) must be there too. A store that lost one of them is refused
+    /// (`incompleteState`); it is not "enrolled nowhere", which would let a fresh start replace it or a session run with nothing to compare against. The other stores (the app's
+    /// own Keychain items, a file) keep the old reading: an enrollment of an older release has no trust record until its first session writes one.
+    public static func restore(store: KeyStore, requireComplete: Bool = false) throws -> EnrolledDevice? {
         guard let d = try store.read("config") else { return nil }
         let config = try JSONDecoder().decode(RelayConfig.self, from: d)
-        guard let identity = try store.loadIdentity() else { return nil }
+        guard let identity = try store.loadIdentity() else { if requireComplete { throw EnrollmentError.incompleteState }; return nil }
         let keyring = VaultKeyring(store: store)
-        guard keyring.hasKey else { return nil }
-        var seeds = try TrustRecord.load(from: store, relayId: config.relayId, deviceId: config.deviceId)?.seeds ?? [:]
+        guard keyring.hasKey else { if requireComplete { throw EnrollmentError.incompleteState }; return nil }
+        let record = try TrustRecord.load(from: store, relayId: config.relayId, deviceId: config.deviceId)
+        if requireComplete, record == nil { throw EnrollmentError.incompleteState }
+        var seeds = record?.seeds ?? [:]
         seeds[identity.deviceId] = config.role
         return EnrolledDevice(config: config, identity: identity, keyring: keyring, trustSeeds: seeds)
     }

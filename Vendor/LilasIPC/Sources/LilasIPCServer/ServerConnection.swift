@@ -2,13 +2,11 @@ import Darwin
 import Foundation
 import LilasIPC
 
-/// One accepted connection: its descriptor, who the caller is, and its
-/// subscriptions. Reading happens on the connection's own thread; writes (a
+/// One accepted connection: its descriptor and its subscriptions. Reading happens on the connection's own thread; writes (a
 /// response, a pushed event) are serialized by `writeLock`.
 final class ServerConnection: @unchecked Sendable {
     let id: Int
     let fd: Int32
-    let identity: IPCServer.PeerIdentity
 
     private struct Subscription {
         let id: String
@@ -21,29 +19,15 @@ final class ServerConnection: @unchecked Sendable {
     private let stateLock = NSLock()
     private let writeLock = NSLock()
     private var closed = false
-    private var peerResolved = false
-    private var peer: VerifiedPeer?
     private var subscriptions: [Subscription] = []
     private var gapCounter = 0
 
-    init(id: Int, fd: Int32, identity: IPCServer.PeerIdentity) {
+    init(id: Int, fd: Int32) {
         self.id = id
         self.fd = fd
-        self.identity = identity
     }
 
     var hasSubscriptions: Bool { stateLock.withLock { !subscriptions.isEmpty } }
-
-    /// Runs `resolve` once and caches the answer for the connection's life.
-    func resolvedPeer(_ resolve: () -> VerifiedPeer?) -> VerifiedPeer? {
-        stateLock.withLock {
-            if !peerResolved {
-                peer = resolve()
-                peerResolved = true
-            }
-            return peer
-        }
-    }
 
     func interrupt() { shutdown(fd, SHUT_RDWR) }
 
@@ -104,12 +88,16 @@ final class ServerConnection: @unchecked Sendable {
     }
 
     /// Pushes `event` to each matching, acknowledged subscription; returns how
-    /// many received it. A subscription that missed events first gets one
+    /// many received it. An event that carries a `confirmation` goes only to a
+    /// subscription whose `types` names the event type explicitly. A subscription that missed events first gets one
     /// `gap` marker so the client knows to resync.
     func deliver(_ event: Event, timeoutMs: Int) -> Int {
         let targets: [String] = stateLock.withLock {
             subscriptions.filter {
-                $0.ready && ($0.types?.contains(event.type) ?? true) && event.severity >= $0.minimum
+                let typeMatches = event.confirmation == nil
+                    ? ($0.types?.contains(event.type) ?? true)
+                    : ($0.types?.contains(event.type) ?? false)
+                return $0.ready && typeMatches && event.severity >= $0.minimum
             }.map(\.id)
         }
         var delivered = 0

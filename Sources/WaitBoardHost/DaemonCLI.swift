@@ -10,7 +10,7 @@ import Musl
 
 public enum DaemonCLI {
     public static let label = "com.waitboard.agent"
-    public static let usageText = "usage: waitboard daemon install [--agent <path>] | uninstall | status [--json]"
+    public static let usageText = "usage: waitboard daemon install [--agent <path>] | uninstall | restart | status [--json]"
 
     public struct Environment {
         public var launchctlOverride: String?
@@ -23,9 +23,14 @@ public enum DaemonCLI {
         public var lockPath: String
         /// WB_LAUNCH_AGENTS_DIR was set (a test must never fall back to the real directory).
         public var launchAgentsDirExplicit: Bool
+        /// The data directory (`relay-identity.json.in-keychain` and `.pending-destroy` live in it): how `uninstall` learns that the agent holds this Mac's relay identity,
+        /// without asking the Keychain.
+        public var supportDir: String
+        /// Where `uninstall` says what it leaves behind.
+        public var warn: (String) -> Void = { WaitCLI.stderr($0 + "\n") }
         public init(launchctlOverride: String?, launchAgentsDir: String, uid: UInt32, underTest: Bool, agentBinary: String?, logDir: String,
-                    presencePath: String = MacHost.presencePath, lockPath: String = MacHost.lockPath, launchAgentsDirExplicit: Bool = true) {
-            self.lockPath = lockPath; self.launchAgentsDirExplicit = launchAgentsDirExplicit
+                    presencePath: String = MacHost.presencePath, lockPath: String = MacHost.lockPath, launchAgentsDirExplicit: Bool = true, supportDir: String = MacHost.supportDir) {
+            self.lockPath = lockPath; self.launchAgentsDirExplicit = launchAgentsDirExplicit; self.supportDir = supportDir
             self.launchctlOverride = launchctlOverride; self.launchAgentsDir = launchAgentsDir; self.uid = uid; self.underTest = underTest
             self.agentBinary = agentBinary; self.logDir = logDir; self.presencePath = presencePath
         }
@@ -125,7 +130,34 @@ public enum DaemonCLI {
         guard r.status == 0 else { throw Failure.launchctlFailed(r.output) }
     }
 
+    /// Starts the agent again: `kickstart -k` when launchd has it loaded (the running process is replaced), `bootstrap` when only the plist is there.
+    public static func restart(_ e: Environment) throws {
+        _ = try launchctlPath(e)
+        guard FileManager.default.fileExists(atPath: e.plistPath) else { throw Failure.agentNotFound(label) }
+        let loaded = try runLaunchctl(e, ["print", "\(e.domain)/\(label)"]).status == 0
+        let r = try runLaunchctl(e, loaded ? ["kickstart", "-k", "\(e.domain)/\(label)"] : ["bootstrap", e.domain, e.plistPath])
+        guard r.status == 0 else { throw Failure.launchctlFailed(r.output) }
+    }
+
+    /// The identity file's marker and the pending-removal state: the files `AgentIdentityStore` writes (no secret in them) to say the identity of this Mac lives in the agent's Keychain items.
+    static func agentHoldsIdentity(_ e: Environment) -> Bool {
+        ["relay-identity.json.in-keychain", "relay-identity.json.pending-destroy"].contains { FileManager.default.fileExists(atPath: e.supportDir + "/" + $0) }
+    }
+
+    /// What `uninstall` tells a user whose relay identity is in the agent's Keychain item, or nil when it is not.
+    public static func identityWarning(_ e: Environment) -> String? {
+        guard agentHoldsIdentity(e) else { return nil }
+        return """
+        waitboard: this Mac's relay identity is kept in the Keychain item com.waitboard.relay.identity, which belongs to the background service. Uninstalling the service does not remove it, \
+        and nothing will run this Mac's part of the relay any more.
+        To leave the relay properly, do it before uninstalling: Settings > Devices > Leave in WaitBoard while the service runs. Afterwards (the service is gone) \
+        `/Applications/WaitBoard.app/Contents/Resources/bin/waitboard-agent relay reset` removes the keys, and an owner device should revoke this Mac.
+        Removing the cask with `brew uninstall --zap --cask waitboard` deletes the Keychain items as well.
+        """
+    }
+
     public static func uninstall(_ e: Environment) throws {
+        if let w = identityWarning(e) { e.warn(w) }
         _ = try launchctlPath(e)
         _ = try runLaunchctl(e, ["bootout", "\(e.domain)/\(label)"])
         try? FileManager.default.removeItem(atPath: e.plistPath)
@@ -160,6 +192,9 @@ public enum DaemonCLI {
                 }
                 try install(environment, agent: agent)
                 print("installed \(label)"); return 0
+            case "restart":
+                try restart(environment)
+                print("restarted \(label)"); return 0
             case "uninstall":
                 try uninstall(environment)
                 print("uninstalled \(label)"); return 0

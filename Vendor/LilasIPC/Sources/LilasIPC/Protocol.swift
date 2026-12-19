@@ -9,6 +9,9 @@ public enum IPCProtocol {
     public static let eventBodyMaxLength = 120
     /// Server-to-client push method carrying an `Event`.
     public static let eventNotificationMethod = "event"
+    /// Event type a server pushes when a human has to confirm a high-risk
+    /// action. Delivered only to subscriptions that list this type.
+    public static let confirmationEventType = "confirmation.requested"
 
     public enum Method {
         public static let hello = "hello"
@@ -127,10 +130,13 @@ extension IPCScalar: ExpressibleByStringLiteral, ExpressibleByBooleanLiteral,
 public struct MetricPoint: Codable, Equatable, Sendable {
     public let ts: Double
     public let value: Double
+    /// The point is today (or the current hour) and still filling up.
+    public let partial: Bool?
 
-    public init(ts: Double, value: Double) {
+    public init(ts: Double, value: Double, partial: Bool? = nil) {
         self.ts = ts
         self.value = value
+        self.partial = partial
     }
 }
 
@@ -186,11 +192,21 @@ public struct Event: Codable, Equatable, Sendable {
     public let title: String
     public let body: String
     public let actions: [String]
+    /// Per action id, the invoke args that action needs (ids and digests only).
+    /// Absent on the wire for events that need none; decoded as empty then.
+    public let actionArgs: [String: [String: IPCScalar]]
+    /// The only keys an action's args may carry (matches `local-ipc.schema.json`).
+    public static let allowedActionArgKeys: Set<String> = ["id", "digest", "projectId", "requestId"]
     public let ts: Double
+    /// Set only on `confirmation.requested`: what a human-facing client needs
+    /// to complete the pending high-risk action.
+    public let confirmation: ConfirmationProof?
 
     public init(
         id: String, source: String, type: String, severity: Severity,
-        title: String, body: String, actions: [String] = [], ts: Double
+        title: String, body: String, actions: [String] = [],
+        actionArgs: [String: [String: IPCScalar]] = [:], ts: Double,
+        confirmation: ConfirmationProof? = nil
     ) {
         self.id = id
         self.source = source
@@ -199,10 +215,12 @@ public struct Event: Codable, Equatable, Sendable {
         self.title = title
         self.body = body
         self.actions = actions
+        self.actionArgs = actionArgs
         self.ts = ts
+        self.confirmation = confirmation
     }
 
-    private enum CodingKeys: String, CodingKey { case id, source, type, severity, title, body, actions, ts }
+    private enum CodingKeys: String, CodingKey { case id, source, type, severity, title, body, actions, actionArgs, ts, confirmation }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -213,7 +231,12 @@ public struct Event: Codable, Equatable, Sendable {
         title = try c.decode(String.self, forKey: .title)
         body = try c.decode(String.self, forKey: .body)
         actions = try c.decodeIfPresent([String].self, forKey: .actions) ?? []
+        let rawArgs = try c.decodeIfPresent([String: [String: IPCScalar]].self, forKey: .actionArgs) ?? [:]
+        // An action whose args carry any key outside the whitelist is treated
+        // as having no args at all, so no button is offered for it.
+        actionArgs = rawArgs.filter { $0.value.keys.allSatisfy(Event.allowedActionArgKeys.contains) }
         ts = try c.decode(Double.self, forKey: .ts)
+        confirmation = try c.decodeIfPresent(ConfirmationProof.self, forKey: .confirmation)
     }
 
     /// True when `body` meets the envelope rule: one line, at most 120 characters.
@@ -252,6 +275,22 @@ public struct CapabilityAction: Codable, Equatable, Sendable {
 
 public struct EmptyParams: Codable, Equatable, Sendable {
     public init() {}
+}
+
+/// `status` params of the telemetry view; every field is optional because the plain
+/// status call sends none of them.
+public struct StatusParams: Codable, Equatable, Sendable {
+    public let view: String?
+    public let chart: String?
+    public let range: String?
+    public let loop: String?
+
+    public init(view: String? = nil, chart: String? = nil, range: String? = nil, loop: String? = nil) {
+        self.view = view
+        self.chart = chart
+        self.range = range
+        self.loop = loop
+    }
 }
 
 public struct HelloParams: Codable, Equatable, Sendable {
@@ -369,15 +408,32 @@ public struct SubscribeResult: Codable, Equatable, Sendable {
     public init(subscription: String) { self.subscription = subscription }
 }
 
+/// Proof that a human confirmed a pending high-risk `invoke`: the id from the
+/// `confirmation_required` error and the one-time nonce from the event.
+public struct ConfirmationProof: Codable, Equatable, Sendable {
+    public let id: String
+    public let nonce: String
+
+    public init(id: String, nonce: String) {
+        self.id = id
+        self.nonce = nonce
+    }
+}
+
 public struct InvokeParams: Codable, Equatable, Sendable {
     public let action: String
     public let args: [String: IPCScalar]?
     public let confirm: Bool?
+    public let confirmation: ConfirmationProof?
 
-    public init(action: String, args: [String: IPCScalar]? = nil, confirm: Bool? = nil) {
+    public init(
+        action: String, args: [String: IPCScalar]? = nil, confirm: Bool? = nil,
+        confirmation: ConfirmationProof? = nil
+    ) {
         self.action = action
         self.args = args
         self.confirm = confirm
+        self.confirmation = confirmation
     }
 }
 
@@ -445,13 +501,37 @@ public enum RequestID: Codable, Hashable, Sendable {
     }
 }
 
+/// The part of a JSON-RPC error's `data` the client understands; anything else is ignored.
+public struct RpcErrorData: Codable, Equatable, Sendable {
+    public let code: String?
+    /// Set on `confirmation_required`: the pending confirmation to complete.
+    public let confirmationId: String?
+
+    public init(code: String? = nil, confirmationId: String? = nil) {
+        self.code = code
+        self.confirmationId = confirmationId
+    }
+}
+
 public struct RpcErrorBody: Codable, Equatable, Sendable {
     public let code: Int
     public let message: String
+    public let data: RpcErrorData?
 
-    public init(code: Int, message: String) {
+    public init(code: Int, message: String, data: RpcErrorData? = nil) {
         self.code = code
         self.message = message
+        self.data = data
+    }
+
+    private enum CodingKeys: String, CodingKey { case code, message, data }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        code = try c.decode(Int.self, forKey: .code)
+        message = try c.decode(String.self, forKey: .message)
+        // `data` is free-form; a shape this client does not know is ignored.
+        data = (try? c.decodeIfPresent(RpcErrorData.self, forKey: .data)) ?? nil
     }
 }
 

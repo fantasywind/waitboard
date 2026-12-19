@@ -10,7 +10,17 @@
       "severity": "warning",
       "title": "Job failed",
       "body": "build failed: repo#123",
-      "actions": ["loop.retry"],
+      "actions": ["loop.retry", "approval.approve", "approval.reject"],
+      "actionArgs": {
+        "approval.approve": {
+          "id": "apr-0123456789abcdef0123456789abcdef",
+          "digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        },
+        "approval.reject": {
+          "id": "apr-0123456789abcdef0123456789abcdef",
+          "digest": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        }
+      },
       "ts": 1765800000
     }
   }

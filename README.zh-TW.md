@@ -30,7 +30,17 @@ brew trust fantasywind/waitboard     # 新版 Homebrew 需要先信任第三方 
 brew install --cask waitboard
 ```
 
-更新用 `brew upgrade`。
+cask 已附 `waitboard-agent`，直接執行 `waitboard daemon install` 即可。
+
+更新用 `brew upgrade`，背景 agent 在升級後會繼續執行。
+
+解除安裝前請先執行 `waitboard daemon uninstall`，再執行 `brew uninstall --cask waitboard`。只移除 cask 不會移除 LaunchAgent（`brew uninstall --zap` 才會）。
+
+若這台 Mac 屬於某個中繼站，`waitboard daemon uninstall` 之後中繼站金鑰仍會留在登入鑰匙圈（服務名稱 `com.waitboard.relay.identity`），指令會明確提示。要正確離開中繼站，請在背景服務執行中使用「設定 › 裝置 › 離開」。`brew uninstall --zap --cask waitboard` 也會刪除這些鑰匙圈項目（macOS 可能要求輸入鑰匙圈密碼）；若已在未使用 zap 的情況下解除安裝，可執行 `/Applications/WaitBoard.app/Contents/Resources/bin/waitboard-agent relay reset` 移除。無論哪種做法，都應由擁有者裝置撤銷這台 Mac。
+
+背景 agent 負責執行中繼站時，這台 Mac 的中繼站金鑰會存在 agent 自己的登入鑰匙圈項目（`com.waitboard.relay.identity`），只有 agent 本身能免提示讀取。若有其他程式要讀取，macOS 會跳出「允許取用」的授權視窗，請選擇拒絕。鑰匙圈被鎖定或無法使用（例如 ssh 連線）時會明確報錯，agent 稍後自動重試；新的身分絕不會寫成明文檔。若鑰匙圈無法使用時 App 交接的檔案（`relay-identity.json`，已排除於備份之外）還在，agent 只會在鑰匙圈恢復前暫時沿用該檔案：每 30 秒檢查一次（搬移持續失敗時間隔會拉長），鑰匙圈一恢復就改用鑰匙圈項目重新啟動中繼站並銷毀該檔案。
+
+金鑰由背景服務保管、而服務未執行時，「設定 › 裝置」會顯示「背景服務未執行」並提供「重新啟動背景服務」按鈕（等同 `waitboard daemon restart`）；WaitBoard 本身不會替這台 Mac 另外建立第二份中繼站身分。離開中繼站時會移除所有金鑰副本。
 
 ### 下載
 
@@ -43,6 +53,8 @@ git clone https://github.com/fantasywind/waitboard && cd waitboard
 scripts/build-app.sh           # dist/WaitBoard.app（ad-hoc 簽章；需要 Xcode Command Line Tools）
 open dist/WaitBoard.app
 ```
+
+ad-hoc 簽章每次建置都是新的程式碼身分。背景 agent 的中繼站金鑰存在只有建立者能免提示讀取的鑰匙圈項目裡，所以每次重新建置後，macOS 不再認得新的 `waitboard-agent` 就是建立者：你在前景執行的指令（`waitboard-agent relay reset`、`import-keychain`）會跳出「允許取用」授權框；而不會顯示任何視窗的背景服務會發現這些項目不是綁定給它的，在「裝置」頁回報「中繼站金鑰不是由 WaitBoard 背景服務建立」，並且只每 10 分鐘再檢查一次（這是永久性失敗，不是鑰匙圈鎖定）。請執行 `waitboard-agent relay reset` 並重新設定中繼站。（這個 ACL 比對目前只用假的鑰匙圈測試過；若 ad-hoc 重建沒有被這樣辨識，會顯示成鑰匙圈無法使用並每 30 秒重試，處置方式相同。）要讓重建後維持同一個身分，請用固定的憑證簽章：`SIGN_IDENTITY="Apple Development: …" scripts/build-app.sh`。正式發行版不受影響。
 
 ### 需求
 

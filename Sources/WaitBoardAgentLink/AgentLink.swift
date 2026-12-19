@@ -18,9 +18,9 @@ public final class AgentLink: @unchecked Sendable {
     public var statusInterval: TimeInterval = 5
 
     public init(socketPath: String = AgentIPCPaths.socketPath(), version: String = waitBoardVersion, backoff: ReconnectBackoff = ReconnectBackoff(),
-                timeoutMs: Int = 3000, serverVerifier: IPCServerVerifier? = AgentServerTrust.verifier(), onChange: @escaping @Sendable (AgentSnapshot?) -> Void) {
+                timeoutMs: Int = 3000, onChange: @escaping @Sendable (AgentSnapshot?) -> Void) {
         self.socketPath = socketPath
-        self.client = IPCClient(socketPath: socketPath, clientName: "waitboard-app", clientVersion: version, timeoutMs: timeoutMs, serverVerifier: serverVerifier)
+        self.client = IPCClient(socketPath: socketPath, clientName: "waitboard-app", clientVersion: version, timeoutMs: timeoutMs)
         self.backoff = backoff
         self.onChange = onChange
     }
@@ -40,8 +40,8 @@ public final class AgentLink: @unchecked Sendable {
     }
 
     /// One read, for `--probe` and snapshots: connects, checks the server, reads the status. Throws when there is no trustworthy agent.
-    public static func fetchOnce(socketPath: String = AgentIPCPaths.socketPath(), timeoutMs: Int = 3000, serverVerifier: IPCServerVerifier? = AgentServerTrust.verifier()) async throws -> AgentSnapshot {
-        let c = IPCClient(socketPath: socketPath, clientName: "waitboard-app", clientVersion: waitBoardVersion, timeoutMs: timeoutMs, serverVerifier: serverVerifier)
+    public static func fetchOnce(socketPath: String = AgentIPCPaths.socketPath(), timeoutMs: Int = 3000) async throws -> AgentSnapshot {
+        let c = IPCClient(socketPath: socketPath, clientName: "waitboard-app", clientVersion: waitBoardVersion, timeoutMs: timeoutMs)
         guard AgentBoardMapping.isExpectedServer(try await c.hello()) else { throw IPCError.incompatibleProtocol(server: nil) }
         return AgentBoardMapping.snapshot(from: try await c.status())
     }
@@ -123,9 +123,9 @@ public final class AgentLinkHub: @unchecked Sendable {
     private let lock = NSLock()
     private var handler: @Sendable (AgentSnapshot?) -> Void = { _ in }
 
-    public init(socketPath: String = AgentIPCPaths.socketPath(), serverVerifier: IPCServerVerifier? = AgentServerTrust.verifier()) {
+    public init(socketPath: String = AgentIPCPaths.socketPath()) {
         let box = HandlerBox()
-        link = AgentLink(socketPath: socketPath, serverVerifier: serverVerifier) { box.call($0) }
+        link = AgentLink(socketPath: socketPath) { box.call($0) }
         box.hub = self
     }
 

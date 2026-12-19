@@ -16,6 +16,10 @@ struct Deadline {
     }
 }
 
+/// Vets the peer of a freshly connected socket (its descriptor) before the first byte is sent: `nil`
+/// accepts, a code refuses. Meant for the one request that carries a secret.
+public typealias IPCPeerGate = @Sendable (_ descriptor: Int32) -> String?
+
 /// One blocking, line-framed connection. Only its owner thread reads and
 /// closes; `shutdownWrite` is the one call safe from another thread.
 final class SocketConnection: @unchecked Sendable {
@@ -25,14 +29,16 @@ final class SocketConnection: @unchecked Sendable {
     private var closed = false
 
     /// Security-checks the path, then connects.
-    init(path: String, uid: uid_t, maxLineBytes: Int, timeoutMs: Int, serverVerifier: IPCServerVerifier? = nil) throws {
+    /// `peerGate` runs on the connected descriptor before this initializer returns, so before any byte
+    /// can be sent: whoever it vets is the peer of the very connection the caller then writes to.
+    init(path: String, uid: uid_t, maxLineBytes: Int, timeoutMs: Int, peerGate: IPCPeerGate? = nil) throws {
         try SocketSecurity.check(path: path, uid: uid)
-        fd = try Self.connect(path: path, deadline: Deadline(milliseconds: timeoutMs))
-        if let serverVerifier, !serverVerifier.isTrusted(auditToken: PeerToken.read(fd: fd)) {
-            Darwin.close(fd)
-            closed = true
-            throw IPCError.unavailable(.untrustedServer)
+        let connected = try Self.connect(path: path, deadline: Deadline(milliseconds: timeoutMs))
+        if let code = peerGate?(connected) {
+            Darwin.close(connected)
+            throw IPCError.unavailable(.peerRejected(code))
         }
+        fd = connected
         buffer = NdjsonLineBuffer(maxLineBytes: maxLineBytes)
     }
 

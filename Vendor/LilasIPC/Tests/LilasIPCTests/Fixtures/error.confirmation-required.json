@@ -1,0 +1,12 @@
+{
+  "jsonrpc": "2.0",
+  "id": 10,
+  "error": {
+    "code": -32003,
+    "message": "High-risk action: needs human confirmation",
+    "data": {
+      "code": "CONFIRMATION_REQUIRED",
+      "confirmationId": "cfm_0123456789abcdef0123456789abcdef"
+    }
+  }
+}

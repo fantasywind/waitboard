@@ -58,8 +58,21 @@ jobs:
           xcrun stapler staple dist/WaitBoard.app
           rm -f dist/notarize.zip "$RUNNER_TEMP/key.p8"
           spctl --assess --type execute --verbose dist/WaitBoard.app
+      - name: verify the agent signature
+        run: |
+          agent=dist/WaitBoard.app/Contents/MacOS/waitboard-agent
+          [[ -x "$agent" ]] || { echo "missing $agent"; exit 1; }
+          codesign --verify --deep --strict --verbose=2 dist/WaitBoard.app
+          info="$(codesign -dv --verbose=4 "$agent" 2>&1)"
+          echo "$info"
+          grep -q "Identifier=io.github.fantasywind.waitboard.agent" <<<"$info" || { echo "agent identifier is wrong"; exit 1; }
+          grep -Eq "flags=.*\(runtime\)" <<<"$info" || { echo "agent has no hardened runtime"; exit 1; }
+          grep -q "^Timestamp=" <<<"$info" || { echo "agent has no secure timestamp"; exit 1; }
       - name: package
         run: scripts/package-release.sh "$VERSION"
+      - name: verify the zip contains the agent
+        run: |
+          unzip -l "dist/WaitBoard-$VERSION.zip" | grep -q "WaitBoard.app/Contents/MacOS/waitboard-agent$" || { echo "waitboard-agent is missing from the zip"; exit 1; }
       - name: publish
         env:
           GH_TOKEN: ${{ github.token }}
