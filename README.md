@@ -128,6 +128,58 @@ waitboard history --json [--range 24h]        # runs, waits, runners and trains 
 2026-12-04T15:00:00+08:00 rest=212 graphql=96 account_rest=3120/5000 account_graphql=4890/5000
 ```
 
+### Rerun, cancel and read a failure
+
+These three call GitHub themselves, with your `gh` token (or `GH_TOKEN`):
+
+```bash
+waitboard rerun 123456789 --repo owner/name          # the failed jobs only (--failed, the default)
+waitboard rerun 123456789 --repo owner/name --all    # every job
+waitboard rerun 123456789 --repo owner/name --job 42 # one job
+waitboard cancel 123456789 --repo owner/name
+waitboard failure 123456789 --repo owner/name        # failed jobs, failed steps, the last 60 log lines
+```
+
+`--repo` may be left out inside a clone. `--json` prints JSON; `--dry-run` prints the API calls and makes none. `rerun` and `cancel` need write access to the repo and a token that may write Actions (fine-grained: Actions read and write; classic: `repo`); `failure` only needs to read.
+
+After a `rerun` or `cancel`, the app or the background service (whichever polls) looks again within a few seconds; a `rerun` also marks that failure as seen, and it counts as new again if the run fails once more after the row recovered. In a relay where another device polls, the change shows at that device's next poll (up to 5 minutes for an idle repo).
+
+The log excerpt ends at the last error GitHub marked, without colour codes and timestamps, and anything that looks like a secret is replaced by `[redacted]`. This is a best effort on top of GitHub's own masking: read it before you pass it on. At most 3 failed jobs are listed (`omittedJobs` counts the rest).
+
+```json
+{ "schemaVersion": 1, "ok": true, "action": "rerun", "repo": "acme/widget", "runId": 100, "mode": "failed", "jobId": null,
+  "url": "https://github.com/acme/widget/actions/runs/100", "acknowledged": ["acme/widget#7:abc123"] }
+```
+
+`cancel` prints the same keys with `mode` and `jobId` null. `failure`:
+
+```json
+{ "schemaVersion": 1, "ok": true, "action": "failure", "repo": "acme/widget", "runId": 100, "workflow": "CI", "branch": "feat", "headSha": "abc123",
+  "status": "completed", "conclusion": "failure", "attempt": 1, "url": "https://github.com/acme/widget/actions/runs/100", "omittedJobs": 0,
+  "jobs": [ { "id": 200, "name": "test", "conclusion": "failure", "url": "https://github.com/acme/widget/actions/runs/100/job/200",
+              "failedSteps": [ { "number": 2, "name": "unit tests", "conclusion": "failure" } ],
+              "log": ["##[error]Process completed with exit code 1."], "logError": null } ] }
+```
+
+A refusal is `{ "schemaVersion": 1, "ok": false, "action": "rerun", "error": { "code": "...", "message": "...", "nextStep": "..." } }`, or `code: message` and the next step on stderr without `--json`. Exit code `0` done, `1` refused or failed, `2` usage.
+
+| Code | Meaning |
+|---|---|
+| `usage` | wrong arguments, or the repo cannot be told |
+| `not_logged_in` | no token GitHub accepts |
+| `permission_denied` | the token or account may not do this (includes single sign-on not authorized) |
+| `not_found` | no such run or job, the job is not of this run, or the token cannot see the repo |
+| `already_running` | rerun of a run that has not finished |
+| `not_running` | cancel of a run that has finished |
+| `no_failed_jobs` | failed-only rerun of a successful run |
+| `run_expired` | GitHub no longer reruns a run this old |
+| `not_rerunnable` | GitHub refuses to rerun this run |
+| `rate_limited` | quota used up |
+| `offline` | GitHub cannot be reached |
+| `api_error` | any other answer; the message has the status |
+
+`logError` of a job in `failure` is one of `log_unavailable` (expired or gone), `permission_denied`, `rate_limited`, `offline`, `api_error`.
+
 ### JSON output
 
 `status`, `runners`, `history` and `train` print JSON with `--json` for scripts and other front ends. They read local files only and make no API call. Keys listed here are added to what each command already printed; all data below is made up. They are written by whatever polls GitHub, so after an update restart WaitBoard and the background service (`waitboard daemon restart`); until then the new keys are empty or null.
@@ -188,7 +240,7 @@ Preferences are stored in the app's defaults (`io.github.fantasywind.waitboard`)
 
 ## Privacy
 
-Everything stays on your Mac. WaitBoard reads local Claude Code session files and git remotes to find repos, and calls the GitHub API (`api.github.com`) with your `gh` token to read checks, queues and runners. It never writes to GitHub, never uploads anything, and has no telemetry or update check. The history it keeps to estimate queue and run times is a SQLite file at `~/Library/Application Support/WaitBoard/history.sqlite`, which you can clear in Settings. `waitboard wait` exchanges `state.json` and request files in the same folder, and the usage log is under `~/Library/Logs/WaitBoard`; none of them holds a token. Next to them, `board-summary.json` keeps what the JSON commands print, including session names, PR titles and train comments.
+Everything stays on your Mac. WaitBoard reads local Claude Code session files and git remotes to find repos, and calls the GitHub API (`api.github.com`) with your `gh` token to read checks, queues and runners. It writes to GitHub only when you run `waitboard rerun` or `waitboard cancel`, never uploads anything, and has no telemetry or update check. The history it keeps to estimate queue and run times is a SQLite file at `~/Library/Application Support/WaitBoard/history.sqlite`, which you can clear in Settings. `waitboard wait` exchanges `state.json` and request files in the same folder, and the usage log is under `~/Library/Logs/WaitBoard`; none of them holds a token. Next to them, `board-summary.json` keeps what the JSON commands print, including session names, PR titles and train comments.
 
 WaitBoard only calls the GitHub API; nothing else is sent anywhere.
 

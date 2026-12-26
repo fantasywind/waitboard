@@ -230,6 +230,13 @@ final class Controller: NSObject {
     func applyCLIRequests() {
         let acked = AckCLI.pendingKeys()
         if !acked.isEmpty { engine.seenFailures.formUnion(acked); writeState() }
+        let changes = RunCLI.pending()
+        if !changes.isEmpty {
+            changes.forEach(engine.runChanged)
+            writeState()
+            // GitHub takes a moment to show the new status
+            if relay.active { relay.poke() } else { schedulePoll(after: 3) }
+        }
         let watch = WatchCLI.pending()
         if !watch.isEmpty {
             DispatchQueue.main.async { [weak self] in

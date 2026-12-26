@@ -35,13 +35,16 @@ public struct URLSessionTransport: HTTPTransport {
         c.requestCachePolicy = .reloadIgnoringLocalCacheData
         return URLSession(configuration: c)
     }()
-    public init() {}
+    /// Same settings, but a redirect is handed back as its 3xx reply instead of being followed, so the token never travels to another address.
+    static let unfollowingSession: URLSession = URLSession(configuration: session.configuration, delegate: RedirectRefusal(), delegateQueue: nil)
+    private let followRedirects: Bool
+    public init(followRedirects: Bool = true) { self.followRedirects = followRedirects }
     public func send(_ request: URLRequest) throws -> HTTPReply {
         let sem = DispatchSemaphore(value: 0)
         var result: Result<HTTPReply, Error> = .failure(GitHubFailure.offline)
         var req = request
         req.timeoutInterval = 10
-        Self.session.dataTask(with: req) { data, resp, err in
+        (followRedirects ? Self.session : Self.unfollowingSession).dataTask(with: req) { data, resp, err in
             if let http = resp as? HTTPURLResponse {
                 var h: [String: String] = [:]
                 for (k, v) in http.allHeaderFields { h[String(describing: k).lowercased()] = String(describing: v) }
@@ -52,6 +55,11 @@ public struct URLSessionTransport: HTTPTransport {
         sem.wait()
         return try result.get()
     }
+}
+
+private final class RedirectRefusal: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) }
 }
 
 public struct RateInfo: Equatable, Codable {
@@ -314,6 +322,30 @@ public final class GitHubClient {
             throw GitHubFailure.rateLimited(resetAt: graphqlRate?.resetAt)
         }
         throw GitHubFailure.malformed
+    }
+
+    /// One REST call whose status the caller reads itself: no ETag cache, and no error for a 3xx, 4xx or 5xx reply.
+    public func call(_ method: String, _ path: String) throws -> HTTPReply {
+        guard URLSafety.isSafeAPIPath(path), let url = URL(string: baseURL + "/" + path) else { throw GitHubFailure.malformed }
+        let reply = try perform { tok in
+            var req = URLRequest(url: url)
+            req.httpMethod = method
+            req.setValue("bearer \(tok)", forHTTPHeaderField: "Authorization")
+            req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+            req.setValue("WaitBoard", forHTTPHeaderField: "User-Agent")
+            return req
+        }.reply
+        usage.recordREST()
+        return reply
+    }
+
+    /// A pre-signed download link GitHub redirected to: fetched without the token. Plain http is accepted only when the API itself is (a local fake).
+    public func download(_ address: String) throws -> HTTPReply {
+        guard let url = URL(string: address), let scheme = url.scheme?.lowercased(), scheme == "https" || (scheme == "http" && baseURL.hasPrefix("http://"))
+        else { throw GitHubFailure.malformed }
+        var req = URLRequest(url: url)
+        req.setValue("WaitBoard", forHTTPHeaderField: "User-Agent")
+        do { return try transport.send(req) } catch let e as GitHubFailure { throw e } catch { throw GitHubFailure.offline }
     }
 
     public struct RESTResult { public let json: Any; public let notModified: Bool }

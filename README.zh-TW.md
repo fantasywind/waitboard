@@ -128,6 +128,20 @@ waitboard history --json [--range 24h]        # 1h、24h、7d、30d 的執行、
 2026-12-04T15:00:00+08:00 rest=212 graphql=96 account_rest=3120/5000 account_graphql=4890/5000
 ```
 
+### 重跑、取消與失敗摘要
+
+```bash
+waitboard rerun <run-id> --repo owner/name            # 只重跑失敗的 job（--failed，預設）
+waitboard rerun <run-id> --repo owner/name --all      # 全部重跑
+waitboard rerun <run-id> --repo owner/name --job <id> # 重跑一個 job
+waitboard cancel <run-id> --repo owner/name           # 取消執行中的建置
+waitboard failure <run-id> --repo owner/name          # 失敗的 job、步驟與最後 60 行紀錄
+```
+
+這三個指令會用你的 `gh` token（或 `GH_TOKEN`）直接呼叫 GitHub。在 clone 裡可省略 `--repo`；`--json` 輸出 JSON，`--dry-run` 只印將呼叫的 API。`rerun`、`cancel` 需要 repo 寫入權限與可寫 Actions 的 token（fine-grained：Actions 讀寫；classic：`repo`），`failure` 只需讀取權限。紀錄摘要會去掉顏色碼與時間戳，並以 `[redacted]` 遮蔽疑似金鑰；遮蔽不保證完整，轉給別人前請先看過。
+
+JSON 格式與固定的錯誤碼見 [README](README.md#rerun-cancel-and-read-a-failure)。
+
 ### JSON 輸出
 
 `status`、`runners`、`history`、`train` 加 `--json` 可供腳本或其他介面使用，只讀本機檔案、不打 API。以下只列在原有輸出上新增的欄位；資料皆為虛構。這些欄位由負責輪詢 GitHub 的程式寫入，更新版本後要重新開啟 WaitBoard 並重啟背景服務（`waitboard daemon restart`），否則新欄位會是空的或 null。
@@ -188,7 +202,7 @@ waitboard history --json [--range 24h]        # 1h、24h、7d、30d 的執行、
 
 ## 隱私
 
-所有資料都留在你的 Mac。WaitBoard 讀本機的 Claude Code session 檔與 git remote 來找出 repo，並以你的 `gh` token 呼叫 GitHub API（`api.github.com`）讀取檢查、佇列與 runner。它不會寫入 GitHub、不上傳任何資料，也沒有遙測或更新檢查。用來估算排隊與執行時間的歷史資料是 `~/Library/Application Support/WaitBoard/history.sqlite`，可在設定裡清除。`waitboard wait` 在同一個資料夾用 `state.json` 與請求檔和 App 交換資料，用量紀錄在 `~/Library/Logs/WaitBoard`；這些檔案都不含 token。同一個資料夾的 `board-summary.json` 存放 JSON 指令要印的內容，包含對話名稱、PR 標題與列車留言。
+所有資料都留在你的 Mac。WaitBoard 讀本機的 Claude Code session 檔與 git remote 來找出 repo，並以你的 `gh` token 呼叫 GitHub API（`api.github.com`）讀取檢查、佇列與 runner。只有在你執行 `waitboard rerun` 或 `waitboard cancel` 時才會寫入 GitHub，不上傳任何資料，也沒有遙測或更新檢查。用來估算排隊與執行時間的歷史資料是 `~/Library/Application Support/WaitBoard/history.sqlite`，可在設定裡清除。`waitboard wait` 在同一個資料夾用 `state.json` 與請求檔和 App 交換資料，用量紀錄在 `~/Library/Logs/WaitBoard`；這些檔案都不含 token。同一個資料夾的 `board-summary.json` 存放 JSON 指令要印的內容，包含對話名稱、PR 標題與列車留言。
 
 WaitBoard 只呼叫 GitHub API，不會對外送出其他資料。
 

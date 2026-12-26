@@ -38,9 +38,9 @@ public struct GhCLIToken: GitHubTokenProvider {
 extension GitHubClient {
     /// The client the Mac app and the CLI use: a token from `GH_TOKEN` or the `gh` CLI.
     /// `WB_GITHUB_API` points the client somewhere else (tests and the relay end-to-end run); unset, nothing changes.
-    public static func gh(usage: UsageMeter = UsageMeter()) -> GitHubClient {
+    public static func gh(usage: UsageMeter = UsageMeter(), transport: HTTPTransport = URLSessionTransport()) -> GitHubClient {
         let env = ProcessInfo.processInfo.environment
-        if let api = env["WB_GITHUB_API"], !api.isEmpty { return GitHubClient(tokens: PATTokenProvider(), usage: usage, baseURL: api) }
-        return GitHubClient(tokens: GhCLIToken(), usage: usage)
+        if let api = env["WB_GITHUB_API"], !api.isEmpty { return GitHubClient(transport: transport, tokens: PATTokenProvider(), usage: usage, baseURL: api) }
+        return GitHubClient(transport: transport, tokens: GhCLIToken(), usage: usage)
     }
 }

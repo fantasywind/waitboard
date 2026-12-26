@@ -130,6 +130,12 @@ public final class RelayHost: RelayHosting {
     private func applyRequestFiles() {
         let acked = AckCLI.pendingKeys()
         if !acked.isEmpty { engine.seenFailures.formUnion(acked); writeState() }
+        let changes = RunCLI.pending()
+        if !changes.isEmpty {
+            changes.forEach(engine.runChanged)
+            writeState()
+            manager.poke()
+        }
         let watch = WatchCLI.pending()
         if !watch.isEmpty {
             update { p in

@@ -16,6 +16,8 @@ public final class Engine {
     /// Another device is looking at the board (relay viewers or waits). In standalone it stays false.
     public var externalDemand = false
     public var seenFailures = Set<String>()
+    /// Failures marked seen because their run was rerun: they count as new again once the row has stopped failing.
+    private var rerunKeys = Set<String>()
     /// "Now" for the reads that take no time argument (`tracked`, `active`). Tests (the golden recorder) drive it; the app keeps the wall clock.
     public var clock: () -> Date = { Date() }
     /// `waitboard wait` requests that are still alive; the app refreshes this from the request files before each poll.
@@ -135,6 +137,7 @@ public final class Engine {
         let sessions = tracked
         let ctx = contexts(for: sessions)
         pollChecks(sessions: sessions, contexts: ctx, now: now)
+        releaseRerunKeys()
         guard failure != .notLoggedIn, mayPoll else { return }
         pollTrain(now: now)
         guard mayPoll else { return }
@@ -151,6 +154,20 @@ public final class Engine {
         guard mayPoll else { return }
         pollTrainStatus(now: now)
         history.purge(olderThanDays: prefs.historyDays, now: now)
+    }
+
+    /// Applies a rerun or cancel made from the command line. The caller wakes its own poll.
+    public func runChanged(_ change: RunChangedRequest) {
+        tracker.forget(run: change.runID, repo: change.repo)
+        seenFailures.formUnion(change.failureKeys)
+        rerunKeys.formUnion(change.failureKeys)
+    }
+
+    func releaseRerunKeys() {
+        guard !rerunKeys.isEmpty else { return }
+        let recovered = Set(snapshots.values.filter { $0.failed.isEmpty }.map { "\($0.target.key):\($0.sha)" }).intersection(rerunKeys)
+        seenFailures.subtract(recovered)
+        rerunKeys.subtract(recovered)
     }
 
     /// Recent workflow runs and the targets of `waitboard wait`. Their requests count against the same usage budget as everything else.

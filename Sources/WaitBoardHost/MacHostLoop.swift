@@ -41,6 +41,11 @@ public final class MacHostLoop {
         guard lock != nil else { return false }
         try? AgentPresence(pid: pid, updatedAt: now).write(path: supportDir + "/agent-alive.json")
         var polled = false
+        let changes = RunCLI.pending(directory: supportDir + "/run-requests", now: now)
+        if !changes.isEmpty {
+            changes.forEach(engine.runChanged)
+            nextPollAt = now
+        }
         if now >= nextPollAt {
             if now.timeIntervalSince(lastSessionReload) >= 30 || pollCount == 0 { engine.reloadSessions(); lastSessionReload = now }
             engine.poll(now: now)

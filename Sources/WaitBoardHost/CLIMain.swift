@@ -15,6 +15,9 @@ public enum CLIMain {
     waitboard runners [--json]   runner groups: busy, total, queued, oldest wait (reads the app's state file, no API call)
     waitboard history --json [--range 1h|24h|7d|30d]   time series of runs, waits, runners and trains (reads local history, no API call)
     waitboard ack --all | <failure-key>...   mark failed CI rows as seen (the app applies it within seconds)
+    waitboard rerun <run-id> [--repo owner/name] [--failed|--all] [--job <job-id>] [--json] [--dry-run]   rerun CI (failed jobs by default)
+    waitboard cancel <run-id> [--repo owner/name] [--json] [--dry-run]   cancel a run that is going
+    waitboard failure <run-id> [--repo owner/name] [--json] [--dry-run]   failed jobs, steps and the end of their logs
     waitboard watch add|remove owner/name   start or stop watching a repo (the app applies it within seconds)
     waitboard notify-session <session-id> <message> [--title text]   ask the app to show a notification about a Claude Code session
     waitboard relay status [--json]   relay mode: this device, who polls, last view age (reads the app's files, no network)
@@ -40,6 +43,8 @@ public enum CLIMain {
             return HistoryCLI.main(Array(args.dropFirst()))
         case "ack":
             return AckCLI.main(Array(args.dropFirst()))
+        case "rerun", "cancel", "failure":
+            return RunCLI.main(cmd, Array(args.dropFirst()))
         case "watch":
             return WatchCLI.main(Array(args.dropFirst()))
         case "notify-session":

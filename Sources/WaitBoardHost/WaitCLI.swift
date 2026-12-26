@@ -35,11 +35,11 @@ public enum CLIProcess {
 }
 
 public enum WaitCLI {
-    static func stderr(_ s: String) { FileHandle.standardError.write(Data((s + "\n").utf8)) }
-    static func say(_ s: String) { FileHandle.standardOutput.write(Data((s + "\n").utf8)) }
+    public static func stderr(_ s: String) { FileHandle.standardError.write(Data((s + "\n").utf8)) }
+    public static func say(_ s: String) { FileHandle.standardOutput.write(Data((s + "\n").utf8)) }
 
     /// Repo of `git remote get-url origin` in the working directory; no API call.
-    static func repoFromGit() -> String? {
+    public static func repoFromGit() -> String? {
         let r = CLIProcess.run("git", ["remote", "get-url", "origin"], timeout: 10)
         return r.status == 0 ? RepoResolver.parseRemote(r.out.trimmingCharacters(in: .whitespacesAndNewlines))?.slug : nil
     }

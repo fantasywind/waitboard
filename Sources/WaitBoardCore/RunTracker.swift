@@ -165,6 +165,13 @@ public final class RunTracker {
         prSnapshots = prSnapshots.filter { keepPR.contains($0.key) }
     }
 
+    /// A run was just rerun or cancelled: what is held about it is out of date, and its repo is listed again at the next poll.
+    func forget(run id: Int, repo: String) {
+        runs[id] = nil
+        failedJobs[id] = nil
+        listedAt[repo.lowercased()] = nil
+    }
+
     private func absorb(_ r: WaitState.Run, now: Date) {
         if firstSeen[r.id] == nil { firstSeen[r.id] = now }
         runs[r.id] = r
