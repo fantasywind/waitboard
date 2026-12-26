@@ -11,6 +11,7 @@
 
 ### Fixed
 
+- Text from GitHub is stripped of control characters before it is printed, and `failure` redacts any `Authorization` header value.
 - Without a paired relay, `waitboard ack`, `watch add|remove` and `notify-session` did nothing while the background service was polling.
 
 Restart WaitBoard and its background service after updating. Earlier releases are described on the GitHub releases page.

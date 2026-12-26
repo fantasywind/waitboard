@@ -14,6 +14,8 @@ public enum LogExcerpt {
     private static let timestamp = rule("^\u{FEFF}?\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d+)?Z ?", "")
 
     private static let secrets: [(NSRegularExpression, String)] = [
+        // whatever follows an `Authorization` header is a credential, however short or plain it looks: up to the closing quote or the end of the line
+        rule(#"(?i)(authorization\\?["']?\s*(?:=>|:|=)\s*\\?["']?(?:(?:bearer|basic|token)[ \t]+)?)(?!(?:(?:bearer|basic|token)[ \t]+)?(?:\*\*\*|\[redacted\]))[^\s"'\\][^"'\\\r\n]*"#, "$1[redacted]"),
         rule("gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,}"),
         rule("\\b(?:AKIA|ASIA)[0-9A-Z]{16}\\b"),
         rule("AIza[0-9A-Za-z_-]{30,}|ya29\\.[0-9A-Za-z_-]{20,}"),

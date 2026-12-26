@@ -188,6 +188,21 @@ final class RunActionsTests: XCTestCase {
                        ["[redacted]", "[redacted]", "ok"])
     }
 
+    func testAnAuthorizationHeaderIsRedactedWhateverItsValue() {
+        let cases = ["Authorization: Bearer abc": "Authorization: Bearer [redacted]",
+                     "authorization: basic hunter": "authorization: basic [redacted]",
+                     "-H 'Authorization: token abcdefghijklmnop' https://api.github.com": "-H 'Authorization: token [redacted]' https://api.github.com",
+                     "{\"Authorization\": \"x1\"}": "{\"Authorization\": \"[redacted]\"}",
+                     "{\\\"Authorization\\\":\\\"Bearer xy\\\"}": "{\\\"Authorization\\\":\\\"Bearer [redacted]\\\"}",
+                     "'Authorization' => 'ab'": "'Authorization' => '[redacted]'",
+                     "Proxy-Authorization=Digest username=\"a\"": "Proxy-Authorization=[redacted]\"a\"",
+                     "Authorization: ApiKey abc def": "Authorization: [redacted]",
+                     "AUTHORIZATION: basic ***": "AUTHORIZATION: basic ***"]
+        for (line, expected) in cases { XCTAssertEqual(LogExcerpt.line(line), expected, line) }
+        // without the header name a short word after `token` or `basic` is ordinary text
+        for plain in ["the token expired yesterday", "a basic understanding", "bearer abc"] { XCTAssertEqual(LogExcerpt.line(plain), plain) }
+    }
+
     func testTerminalTextDropsEscapesAndControlsAndKeepsOneLine() {
         let cases = ["a\u{1B}[31mred\u{1B}[0m": "ared", "a\u{9B}2Jb": "ab", "a\u{1B}]0;title\u{07}b": "ab", "a\u{1B}]8;;https://x\u{1B}\\b": "ab",
                      "a\u{9D}0;t\u{9C}b": "ab", "a\u{1B}]unterminated": "aunterminated", "a\u{1B}cb": "ab", "a\r\nb\nc\rd\te\u{85}f\u{2028}g": "a b c d e f g",
