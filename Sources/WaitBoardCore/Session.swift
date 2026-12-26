@@ -2,6 +2,9 @@
 // Sessions only tell WaitBoard which repos, branches and PRs to watch. The format is Claude Code internal,
 // so every field is read leniently; only `state` is required.
 import Foundation
+#if canImport(Glibc)
+import Glibc
+#endif
 
 public enum SessionPhase: String, Equatable, Codable {
     case working, blocked, done, other
@@ -14,6 +17,13 @@ public struct PRRef: Hashable, Codable {
 
     /// https://github.com/<owner>/<repo>/pull/<n>
     public static func parse(_ href: String) -> PRRef? {
+        // asked for on every plan and board build, always with the same few links
+        parsed.value(for: href, stamp: true) { read(href) }
+    }
+
+    private static let parsed = Memo<Bool, PRRef?>(limit: 2000)
+
+    private static func read(_ href: String) -> PRRef? {
         guard let url = URL(string: href), url.host == "github.com" else { return nil }
         let parts = url.pathComponents.filter { $0 != "/" }
         guard parts.count >= 4, parts[2] == "pull", let n = Int(parts[3]) else { return nil }
@@ -77,11 +87,36 @@ public struct SessionLoadResult: Equatable {
     public var cliVersions: [String] { Array(Set(sessions.compactMap(\.cliVersion))).sorted() }
 }
 
+/// What tells that a file was rewritten, read with one `lstat`.
+struct FileStamp: Equatable {
+    let size: Int64
+    let seconds: Int
+    let nanoseconds: Int
+
+    init?(_ path: String) {
+        var info = stat()
+        guard lstat(path, &info) == 0 else { return nil }
+        size = Int64(info.st_size)
+        #if canImport(Darwin)
+        (seconds, nanoseconds) = (Int(info.st_mtimespec.tv_sec), info.st_mtimespec.tv_nsec)
+        #else
+        (seconds, nanoseconds) = (Int(info.st_mtim.tv_sec), Int(info.st_mtim.tv_nsec))
+        #endif
+    }
+}
+
 public final class SessionLoader {
     public let jobsDir: String
-    private var cache: [String: (stamp: String, session: Session)] = [:]
+    private var cache: [String: (stamp: FileStamp, session: Session)] = [:]
 
     public init(jobsDir: String = homeDirectory + "/.claude/jobs") { self.jobsDir = jobsDir }
+
+    /// Whether a change of `path` (relative to the jobs directory) can change what `load` returns: a job directory that came or went,
+    /// or a job's state.json.
+    public static func reads(_ path: String) -> Bool {
+        let parts = path.split(separator: "/")
+        return parts.count < 2 || (parts.count == 2 && parts[1] == "state.json")
+    }
 
     public func load() -> SessionLoadResult {
         let fm = FileManager.default
@@ -92,9 +127,8 @@ public final class SessionLoader {
         var total = 0, failures = 0
         for name in names.sorted() {
             let statePath = jobsDir + "/" + name + "/state.json"
-            guard let attr = try? fm.attributesOfItem(atPath: statePath) else { continue }
+            guard let stamp = FileStamp(statePath) else { continue }
             total += 1
-            let stamp = "\(attr[.modificationDate] ?? "")|\(attr[.size] ?? 0)"
             if let hit = cache[name], hit.stamp == stamp { sessions.append(hit.session); continue }
             guard let data = fm.contents(atPath: statePath), case .success(let s) = SessionParser.parse(data, id: name) else {
                 failures += 1

@@ -39,7 +39,7 @@ func makeRunner(_ id: Int, name: String, busy: Bool, labels: [String] = ["self-h
 }
 
 func input(sessions: [Session], snaps: [CheckSnapshot] = [], now: Date? = nil, queue: QueueSnapshot = .empty, prefs: Prefs = Prefs()) -> BoardInput {
-    BoardInput(now: now ?? t0, sessions: sessions, snapshots: Dictionary(uniqueKeysWithValues: snaps.map { ($0.target, $0) }), queue: queue, prefs: prefs)
+    BoardInput(now: now ?? t0, sessions: sessions, snapshots: Dictionary(uniqueKeysWithValues: snaps.map { ($0.target, $0) }), queue: queue, prefs: prefs, trainIntegrators: ["acme/widget": ["train-bot"]])
 }
 
 final class MockTransport: HTTPTransport {

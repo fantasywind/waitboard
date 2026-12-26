@@ -136,11 +136,11 @@ final class TrainFetchTests: LocalizedTestCase {
         return #"{"number":\#(n),"title":"\#(title)","html_url":"https://github.com/Acme/Widget/pull/\#(n)","user":{"login":"\#(user)"},"updated_at":"\#(updated)","labels":[\#(l)],"body":"\#(b)","head":{"ref":"\#(ref)","sha":"sha\#(n)","repo":{"full_name":"\#(repo)"}}}"#
     }
 
-    func fetch(_ replies: [HTTPReply], previous: TrainData? = nil, config: TrainConfig? = nil) -> (TrainData?, [String]) {
+    func fetch(_ replies: [HTTPReply], previous: TrainData? = nil, config: TrainConfig? = nil, integrators: Set<String> = []) -> (TrainData?, [String]) {
         let mock = MockTransport()
         mock.replies = replies
         let gh = GitHubClient(transport: mock, tokenSource: { "tok" })
-        let out = try? TrainFetcher.fetch(client: gh, config: config ?? self.config, previous: previous, now: t0).get()
+        let out = try? TrainFetcher.fetch(client: gh, config: config ?? self.config, previous: previous, now: t0, integrators: integrators).get()
         return (out, mock.requests.map { $0.url?.absoluteString.replacingOccurrences(of: "https://api.github.com/", with: "") ?? "" })
     }
 
@@ -174,6 +174,39 @@ final class TrainFetchTests: LocalizedTestCase {
         XCTAssertEqual(urls[1], "repos/Acme/Widget/commits/sha120/check-runs?per_page=100")
         XCTAssertEqual(urls[3], "repos/Acme/Widget/branches/staging")
         XCTAssertEqual(urls.count, 4)
+    }
+
+    private func commented(by user: String, previous: TrainData? = nil, integrators: Set<String> = []) throws -> TrainData {
+        let comments = #"[{"body":"🚂 Boarded merge train #1","created_at":"2027-01-15T07:59:00Z","user":{"login":"\#(user)"}}]"#
+        let branch = #"{"commit":{"commit":{"committer":{"date":"2027-01-14T14:20:00Z"}}}}"#
+        let (d, _) = fetch([reply(200, "[" + pull(101, title: "a", ref: "a", labels: ["merge-train"]) + "]"), reply(200, comments), reply(200, branch)],
+                           previous: previous, integrators: integrators)
+        return try XCTUnwrap(d)
+    }
+
+    func testAStrangersTrainCommentNamesNoDriverAndIsNoActivity() throws {
+        var before = TrainData(repo: "Acme/Widget", fetchedAt: t0)
+        before.commentAuthor = "mallory"
+        before.driver = "mallory"
+        let data = try commented(by: "mallory", previous: before)
+        XCTAssertNil(data.driver)
+        XCTAssertNil(data.commentAuthor)
+        XCTAssertNil(data.lastComment)
+        XCTAssertEqual(TrainLogic.lastActivity(data), Date.parseISO("2027-01-15T07:50:00Z"), "the waiting PR and the release still count")
+    }
+
+    func testAnIntegratorsCommentNamesTheDriver() throws {
+        let data = try commented(by: "Train-Bot", integrators: ["train-bot"])
+        XCTAssertEqual(data.driver, "Train-Bot")
+        XCTAssertEqual(data.lastComment, Date.parseISO("2027-01-15T07:59:00Z"))
+    }
+
+    func testTheAuthorOfTheTrainThatJustClosedStaysTheDriver() throws {
+        var before = TrainData(repo: "Acme/Widget", fetchedAt: t0)
+        before.train = TrainPRInfo(number: 9, title: "train: 9", url: "u", author: "train-bot", headSha: "s", updatedAt: nil, members: [])
+        let data = try commented(by: "train-bot", previous: before)
+        XCTAssertEqual(data.driver, "train-bot")
+        XCTAssertEqual(data.lastComment, Date.parseISO("2027-01-15T07:59:00Z"))
     }
 
     func testNoDeployBranchUsesTheLatestClosedTrainPR() throws {

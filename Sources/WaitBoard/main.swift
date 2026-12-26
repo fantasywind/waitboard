@@ -31,6 +31,10 @@ if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
     exit(0)
 }
 
+// A client that hung up before it was accepted leaves a socket on which SO_NOSIGPIPE cannot be set, and answering it
+// would end the process. A handler, not SIG_IGN: child processes start with the default again.
+signal(SIGPIPE) { _ in }
+
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 EditMenu.install(on: app)

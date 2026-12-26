@@ -672,7 +672,7 @@ var WaitBoardEngine = (() => {
     return `query { ${targets.map(
       (t, i) => t.kind === "pr" ? `t${i}: repository(owner: ${lit(t.repo.owner)}, name: ${lit(t.repo.name)}) { pullRequest(number: ${t.number}) {
   title url state isDraft headRefName labels(first: 10) { nodes { name } }
-  comments(last: 5) { nodes { body createdAt } }
+  comments(last: 5) { nodes { author { __typename login } body createdAt } }
   commits(last: 1) { nodes { commit { ${COMMIT} } } } } }` : `t${i}: repository(owner: ${lit(t.repo.owner)}, name: ${lit(t.repo.name)}) { ref(qualifiedName: ${lit(`refs/heads/${t.branch}`)}) { target { ... on Commit { ${COMMIT} } } } }`
     ).join(`
 `)} rateLimit { cost remaining limit resetAt } }`;
@@ -764,8 +764,8 @@ var WaitBoardEngine = (() => {
             return n === void 0 ? [] : [n];
           }), comments = objectsOf(asObject(pr.comments)?.nodes).flatMap(
             (c) => {
-              let body = asString(c.body), at = isoOf(c.createdAt);
-              return body === void 0 ? [] : [{ body, ...opt2("at", at) }];
+              let body = asString(c.body), at = isoOf(c.createdAt), by = asObject(c.author), login = asString(by?.login), author = login !== void 0 && asString(by?.__typename) === "Bot" ? `${login}[bot]` : login;
+              return body === void 0 ? [] : [{ body, ...opt2("at", at), ...opt2("author", author) }];
             }
           );
           out.set(
@@ -1073,6 +1073,15 @@ var WaitBoardEngine = (() => {
     };
   }
 
+  // src/trainAuthors.ts
+  function trustedTrainAuthors(data, integrators = []) {
+    return new Set(
+      [data?.train?.author, data?.closedTrainAuthor, ...integrators].flatMap(
+        (a) => a === void 0 || a === "" ? [] : [a.toLowerCase()]
+      )
+    );
+  }
+
   // src/trainNote.ts
   var ENGLISH_DROP_PREFIX = "Merge train removed this PR", isRemoval = (note) => note.includes("\u79FB\u51FA") || note.toLowerCase().includes("removed this pr"), NEWLINE = /[\n\v\f\r\u0085\u2028\u2029]/, trimWhitespace = (s) => s.replace(/^[ \t]+|[ \t]+$/g, ""), trimSeparators = (s) => s.replace(/^[：: ]+|[：: ]+$/g, ""), firstLine = (text2) => text2.split(NEWLINE).find((l) => l !== "") ?? "";
   function stripEmoji(text2) {
@@ -1329,8 +1338,17 @@ var WaitBoardEngine = (() => {
   function trainConfigsOf(input) {
     return input.trains ?? effectiveTrains([], input.prefs.trainRepos);
   }
-  function latestTrainComment(s) {
-    return [...s.comments].reverse().find((c) => c.body.trim().startsWith("\u{1F682}"))?.body;
+  function latestTrainComment(s, trusted) {
+    return [...s.comments].reverse().find(
+      (c) => c.author !== void 0 && trusted.has(c.author.toLowerCase()) && c.body.trim().startsWith("\u{1F682}")
+    );
+  }
+  function trustedFor(input, repo) {
+    let slug = repoSlug(repo).toLowerCase();
+    return trustedTrainAuthors(
+      input.trainData?.find((d) => d.repo.toLowerCase() === slug),
+      input.trainIntegrators?.get(slug)
+    );
   }
   function firstPRNumber(text2) {
     for (let re of [/#(\d+)/, /\/pull\/(\d+)/]) {
@@ -1370,7 +1388,7 @@ var WaitBoardEngine = (() => {
     for (let train2 of sortBy(trainSnapshots, (s) => targetKey(s.target))) {
       if (train2.checks.length === 0 || train2.target.kind !== "pr") continue;
       let { repo, number } = train2.target, sessionList = ordered.filter((snap) => {
-        let c = latestTrainComment(snap);
+        let c = latestTrainComment(snap, trustedFor(input, snap.target.repo))?.body;
         return snap.prOpen && isTrain(snap) && sameRepo(snap.target.repo, repo) && c !== void 0 && firstPRNumber(c) === number;
       }).flatMap((r) => owners.get(targetKey(r.target)) ?? []), row = makeCIRow(train2, sessionList, input);
       row !== null && ciRows.push(row);
@@ -1545,7 +1563,7 @@ var WaitBoardEngine = (() => {
   }
   function makeTrainRow(s, sessions, input, trains) {
     if (s.target.kind !== "pr") throw new Error("train rows come from PR snapshots");
-    let { repo, number } = s.target, slug = repoSlug(repo), failedLabel = trains.get(slug.toLowerCase())?.failedLabel ?? "train-failed", names = sessions.map((x) => x.name), latest = [...s.comments].reverse().find((c) => c.body.trim().startsWith("\u{1F682}")), sinceMs = latest?.at, common = { prTitle: s.prTitle ?? s.headline, note: latest?.body ?? "" }, title = `${repo.name} \xB7 #${number}`, note = latest === void 0 ? void 0 : firstLine(latest.body).trim(), base = {
+    let { repo, number } = s.target, slug = repoSlug(repo), failedLabel = trains.get(slug.toLowerCase())?.failedLabel ?? "train-failed", names = sessions.map((x) => x.name), latest = latestTrainComment(s, trustedFor(input, repo)), sinceMs = latest?.at, common = { prTitle: s.prTitle ?? s.headline, note: latest?.body ?? "" }, title = `${repo.name} \xB7 #${number}`, note = latest === void 0 ? void 0 : firstLine(latest.body).trim(), base = {
       id: targetKey(s.target),
       title,
       ...opt3("url", s.prURL),
@@ -2868,19 +2886,18 @@ var WaitBoardEngine = (() => {
       (l) => asString(l.name) === void 0 ? [] : [asString(l.name)]
     )
   ), failureOf = (e) => e instanceof GitHubError ? e.failure : { kind: "offline" }, ignorable = (f) => f.kind === "notFound" || f.kind === "forbidden";
-  async function fetchTrain(client, config, previous, now) {
+  async function fetchTrain(client, config, previous, now, integrators = []) {
     let slug = config.repo, base = newTrainData(slug, now);
     if (!isValidTrainConfig(config))
       return { ok: !0, data: { ...base, readable: !1, configInvalid: !0 } };
     let data = {
       ...base,
       ...previous?.closedFetchedAt === void 0 ? {} : { closedFetchedAt: previous.closedFetchedAt },
-      ...previous?.closedTrainAuthor === void 0 ? {} : { closedTrainAuthor: previous.closedTrainAuthor },
-      ...previous?.commentAuthor === void 0 ? {} : { commentAuthor: previous.commentAuthor },
-      ...previous?.driver === void 0 ? {} : { driver: previous.driver },
       ...previous?.lastRelease === void 0 ? {} : { lastRelease: previous.lastRelease },
       releaseIsDeploy: previous?.releaseIsDeploy ?? !1
-    }, set = (patch) => {
+    }, seenAuthor = previous?.train?.author ?? previous?.closedTrainAuthor;
+    seenAuthor !== void 0 && (data = { ...data, closedTrainAuthor: seenAuthor });
+    let set = (patch) => {
       data = { ...data, ...patch };
     }, drop = (...keys) => {
       data = Object.fromEntries(
@@ -2934,20 +2951,16 @@ var WaitBoardEngine = (() => {
         if (!ignorable(r)) return { ok: !1, failure: r };
       } else set({ ci: trainChecks(r.json) });
     }
+    let trainComments = [];
     if (data.train !== void 0 || data.passengers.length > 0) {
       let r = await attemptRest(`repos/${slug}/issues/comments?sort=created&direction=desc&per_page=30`);
       if (isFailure(r)) {
         if (!ignorable(r)) return { ok: !1, failure: r };
-      } else {
-        let hit = objectsOf(r.json).find(
+      } else
+        trainComments = objectsOf(r.json).filter(
           (c) => (asString(c.body) ?? "").replace(/^\s+|\s+$/g, "").startsWith("\u{1F682}")
-        ), at = hit === void 0 ? void 0 : isoOf(hit.created_at);
-        at === void 0 ? drop("lastComment") : set({ lastComment: at });
-        let author = asString(asObject(hit?.user)?.login);
-        author !== void 0 && set({ commentAuthor: author });
-      }
-    } else
-      drop("lastComment");
+        );
+    }
     let released = !1;
     if (config.deployBranch !== void 0) {
       let r = await attemptRest(`repos/${slug}/branches/${URLSafety.branchPath(config.deployBranch)}`);
@@ -2981,7 +2994,11 @@ var WaitBoardEngine = (() => {
         }
       }
     }
-    let driver = data.train?.author ?? data.commentAuthor ?? data.closedTrainAuthor ?? data.driver;
+    let trusted = trustedTrainAuthors(data, integrators), trustedLogin = (a) => a !== void 0 && trusted.has(a.toLowerCase()) ? a : void 0, loginOf = (c) => asString(asObject(c.user)?.login), hit = trainComments.find((c) => trustedLogin(loginOf(c)) !== void 0), commentedAt = hit === void 0 ? void 0 : isoOf(hit.created_at);
+    commentedAt === void 0 ? drop("lastComment") : set({ lastComment: commentedAt });
+    let commenter = hit === void 0 ? trustedLogin(previous?.commentAuthor) : loginOf(hit);
+    commenter !== void 0 && set({ commentAuthor: commenter });
+    let driver = data.train?.author ?? data.commentAuthor ?? data.closedTrainAuthor;
     return driver === void 0 ? drop("driver") : set({ driver }), { ok: !0, data };
   }
 
@@ -3251,7 +3268,11 @@ var WaitBoardEngine = (() => {
     url: opt4(str),
     workflow: opt4(str),
     runURL: opt4(str)
-  }), trainComment = obj({ body: req(str), at: opt4(date) }), checkSnapshot = obj({
+  }), trainComment = obj({
+    body: req(str),
+    at: opt4(date),
+    author: opt4(str)
+  }), checkSnapshot = obj({
     target: req(checkTarget),
     prTitle: opt4(str),
     prURL: opt4(str),
@@ -4025,7 +4046,7 @@ var WaitBoardEngine = (() => {
         if (!s.prOpen || c === void 0) continue;
         let labels = trainLabels(c);
         if (!s.labels.some((l) => labels.has(l))) continue;
-        let body = latestTrainComment(s), n = body === void 0 ? void 0 : firstPRNumber(body);
+        let trusted = trustedTrainAuthors(this.trainData.get(repoSlug(s.target.repo).toLowerCase())), body = latestTrainComment(s, trusted)?.body, n = body === void 0 ? void 0 : firstPRNumber(body);
         if (n !== void 0) {
           let t = { kind: "pr", repo: s.target.repo, number: n };
           wanted.set(targetKey(t), t);

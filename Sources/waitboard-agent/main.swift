@@ -247,7 +247,7 @@ func run(_ c: AgentConfig) throws {
                     if let p = engine.polledAtDate, p != hostStateAt {
                         hostStateAt = p
                         try? engine.waitState().write(path: MacHost.supportDir + "/state.json")
-                        try? engine.boardSummary().write(path: MacHost.supportDir + "/board-summary.json")
+                        try? engine.boardSummary(previous: BoardSummary.read(path: MacHost.supportDir + "/board-summary.json")).write(path: MacHost.supportDir + "/board-summary.json")
                         #if os(macOS)
                         ipc?.tick()
                         #endif

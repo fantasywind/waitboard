@@ -80,6 +80,7 @@
       "trainData" : [
         {
           "closedFetchedAt" : "2027-01-15T08:00:00Z",
+          "closedTrainAuthor" : "train-bot",
           "commentAuthor" : "train-bot",
           "configInvalid" : false,
           "driver" : "train-bot",
@@ -194,11 +195,8 @@
         "trainData" : [
           {
             "closedFetchedAt" : "2027-01-15T08:00:00Z",
-            "commentAuthor" : "train-bot",
             "configInvalid" : false,
-            "driver" : "train-bot",
             "fetchedAt" : "2027-01-15T08:00:00Z",
-            "lastComment" : "2027-01-15T07:59:00Z",
             "passengers" : [
               {
                 "author" : "dev",
@@ -239,8 +237,7 @@
           ],
           "trains" : [
             {
-              "driver" : "train-bot",
-              "lastActivityAt" : "2027-01-15T07:59:00Z",
+              "lastActivityAt" : "2027-01-15T07:55:00Z",
               "phase" : "waiting",
               "readable" : true,
               "releaseIsDeploy" : false,
@@ -453,6 +450,7 @@
               "total" : 2
             },
             "closedFetchedAt" : "2027-01-15T08:00:00Z",
+            "closedTrainAuthor" : "train-bot",
             "commentAuthor" : "train-bot",
             "configInvalid" : false,
             "driver" : "train-bot",
@@ -584,6 +582,7 @@
         "trainData" : [
           {
             "closedFetchedAt" : "2027-01-15T08:00:00Z",
+            "closedTrainAuthor" : "train-bot",
             "commentAuthor" : "train-bot",
             "configInvalid" : false,
             "driver" : "train-bot",
@@ -705,6 +704,7 @@
         "trainData" : [
           {
             "closedFetchedAt" : "2027-01-15T08:00:00Z",
+            "closedTrainAuthor" : "train-bot",
             "commentAuthor" : "train-bot",
             "configInvalid" : false,
             "driver" : "train-bot",

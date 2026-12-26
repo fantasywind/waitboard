@@ -30,7 +30,7 @@ import {
   targetKey,
   unfinishedChecks,
 } from './checkQuery';
-import type { CheckSnapshot, CheckStatus } from './checkQuery';
+import type { CheckSnapshot, CheckStatus, TrainComment } from './checkQuery';
 import { desc, fmt, isBlank, list, literal } from './descriptor';
 import type { Descriptor } from './descriptor';
 import type { GitHubFailure } from './github';
@@ -46,6 +46,7 @@ import type { Tone } from './tone';
 import { effectiveTrains } from './train';
 import type { TrainConfig } from './train';
 import type { TrainData } from './trainData';
+import { trustedTrainAuthors } from './trainAuthors';
 import { boardedText, dropReason, firstLine, isRemoval } from './trainNote';
 import { trainStatusRows } from './trainStatus';
 
@@ -73,6 +74,8 @@ export interface BoardInput {
   /** Merge train config per repo (lowercased slug); undefined: the hand-added repos in prefs. */
   readonly trains?: ReadonlyMap<string, TrainConfig>;
   readonly trainData?: readonly TrainData[];
+  /** Known integrator accounts per repo (lowercased slug). */
+  readonly trainIntegrators?: ReadonlyMap<string, readonly string[]>;
 }
 
 export const FAILURE_WINDOW = 6 * 3600;
@@ -115,9 +118,20 @@ export function trainConfigsOf(
   return input.trains ?? effectiveTrains([], input.prefs.trainRepos);
 }
 
-export function latestTrainComment(s: CheckSnapshot): string | undefined {
-  const hit = [...s.comments].reverse().find((c) => c.body.trim().startsWith('🚂'));
-  return hit?.body;
+export function latestTrainComment(s: CheckSnapshot, trusted: ReadonlySet<string>): TrainComment | undefined {
+  return [...s.comments]
+    .reverse()
+    .find(
+      (c) => c.author !== undefined && trusted.has(c.author.toLowerCase()) && c.body.trim().startsWith('🚂'),
+    );
+}
+
+function trustedFor(input: BoardInput, repo: RepoRef): ReadonlySet<string> {
+  const slug = repoSlug(repo).toLowerCase();
+  return trustedTrainAuthors(
+    input.trainData?.find((d) => d.repo.toLowerCase() === slug),
+    input.trainIntegrators?.get(slug),
+  );
 }
 
 export function firstPRNumber(text: string): number | undefined {
@@ -181,7 +195,7 @@ export function buildBoard(input: BoardInput): BoardState {
     if (train.checks.length === 0 || train.target.kind !== 'pr') continue;
     const { repo, number } = train.target;
     const riders = ordered.filter((snap) => {
-      const c = latestTrainComment(snap);
+      const c = latestTrainComment(snap, trustedFor(input, snap.target.repo))?.body;
       return (
         snap.prOpen &&
         isTrain(snap) &&
@@ -496,7 +510,7 @@ function makeTrainRow(
   const slug = repoSlug(repo);
   const failedLabel = trains.get(slug.toLowerCase())?.failedLabel ?? 'train-failed';
   const names = sessions.map((x) => x.name);
-  const latest = [...s.comments].reverse().find((c) => c.body.trim().startsWith('🚂'));
+  const latest = latestTrainComment(s, trustedFor(input, repo));
   const sinceMs = latest?.at;
   const common = { prTitle: s.prTitle ?? s.headline, note: latest?.body ?? '' };
   const title = `${repo.name} · #${number}`;

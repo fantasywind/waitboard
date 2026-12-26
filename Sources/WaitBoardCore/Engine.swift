@@ -81,7 +81,13 @@ public final class Engine {
 
     // MARK: sessions
 
-    public func reloadSessions() { load = source.load() }
+    /// True when what was loaded differs from the previous load.
+    @discardableResult
+    public func reloadSessions() -> Bool {
+        let next = source.load()
+        defer { load = next }
+        return next != load
+    }
     /// The sessions as last loaded (what a Mac publishes in its manifest).
     public func loadedSessions() -> SessionLoadResult { load }
 
@@ -250,11 +256,17 @@ public final class Engine {
         }
     }
 
+    /// Whose train comments count for a repo (see TrainLog.trustedAuthors).
+    func trustedTrainAuthors(_ repo: String) -> Set<String> {
+        let data = trainData[repo.lowercased()]
+        return TrainLog.trustedAuthors([data?.train?.author, data?.closedTrainAuthor], integrators: history.trainIntegrators(repo: repo))
+    }
+
     /// Train PRs referenced by the latest 🚂 comment of a train-labelled PR ("Train #120").
     private func pollTrain(now: Date) {
         let trains = trainConfigs
         let wanted: [CheckTarget] = snapshots.values.compactMap { s in
-            guard s.prOpen, let c = trains[s.target.repo.slug.lowercased()], !c.labels.isDisjoint(with: s.labels), let body = BoardBuilder.latestTrainComment(s),
+            guard s.prOpen, let c = trains[s.target.repo.slug.lowercased()], !c.labels.isDisjoint(with: s.labels), let body = BoardBuilder.latestTrainComment(s, trusted: trustedTrainAuthors(s.target.repo.slug))?.body,
                   let n = BoardBuilder.firstPRNumber(body) else { return nil }
             return CheckTarget.pr(s.target.repo, n)
         }
@@ -271,7 +283,10 @@ public final class Engine {
         trainData = trainData.filter { configs[$0.key] != nil }
         trainAskedAt = trainAskedAt.filter { configs[$0.key] != nil }
         let due = configs.values.sorted { $0.id < $1.id }.filter { TrainFetcher.due(trainData[$0.id], asked: trainAskedAt[$0.id], now: now) }
-        let answers = Parallel.map(Array(due.prefix(6))) { c in (c, TrainFetcher.fetch(client: self.client, config: c, previous: self.trainData[c.id], now: now)) }
+        let asked = due.prefix(6).map { (config: $0, integrators: history.trainIntegrators(repo: $0.repo)) }
+        let answers = Parallel.map(asked) { a in
+            (a.config, TrainFetcher.fetch(client: self.client, config: a.config, previous: self.trainData[a.config.id], now: now, integrators: a.integrators))
+        }
         for (c, answer) in answers {
             trainAskedAt[c.id] = now
             switch answer {
@@ -507,7 +522,8 @@ public final class Engine {
             snapshots: snapshots, trainSnapshots: trainSnapshots, queue: queue, githubFailure: failure, lastGitHubOK: lastOK,
             prefs: prefs, seenFailures: seenFailures,
             medianJob: { history.medianJob(labels: $0, now: now) }, medianRun: { history.medianRun(repo: $0, workflow: $1) },
-            trains: trainConfigs, trainData: Array(trainData.values))
+            trains: trainConfigs, trainData: Array(trainData.values),
+            trainIntegrators: Dictionary(uniqueKeysWithValues: trainConfigs.keys.map { ($0, history.trainIntegrators(repo: $0)) }))
         var board = BoardBuilder.build(input)
         board.runnerHistory = runnerHistories
         board.quota = quota

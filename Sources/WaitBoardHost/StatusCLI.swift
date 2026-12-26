@@ -11,6 +11,48 @@ public enum StatusCLI {
     public static let usageText = "usage: waitboard status [--json]\n       waitboard runners [--json]"
     public static let schemaVersion = 1
 
+    /// A run of state.json plus what board-summary.json knows about it.
+    @dynamicMemberLookup
+    public struct Run: Codable, Equatable {
+        public var run: WaitState.Run
+        public var facts: BoardSummary.RunFacts
+        public subscript<T>(dynamicMember path: KeyPath<WaitState.Run, T>) -> T { run[keyPath: path] }
+        private enum CodingKeys: String, CodingKey { case queuePosition, estimatedStartAt, estimatedDoneAt, sessions }
+        public init(run: WaitState.Run, facts: BoardSummary.RunFacts?) { self.run = run; self.facts = facts ?? BoardSummary.RunFacts(id: run.id) }
+        public init(from decoder: Decoder) throws {
+            run = try WaitState.Run(from: decoder)
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            facts = BoardSummary.RunFacts(id: run.id, queuePosition: try c.decodeIfPresent(Int.self, forKey: .queuePosition),
+                                          estimatedStartAt: try c.decodeIfPresent(Date.self, forKey: .estimatedStartAt),
+                                          estimatedDoneAt: try c.decodeIfPresent(Date.self, forKey: .estimatedDoneAt),
+                                          sessions: try c.decodeIfPresent([BoardSummary.SessionRef].self, forKey: .sessions) ?? [])
+        }
+        public func encode(to encoder: Encoder) throws {
+            try run.encode(to: encoder)
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(facts.queuePosition, forKey: .queuePosition)
+            try c.encode(facts.estimatedStartAt, forKey: .estimatedStartAt)
+            try c.encode(facts.estimatedDoneAt, forKey: .estimatedDoneAt)
+            try c.encode(facts.sessions, forKey: .sessions)
+        }
+    }
+
+    public struct PR: Codable, Equatable {
+        public var pr: WaitState.PR
+        public var title: String?
+        private enum CodingKeys: String, CodingKey { case title }
+        public init(pr: WaitState.PR, title: String?) { self.pr = pr; self.title = title }
+        public init(from decoder: Decoder) throws {
+            pr = try WaitState.PR(from: decoder)
+            title = try decoder.container(keyedBy: CodingKeys.self).decodeIfPresent(String.self, forKey: .title)
+        }
+        public func encode(to encoder: Encoder) throws {
+            try pr.encode(to: encoder)
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(title, forKey: .title)
+        }
+    }
+
     /// The JSON `status --json` prints. Every key is always present (empty arrays, null) so a script can rely on the shape.
     public struct Report: Codable, Equatable {
         public struct Counts: Codable, Equatable {
@@ -26,8 +68,8 @@ public enum StatusCLI {
         public var degraded: Bool
         public var counts: Counts
         public var rate: WaitState.Rate
-        public var runs: [WaitState.Run]
-        public var prs: [WaitState.PR]
+        public var runs: [Run]
+        public var prs: [PR]
         public var failures: [BoardSummary.Failure]
         public var trains: [WaitState.Train]
         public var runners: [BoardSummary.Runner]
@@ -50,12 +92,15 @@ public enum StatusCLI {
         let runners = summary?.runners ?? [], failures = summary?.failures ?? []
         let running = s.runs.filter { !$0.isComplete }.count
         let failed = s.runs.filter { $0.isComplete && RunTracker.isFailure($0.conclusion) }.count
+        let facts = Dictionary((summary?.runs ?? []).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let titles = Dictionary((summary?.prs ?? []).map { ("\($0.repo)#\($0.number)".lowercased(), $0.title) }, uniquingKeysWith: { a, _ in a })
         return Report(
             schemaVersion: schemaVersion, updatedAt: s.updatedAt, appRunning: appRunning(s), fresh: s.isFresh(now: now), pollIntervalSeconds: s.pollInterval,
             mode: s.source?.mode ?? "standalone", holder: s.source?.holder, degraded: s.source?.degraded ?? false,
             counts: Report.Counts(runsRunning: running, runsFailed: failed, prsOpen: s.prs.filter(\.open).count, failuresUnseen: failures.filter { !$0.seen }.count,
                                   runnersBusy: runners.reduce(0) { $0 + $1.busy }, runnersTotal: runners.reduce(0) { $0 + $1.total }, runnersQueued: runners.reduce(0) { $0 + $1.queued }),
-            rate: s.rate, runs: s.runs, prs: s.prs, failures: failures, trains: s.trains, runners: runners)
+            rate: s.rate, runs: s.runs.map { Run(run: $0, facts: facts[$0.id]) }, prs: s.prs.map { PR(pr: $0, title: titles["\($0.repo)#\($0.number)".lowercased()]) },
+            failures: failures, trains: s.trains, runners: runners)
     }
 
     static func encode<T: Encodable>(_ v: T) -> String {

@@ -13,6 +13,7 @@ public enum CLIMain {
     waitboard train [--repo owner/name]   merge train status per repo: driver, stage, who waits, stalled (reads the app's state file, no API call)
     waitboard status [--json]   board summary: runs, PRs, unseen failures, trains, runners (reads the app's state file, no API call)
     waitboard runners [--json]   runner groups: busy, total, queued, oldest wait (reads the app's state file, no API call)
+    waitboard history --json [--range 1h|24h|7d|30d]   time series of runs, waits, runners and trains (reads local history, no API call)
     waitboard ack --all | <failure-key>...   mark failed CI rows as seen (the app applies it within seconds)
     waitboard watch add|remove owner/name   start or stop watching a repo (the app applies it within seconds)
     waitboard notify-session <session-id> <message> [--title text]   ask the app to show a notification about a Claude Code session
@@ -35,6 +36,8 @@ public enum CLIMain {
             return StatusCLI.main(Array(args.dropFirst()))
         case "runners":
             return StatusCLI.main(Array(args.dropFirst()), runners: true)
+        case "history":
+            return HistoryCLI.main(Array(args.dropFirst()))
         case "ack":
             return AckCLI.main(Array(args.dropFirst()))
         case "watch":

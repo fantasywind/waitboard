@@ -39,6 +39,8 @@ public enum CheckTarget: Hashable, Codable {
 public struct TrainComment: Equatable, Codable {
     public let body: String
     public let at: Date?
+    /// Who wrote it; a bot reads `name[bot]`, as the REST API names it. Nil in data from before it was recorded, and such a comment is not believed.
+    public var author: String? = nil
 }
 
 public struct CheckSnapshot: Equatable, Codable {
@@ -87,7 +89,7 @@ public enum CheckQuery {
                 parts.append("""
                 t\(i): repository(owner: \(lit(r.owner)), name: \(lit(r.name))) { pullRequest(number: \(n)) {
                   title url state isDraft headRefName labels(first: 10) { nodes { name } }
-                  comments(last: 5) { nodes { body createdAt } }
+                  comments(last: 5) { nodes { author { __typename login } body createdAt } }
                   commits(last: 1) { nodes { commit { \(commit) } } } } }
                 """)
             case .branch(let r, let b):
@@ -110,7 +112,9 @@ public enum CheckQuery {
                 let labels = (((pr["labels"] as? [String: Any])?["nodes"] as? [[String: Any]]) ?? []).compactMap { $0["name"] as? String }
                 let comments = (((pr["comments"] as? [String: Any])?["nodes"] as? [[String: Any]]) ?? []).compactMap { c -> TrainComment? in
                     guard let b = c["body"] as? String else { return nil }
-                    return TrainComment(body: b, at: Date.parseISO(c["createdAt"] as? String))
+                    let author = c["author"] as? [String: Any]
+                    let login = (author?["login"] as? String).map { author?["__typename"] as? String == "Bot" ? $0 + "[bot]" : $0 }
+                    return TrainComment(body: b, at: Date.parseISO(c["createdAt"] as? String), author: login)
                 }
                 let snap = snapshot(t, node: node, now: now, title: pr["title"] as? String, url: pr["url"] as? String,
                                     open: (pr["state"] as? String) == "OPEN", draft: (pr["isDraft"] as? Bool) ?? false,

@@ -690,9 +690,15 @@ public final class RelayManager: NSObject, RelayRuntimeDelegate, LocalRelay {
         let o: [String: Any] = ["mode": "relay", "owner": ownerKind.rawValue, "device": c.deviceId, "relay": c.relayURL, "state": st.state.rawValue, "holder": st.holder as Any, "leaseEpoch": st.leaseEpoch,
                                 "lastViewAt": st.lastViewAt.map { ISO8601DateFormatter().string(from: $0) } as Any, "degraded": st.degraded]
         if let d = try? JSONSerialization.data(withJSONObject: o.compactMapValues { $0 is NSNull ? nil : $0 }, options: [.sortedKeys]) {
-            try? WaitJSON.writeAtomically(d, to: RelayPaths.relayJSON(supportDir: supportDir))
+            let path = RelayPaths.relayJSON(supportDir: supportDir)
+            // the same content is written again only often enough for the file to stay fresh (readers allow 60 s)
+            if let last = relayWritten, last.data == d, -last.at.timeIntervalSinceNow < Self.relayJSONRefresh, FileManager.default.fileExists(atPath: path) { return }
+            relayWritten = (try? WaitJSON.writeAtomically(d, to: path)) == nil ? nil : (d, Date())
         }
     }
+
+    static let relayJSONRefresh: TimeInterval = 10
+    private var relayWritten: (data: Data, at: Date)?
 
     // MARK: waits (5.2)
 

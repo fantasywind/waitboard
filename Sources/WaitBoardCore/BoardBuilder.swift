@@ -20,6 +20,14 @@ public struct BoardInput {
     public var trains: [String: TrainConfig]?
     /// What GitHub said about each merge train repo (see TrainFetcher)
     public var trainData: [TrainData]
+    /// Known integrator accounts per repo (lowercased slug), from the departure log
+    public var trainIntegrators: [String: Set<String>]
+    /// Whose train comments count for a repo (see TrainLog.trustedAuthors)
+    public func trustedTrainAuthors(_ repo: RepoRef) -> Set<String> {
+        let slug = repo.slug.lowercased()
+        let data = trainData.first { $0.id == slug }
+        return TrainLog.trustedAuthors([data?.train?.author, data?.closedTrainAuthor], integrators: trainIntegrators[slug] ?? [])
+    }
     public var trainConfigs: [String: TrainConfig] { trains ?? TrainConfig.effective(discovered: [], manual: prefs.trainRepos) }
 
     public init(now: Date, sessions: [Session], formatUnreadable: Bool = false, cliVersions: [String] = [],
@@ -28,12 +36,13 @@ public struct BoardInput {
                 lastGitHubOK: Date? = nil, prefs: Prefs = Prefs(), seenFailures: Set<String> = [],
                 medianJob: @escaping ([String]) -> (median: Double?, samples: Int) = { _ in (nil, 0) },
                 medianRun: @escaping (String, String) -> (median: Double?, samples: Int) = { _, _ in (nil, 0) },
-                trains: [String: TrainConfig]? = nil, trainData: [TrainData] = []) {
+                trains: [String: TrainConfig]? = nil, trainData: [TrainData] = [],
+                trainIntegrators: [String: Set<String>] = [:]) {
         self.now = now; self.sessions = sessions; self.formatUnreadable = formatUnreadable; self.cliVersions = cliVersions
         self.contexts = contexts; self.snapshots = snapshots; self.trainSnapshots = trainSnapshots; self.queue = queue
         self.githubFailure = githubFailure; self.lastGitHubOK = lastGitHubOK; self.prefs = prefs
         self.seenFailures = seenFailures; self.medianJob = medianJob; self.medianRun = medianRun
-        self.trains = trains; self.trainData = trainData
+        self.trains = trains; self.trainData = trainData; self.trainIntegrators = trainIntegrators
     }
 }
 
@@ -95,7 +104,7 @@ public enum BoardBuilder {
             guard case .pr(let repo, let number) = train.target else { continue }
             let riders = ordered.filter { snap in
                 snap.prOpen && isTrain(snap) && snap.target.repo == repo
-                    && latestTrainComment(snap).flatMap(firstPRNumber) == number
+                    && (latestTrainComment(snap, trusted: input.trustedTrainAuthors(repo))?.body).flatMap(firstPRNumber) == number
             }
             let sessionList = riders.flatMap { owners[$0.target.key] ?? [] }
             guard let row = makeCIRow(train, sessions: sessionList, input: input, label: labelFor(train)) else { continue }
@@ -272,8 +281,8 @@ public enum BoardBuilder {
 
     // MARK: - Train
 
-    static func latestTrainComment(_ s: CheckSnapshot) -> String? {
-        s.comments.last { $0.body.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("🚂") }?.body
+    static func latestTrainComment(_ s: CheckSnapshot, trusted: Set<String>) -> TrainComment? {
+        s.comments.last { TrainLog.isTrusted($0.author, trusted) && $0.body.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("🚂") }
     }
 
     static func makeTrainRow(_ s: CheckSnapshot, sessions: [Session], input: BoardInput) -> TrainRow {
@@ -281,11 +290,12 @@ public enum BoardBuilder {
         let config = input.trainConfigs[repo.slug.lowercased()] ?? TrainConfig(repo: repo.slug)
         let failedLabel = config.failedLabel
         let names = sessions.map(\.name)
-        let common = (prTitle: s.prTitle ?? s.headline, note: latestTrainComment(s) ?? "")
-        let since = s.comments.last { $0.body.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("🚂") }?.at
+        let latest = latestTrainComment(s, trusted: input.trustedTrainAuthors(repo))
+        let common = (prTitle: s.prTitle ?? s.headline, note: latest?.body ?? "")
+        let since = latest?.at
         let timeText = since.map { Fmt.duration(max(0, input.now.timeIntervalSince($0))) } ?? ""
         let title = "\(repo.name) · #\(number)"
-        let note = latestTrainComment(s).map { String($0.split(separator: "\n").first ?? "").trimmingCharacters(in: .whitespaces) }
+        let note = latest.map { String($0.body.split(separator: "\n").first ?? "").trimmingCharacters(in: .whitespaces) }
         let out = s.labels.contains(failedLabel) || (note.map(TrainNote.isRemoval) ?? false)
         if out {
             let text = note.map(TrainNote.dropReason).flatMap { $0.isEmpty ? nil : $0 } ?? ""
@@ -320,9 +330,12 @@ public enum BoardBuilder {
 
     /// The job a busy runner is running: the newest started job of that organization reported on a runner of that name.
     static func runningJob(of runner: ActionRunner, in jobs: [ActionJob]) -> RunnerMemberJob? {
+        runningActionJob(of: runner, in: jobs).map { RunnerMemberJob(repo: $0.repo.name, name: $0.name, startedAt: $0.startedAt ?? $0.createdAt) }
+    }
+
+    static func runningActionJob(of runner: ActionRunner, in jobs: [ActionJob]) -> ActionJob? {
         jobs.filter { !$0.isQueued && $0.runnerName == runner.name && $0.repo.owner.lowercased() == runner.org.lowercased() }
             .max { ($0.startedAt ?? $0.createdAt, $0.id) < ($1.startedAt ?? $1.createdAt, $1.id) }
-            .map { RunnerMemberJob(repo: $0.repo.name, name: $0.name, startedAt: $0.startedAt ?? $0.createdAt) }
     }
 
     static func runnerGroups(_ input: BoardInput) -> [RunnerGroupRow] {

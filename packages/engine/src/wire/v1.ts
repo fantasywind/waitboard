@@ -193,7 +193,11 @@ const checkItem: Codec<CheckItem> = obj<CheckItem>({
   workflow: opt(str),
   runURL: opt(str),
 });
-const trainComment: Codec<TrainComment> = obj<TrainComment>({ body: req(str), at: opt(date) });
+const trainComment: Codec<TrainComment> = obj<TrainComment>({
+  body: req(str),
+  at: opt(date),
+  author: opt(str),
+});
 const checkSnapshot: Codec<CheckSnapshot> = obj<CheckSnapshot>({
   target: req(checkTarget),
   prTitle: opt(str),

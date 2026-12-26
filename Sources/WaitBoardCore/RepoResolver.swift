@@ -22,7 +22,28 @@ public struct GitContext: Equatable, Codable {
     public let isWorktree: Bool
 }
 
+/// The last answer per key, computed again only when `stamp` (what it was computed from) differs.
+final class Memo<Stamp: Equatable, Value>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var entries: [String: (stamp: Stamp, value: Value)] = [:]
+    private let limit: Int
+
+    init(limit: Int = 500) { self.limit = limit }
+
+    func value(for key: String, stamp: Stamp, _ compute: () -> Value) -> Value {
+        lock.lock(); defer { lock.unlock() }
+        if let hit = entries[key], hit.stamp == stamp { return hit.value }
+        let value = compute()
+        if entries.count >= limit { entries = [:] }
+        entries[key] = (stamp, value)
+        return value
+    }
+}
+
 public enum RepoResolver {
+    /// A config grows with every branch: parsing it on each board build costs more than reading it.
+    private static let remotes = Memo<String, RepoRef?>()
+
     public static func parseRemote(_ url: String) -> RepoRef? {
         var s = url.trimmingCharacters(in: .whitespaces)
         guard s.contains("github.com") else { return nil }
@@ -66,7 +87,7 @@ public enum RepoResolver {
 
     private static func context(gitDir: String, commonDir: String, worktree: Bool) -> GitContext? {
         guard let config = try? String(contentsOfFile: commonDir + "/config", encoding: .utf8),
-              let repo = remoteRepo(config: config) else { return nil }
+              let repo = remotes.value(for: commonDir, stamp: config, { remoteRepo(config: config) }) else { return nil }
         var branch: String?
         if let head = try? String(contentsOfFile: gitDir + "/HEAD", encoding: .utf8) {
             let t = head.trimmingCharacters(in: .whitespacesAndNewlines)

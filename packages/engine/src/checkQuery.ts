@@ -43,6 +43,8 @@ export const targetKey = (t: CheckTarget): string =>
 export interface TrainComment {
   readonly body: string;
   readonly at?: number;
+  /** Who wrote it; a bot reads `name[bot]`, as the REST API names it. Absent in older data, and such a comment is not believed. */
+  readonly author?: string;
 }
 
 export interface CheckSnapshot {
@@ -92,7 +94,7 @@ export function buildCheckQuery(targets: readonly CheckTarget[]): string {
     t.kind === 'pr'
       ? `t${i}: repository(owner: ${lit(t.repo.owner)}, name: ${lit(t.repo.name)}) { pullRequest(number: ${t.number}) {
   title url state isDraft headRefName labels(first: 10) { nodes { name } }
-  comments(last: 5) { nodes { body createdAt } }
+  comments(last: 5) { nodes { author { __typename login } body createdAt } }
   commits(last: 1) { nodes { commit { ${COMMIT} } } } } }`
       : `t${i}: repository(owner: ${lit(t.repo.owner)}, name: ${lit(t.repo.name)}) { ref(qualifiedName: ${lit(`refs/heads/${t.branch}`)}) { target { ... on Commit { ${COMMIT} } } } }`,
   );
@@ -218,7 +220,11 @@ export function parseCheckData(
         (c): readonly TrainComment[] => {
           const body = asString(c['body']);
           const at = isoOf(c['createdAt']);
-          return body === undefined ? [] : [{ body, ...opt('at', at) }];
+          const by = asObject(c['author']);
+          const login = asString(by?.['login']);
+          const author =
+            login !== undefined && asString(by?.['__typename']) === 'Bot' ? `${login}[bot]` : login;
+          return body === undefined ? [] : [{ body, ...opt('at', at), ...opt('author', author) }];
         },
       );
       out.set(

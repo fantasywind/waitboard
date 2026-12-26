@@ -140,10 +140,17 @@ public enum TrainLog {
     /// Bumped when the classification reads comments differently: trains stored as unknown under an older version are read once more.
     public static let classifierVersion = 4
 
+    /// The accounts whose 🚂 comments are believed: the authors of train PRs and the repo's known integrators, lowercased. Anyone can comment on a PR.
+    public static func trustedAuthors(_ prAuthors: [String?], integrators: Set<String>) -> Set<String> {
+        Set((prAuthors.compactMap { $0 } + integrators).map { $0.lowercased() }.filter { !$0.isEmpty })
+    }
+
+    public static func isTrusted(_ author: String?, _ trusted: Set<String>) -> Bool { author.map { trusted.contains($0.lowercased()) } ?? false }
+
     public static func closingComment(_ comments: [(author: String?, body: String)], prAuthor: String?, integrators: Set<String> = []) -> String? {
         guard let prAuthor, !prAuthor.isEmpty else { return nil }
-        let allowed = Set(integrators.map { $0.lowercased() }).union([prAuthor.lowercased()])
-        let trusted = comments.filter { allowed.contains(($0.author ?? "").lowercased()) && !($0.author ?? "").isEmpty }.map { $0.body.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let allowed = trustedAuthors([prAuthor], integrators: integrators)
+        let trusted = comments.filter { isTrusted($0.author, allowed) }.map { $0.body.trimmingCharacters(in: .whitespacesAndNewlines) }
         // the kit closes with "🚂 Train closed: …" (before 0.3 "🚂 關閉列車：…"); an integrator may add a free-form 🚂 note after it, which must not hide how the train ended
         return trusted.last { $0.range(of: "🚂 Train closed", options: [.anchored, .caseInsensitive]) != nil || $0.hasPrefix("🚂 關閉列車") } ?? trusted.last { $0.hasPrefix("🚂") }
     }

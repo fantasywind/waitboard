@@ -114,6 +114,7 @@ waitboard wait https://github.com/owner/name/actions/runs/123456789
 waitboard wait pr 42 --repo owner/name        # PR 目前 head 的所有 checks；有新的 push 會改跟新 head
 waitboard wait --sha HEAD [--workflow CI]     # 該 commit 觸發的 run：先等它出現，再等它跑完
 waitboard train [--repo owner/name]           # 各 repo 的合併列車狀態（司機、階段、在等數量、是否停擺）；讀 state 檔，不打 API
+waitboard history --json [--range 24h]        # 1h、24h、7d、30d 的執行、等待、runner 與列車紀錄；讀本機歷史，不打 API
 ```
 
 - **輸出**：進行中最多每 2 分鐘一行進度；結束時一行結論、失敗的 job 名稱與網址。
@@ -125,6 +126,52 @@ waitboard train [--repo owner/name]           # 各 repo 的合併列車狀態�
 
 ```
 2026-12-04T15:00:00+08:00 rest=212 graphql=96 account_rest=3120/5000 account_graphql=4890/5000
+```
+
+### JSON 輸出
+
+`status`、`runners`、`history`、`train` 加 `--json` 可供腳本或其他介面使用，只讀本機檔案、不打 API。以下只列在原有輸出上新增的欄位；資料皆為虛構。這些欄位由負責輪詢 GitHub 的程式寫入，更新版本後要重新開啟 WaitBoard 並重啟背景服務（`waitboard daemon restart`），否則新欄位會是空的或 null。
+
+`runners --json`：每一組有 `members`（`status` 為 `busy`、`idle` 或 `offline`；閒置的 runner，或正在跑的工作屬於沒有監看的 repo 時，`job` 為 null）。某架構沒有任何 runner 在線時，該架構的 runner 列在組織的第一組。`status --json` 的 `runners` 相同。
+
+```json
+{ "org": "acme", "arch": "x64", "busy": 1, "total": 2, "members": [
+  { "name": "runner-1", "arch": "x64", "status": "busy", "busy": true,
+    "job": { "repo": "acme/widget", "name": "build", "startedAt": "2026-01-05T08:00:00Z", "url": "https://github.com/acme/widget/actions/runs/100/job/200" } },
+  { "name": "runner-2", "arch": "x64", "status": "idle", "busy": false, "job": null } ] }
+```
+
+`status --json`：`runs` 每一筆有 `queuePosition`、`estimatedStartAt`、`estimatedDoneAt`（執行已結束或歷史資料不足時為 null；排隊中的工作估開始時間，執行中的估完成時間），以及 `sessions`（與它相關的 Claude Code 對話）。`prs` 每一筆有 `title`（不知道時為 null）。
+
+```json
+{ "runs": [ { "id": 100, "queuePosition": 2, "estimatedStartAt": "2026-01-05T08:05:00Z", "estimatedDoneAt": null,
+              "sessions": [ { "id": "a1b2c3d4", "name": "Widget work", "ended": false } ] } ],
+  "prs": [ { "number": 7, "title": "Fix the widget" } ] }
+```
+
+`history --json`：時間是 1970 起的秒數。
+
+- `jobs`：區間內在自架 runner 上跑完的工作，加上排隊中與執行中的，依排隊時間由舊到新。最多 2000 筆、保留最新的；有捨棄時 `jobs_truncated` 為 true。
+- `capacity`：各組織與架構在線 runner 數的每次變化，含區間開始當下的數量與每段空白後的第一筆。
+- `gaps`：沒有 runner 讀數的區段（當時沒有程式在輪詢）。
+- `trains`（不論區間，最近 24 趟）另有 `title`、`url`、`driver`（開車帳號）、`reason`、`member_prs`、`removed_prs`。
+
+```json
+{ "jobs": [ { "id": 200, "repo": "acme/widget", "org": "acme", "class": "x64", "name": "build", "workflow": "CI", "branch": "feat", "runner": "runner-1",
+              "queued_at": 1767600000, "started_at": 1767600030, "ended_at": null, "status": "running", "conclusion": null,
+              "url": "https://github.com/acme/widget/actions/runs/100/job/200" } ],
+  "jobs_truncated": false,
+  "capacity": [ { "at": 1767600000, "org": "acme", "class": "x64", "online": 2 } ],
+  "gaps": [ { "org": "acme", "from": 1767590000, "to": 1767593600 } ],
+  "trains": [ { "repo": "acme/widget", "number": 9, "driver": "train-bot", "outcome": "failed", "started_at": 1767590000, "ended_at": 1767591000,
+                "reason": "CI failed", "member_prs": [ { "number": 7, "title": "Fix the widget", "author": "octocat", "url": "https://github.com/acme/widget/pull/7", "merged": false } ],
+                "removed_prs": [ { "number": 7, "title": "Fix the widget", "url": "https://github.com/acme/widget/pull/7", "reason": "CI failed" } ] } ] }
+```
+
+`train --json`：`waitingPRs`、`removedPRs`、`members` 裡有被你的對話追蹤的 PR，會帶整合者（列車 PR 作者或已知的開車帳號）最新一則列車留言原文 `note` 與時間 `noteAt`；沒有時這兩個鍵不出現。
+
+```json
+{ "number": 7, "title": "Fix the widget", "note": "🚂 Boarded merge train #9.", "noteAt": "2026-01-05T08:00:00Z" }
 ```
 
 ## 設定
@@ -141,7 +188,7 @@ waitboard train [--repo owner/name]           # 各 repo 的合併列車狀態�
 
 ## 隱私
 
-所有資料都留在你的 Mac。WaitBoard 讀本機的 Claude Code session 檔與 git remote 來找出 repo，並以你的 `gh` token 呼叫 GitHub API（`api.github.com`）讀取檢查、佇列與 runner。它不會寫入 GitHub、不上傳任何資料，也沒有遙測或更新檢查。用來估算排隊與執行時間的歷史資料是 `~/Library/Application Support/WaitBoard/history.sqlite`，可在設定裡清除。`waitboard wait` 在同一個資料夾用 `state.json` 與請求檔和 App 交換資料，用量紀錄在 `~/Library/Logs/WaitBoard`；這些檔案都不含 token。
+所有資料都留在你的 Mac。WaitBoard 讀本機的 Claude Code session 檔與 git remote 來找出 repo，並以你的 `gh` token 呼叫 GitHub API（`api.github.com`）讀取檢查、佇列與 runner。它不會寫入 GitHub、不上傳任何資料，也沒有遙測或更新檢查。用來估算排隊與執行時間的歷史資料是 `~/Library/Application Support/WaitBoard/history.sqlite`，可在設定裡清除。`waitboard wait` 在同一個資料夾用 `state.json` 與請求檔和 App 交換資料，用量紀錄在 `~/Library/Logs/WaitBoard`；這些檔案都不含 token。同一個資料夾的 `board-summary.json` 存放 JSON 指令要印的內容，包含對話名稱、PR 標題與列車留言。
 
 WaitBoard 只呼叫 GitHub API，不會對外送出其他資料。
 

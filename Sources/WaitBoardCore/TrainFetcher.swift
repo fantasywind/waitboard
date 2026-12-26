@@ -20,15 +20,15 @@ public enum TrainFetcher {
 
     private static func date(_ v: Any?) -> Date? { Date.parseISO(v as? String) }
 
-    public static func fetch(client: GitHubClient, config: TrainConfig, previous: TrainData?, now: Date) -> Result<TrainData, GitHubFailure> {
+    public static func fetch(client: GitHubClient, config: TrainConfig, previous: TrainData?, now: Date,
+                             integrators: Set<String> = []) -> Result<TrainData, GitHubFailure> {
         let slug = config.repo
         var data = TrainData(repo: slug, fetchedAt: now)
         // a config from a repo's own file that names odd branches is not used for any request
         guard config.isValid else { data.readable = false; data.configInvalid = true; return .success(data) }
         data.closedFetchedAt = previous?.closedFetchedAt
-        data.closedTrainAuthor = previous?.closedTrainAuthor
-        data.commentAuthor = previous?.commentAuthor
-        data.driver = previous?.driver
+        // the author of the train seen last time stays known after that train closes
+        data.closedTrainAuthor = previous?.train?.author ?? previous?.closedTrainAuthor
         data.lastRelease = previous?.lastRelease
         data.releaseIsDeploy = previous?.releaseIsDeploy ?? false
 
@@ -66,17 +66,14 @@ public enum TrainFetcher {
             }
         }
 
-        // 3. the newest 🚂 comment of the repo (only worth a request while someone waits or a train is out)
+        // 3. the newest 🚂 comments of the repo (only worth a request while someone waits or a train is out); whose count is settled after step 4
+        var trainComments: [[String: Any]] = []
         if data.train != nil || !data.passengers.isEmpty {
             switch attempt({ try client.rest("repos/\(slug)/issues/comments?sort=created&direction=desc&per_page=30", category: .train) }) {
             case .success(let r):
-                let hit = (r.json as? [[String: Any]] ?? []).first { (($0["body"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("🚂") }
-                data.lastComment = hit.flatMap { date($0["created_at"]) }
-                if let a = (hit?["user"] as? [String: Any])?["login"] as? String { data.commentAuthor = a }
+                trainComments = (r.json as? [[String: Any]] ?? []).filter { (($0["body"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("🚂") }
             case .failure(let f): if f != .notFound && f != .forbidden { return .failure(f) }
             }
-        } else {
-            data.lastComment = nil
         }
 
         // 4. the last release: the deploy branch's newest commit; without one (or when it does not exist) the latest closed train PR
@@ -108,7 +105,13 @@ public enum TrainFetcher {
             }
         }
 
-        data.driver = data.train?.author ?? data.commentAuthor ?? data.closedTrainAuthor ?? data.driver
+        // anyone can write a 🚂 comment: only a train PR's author or a known integrator names the driver or counts as activity
+        let trusted = TrainLog.trustedAuthors([data.train?.author, data.closedTrainAuthor], integrators: integrators)
+        func login(_ c: [String: Any]) -> String? { (c["user"] as? [String: Any])?["login"] as? String }
+        let hit = trainComments.first { TrainLog.isTrusted(login($0), trusted) }
+        data.lastComment = hit.flatMap { date($0["created_at"]) }
+        data.commentAuthor = hit.flatMap(login) ?? previous?.commentAuthor.flatMap { TrainLog.isTrusted($0, trusted) ? $0 : nil }
+        data.driver = data.train?.author ?? data.commentAuthor ?? data.closedTrainAuthor
         return .success(data)
     }
 

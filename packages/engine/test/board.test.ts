@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { QueueSnapshot } from '../src/actions';
 import { buildBoard, trackedSessions } from '../src/boardBuilder';
 import type { BoardInput } from '../src/boardBuilder';
+import type { BoardState } from '../src/board';
 import {
   failedCount,
   isCalm,
@@ -20,7 +21,8 @@ import { FakeZones, t0 } from './support/fakes';
 import { render, renderStatus } from './support/render';
 
 const sec = (n: number): number => t0 + n * 1000;
-const build = buildBoard;
+const build = (input: BoardInput): BoardState =>
+  buildBoard({ trainIntegrators: new Map([['acme/widget', ['train-bot']]]), ...input });
 const queueOf = (
   jobs: QueueSnapshot['jobs'],
   runners: QueueSnapshot['runners'] = [],
@@ -28,8 +30,8 @@ const queueOf = (
 ): QueueSnapshot => ({ jobs, runners, runnerOrgsDenied: denied, fetchedAt: t0 });
 const withComments = (
   s: CheckSnapshot,
-  comments: readonly { body: string; at?: number }[],
-): CheckSnapshot => ({ ...s, comments });
+  comments: readonly { body: string; at?: number; author?: string }[],
+): CheckSnapshot => ({ ...s, comments: comments.map((c) => ({ author: 'train-bot', ...c })) });
 const slots = (r: number, q: number, e: number, failure = false): readonly MenuCell[] => [
   ...(failure ? (['failure'] as const) : []),
   ...Array.from({ length: r }, () => 'running' as const),
@@ -251,6 +253,21 @@ describe('BoardTests', () => {
       'members do not run their own CI; the train PR is one CI row',
     ).toEqual(['Widget · #120']);
     expect(board.menu.running).toBe(1);
+  });
+
+  it('testOnlyATrustedAuthorsTrainCommentCounts', () => {
+    // Swift: BoardDetailsTests
+    const s = makeSession('a', { prs: [101] });
+    const noteOf = (snap: CheckSnapshot): string | undefined =>
+      build({
+        ...boardInput([s], { snaps: [snap] }),
+        trains: effectiveTrains([makeTrainConfig('Acme/Widget')], []),
+      }).train[0]?.note;
+    const held = snapshot(101, [], { labels: ['merge-train'] });
+    const note = '🚂 Boarded merge train #120';
+    expect(noteOf(withComments(held, [{ body: note }]))).toBe(note);
+    expect(noteOf(withComments(held, [{ body: note, author: 'stranger' }]))).toBe('');
+    expect(noteOf({ ...held, comments: [{ body: note }] })).toBe('');
   });
 
   it('testTrainClassificationEnglishComments', () => {

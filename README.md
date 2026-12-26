@@ -114,6 +114,7 @@ waitboard wait https://github.com/owner/name/actions/runs/123456789
 waitboard wait pr 42 --repo owner/name        # all checks of the PR's current head; follows a new push
 waitboard wait --sha HEAD [--workflow CI]     # the runs a push triggered: waits for them to appear, then to finish
 waitboard train [--repo owner/name]           # merge train status per repo (driver, stage, waiting, stalled); reads the state file, no API call
+waitboard history --json [--range 24h]        # runs, waits, runners and trains over 1h, 24h, 7d or 30d; reads local history, no API call
 ```
 
 - **Output**: one progress line at most every 2 minutes, then one line with the result, the failed job names and the URL.
@@ -125,6 +126,52 @@ waitboard train [--repo owner/name]           # merge train status per repo (dri
 
 ```
 2026-12-04T15:00:00+08:00 rest=212 graphql=96 account_rest=3120/5000 account_graphql=4890/5000
+```
+
+### JSON output
+
+`status`, `runners`, `history` and `train` print JSON with `--json` for scripts and other front ends. They read local files only and make no API call. Keys listed here are added to what each command already printed; all data below is made up. They are written by whatever polls GitHub, so after an update restart WaitBoard and the background service (`waitboard daemon restart`); until then the new keys are empty or null.
+
+`runners --json`: each group has `members` (`status` is `busy`, `idle` or `offline`; `job` is null for an idle runner, or when the job is in a repo that is not watched). Runners of an architecture with nothing online are listed in the organization's first group. `status --json` carries the same `runners`.
+
+```json
+{ "org": "acme", "arch": "x64", "busy": 1, "total": 2, "members": [
+  { "name": "runner-1", "arch": "x64", "status": "busy", "busy": true,
+    "job": { "repo": "acme/widget", "name": "build", "startedAt": "2026-01-05T08:00:00Z", "url": "https://github.com/acme/widget/actions/runs/100/job/200" } },
+  { "name": "runner-2", "arch": "x64", "status": "idle", "busy": false, "job": null } ] }
+```
+
+`status --json`: each of `runs` has `queuePosition`, `estimatedStartAt`, `estimatedDoneAt` (null when the run is finished or the history has too little to go on; the start is estimated for queued jobs, the end for a running run) and `sessions`, the Claude Code sessions related to it. Each of `prs` has `title` (null when not known).
+
+```json
+{ "runs": [ { "id": 100, "queuePosition": 2, "estimatedStartAt": "2026-01-05T08:05:00Z", "estimatedDoneAt": null,
+              "sessions": [ { "id": "a1b2c3d4", "name": "Widget work", "ended": false } ] } ],
+  "prs": [ { "number": 7, "title": "Fix the widget" } ] }
+```
+
+`history --json`: times are seconds since 1970.
+
+- `jobs`: the jobs on your own runners that finished inside the range, plus the queued and running ones, oldest queued first. At most 2000, the newest; `jobs_truncated` says some were left out.
+- `capacity`: each change of the online runner count per organization and architecture, including the count at the start of the range and the first one after a gap.
+- `gaps`: spans with no runner reading (nothing was polling).
+- `trains` (the latest 24 trips, whatever the range) also has `title`, `url`, `driver` (the account that opened the train), `reason`, `member_prs` and `removed_prs`.
+
+```json
+{ "jobs": [ { "id": 200, "repo": "acme/widget", "org": "acme", "class": "x64", "name": "build", "workflow": "CI", "branch": "feat", "runner": "runner-1",
+              "queued_at": 1767600000, "started_at": 1767600030, "ended_at": null, "status": "running", "conclusion": null,
+              "url": "https://github.com/acme/widget/actions/runs/100/job/200" } ],
+  "jobs_truncated": false,
+  "capacity": [ { "at": 1767600000, "org": "acme", "class": "x64", "online": 2 } ],
+  "gaps": [ { "org": "acme", "from": 1767590000, "to": 1767593600 } ],
+  "trains": [ { "repo": "acme/widget", "number": 9, "driver": "train-bot", "outcome": "failed", "started_at": 1767590000, "ended_at": 1767591000,
+                "reason": "CI failed", "member_prs": [ { "number": 7, "title": "Fix the widget", "author": "octocat", "url": "https://github.com/acme/widget/pull/7", "merged": false } ],
+                "removed_prs": [ { "number": 7, "title": "Fix the widget", "url": "https://github.com/acme/widget/pull/7", "reason": "CI failed" } ] } ] }
+```
+
+`train --json`: a PR in `waitingPRs`, `removedPRs` or `members` that one of your sessions follows carries the latest train comment written by the integrator (a train PR author or a known integrator account) as `note` and `noteAt`. Both keys are absent otherwise.
+
+```json
+{ "number": 7, "title": "Fix the widget", "note": "🚂 Boarded merge train #9.", "noteAt": "2026-01-05T08:00:00Z" }
 ```
 
 ## Configuration
@@ -141,7 +188,7 @@ Preferences are stored in the app's defaults (`io.github.fantasywind.waitboard`)
 
 ## Privacy
 
-Everything stays on your Mac. WaitBoard reads local Claude Code session files and git remotes to find repos, and calls the GitHub API (`api.github.com`) with your `gh` token to read checks, queues and runners. It never writes to GitHub, never uploads anything, and has no telemetry or update check. The history it keeps to estimate queue and run times is a SQLite file at `~/Library/Application Support/WaitBoard/history.sqlite`, which you can clear in Settings. `waitboard wait` exchanges `state.json` and request files in the same folder, and the usage log is under `~/Library/Logs/WaitBoard`; none of them holds a token.
+Everything stays on your Mac. WaitBoard reads local Claude Code session files and git remotes to find repos, and calls the GitHub API (`api.github.com`) with your `gh` token to read checks, queues and runners. It never writes to GitHub, never uploads anything, and has no telemetry or update check. The history it keeps to estimate queue and run times is a SQLite file at `~/Library/Application Support/WaitBoard/history.sqlite`, which you can clear in Settings. `waitboard wait` exchanges `state.json` and request files in the same folder, and the usage log is under `~/Library/Logs/WaitBoard`; none of them holds a token. Next to them, `board-summary.json` keeps what the JSON commands print, including session names, PR titles and train comments.
 
 WaitBoard only calls the GitHub API; nothing else is sent anywhere.
 

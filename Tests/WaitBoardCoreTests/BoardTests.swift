@@ -155,9 +155,9 @@ final class BoardTests: LocalizedTestCase {
     func testTrainClassification() {
         let s = makeSession("a", name: "Release Helper", prs: [101, 102])
         var out = snapshot(pr: 101, checks: [], labels: ["merge-train", "train-failed"])
-        out.comments = [TrainComment(body: "🚂 列車 #120 的 lint 失敗", at: t0)]
+        out.comments = [TrainComment(body: "🚂 列車 #120 的 lint 失敗", at: t0, author: "train-bot")]
         var on = snapshot(pr: 102, checks: [], labels: ["merge-train"])
-        on.comments = [TrainComment(body: "🚂 搭上列車 #120", at: t0)]
+        on.comments = [TrainComment(body: "🚂 搭上列車 #120", at: t0, author: "train-bot")]
         let train = snapshot(pr: 120, checks: [check("a", .pass, start: -10, end: -5), check("b", .run, start: -5)])
         var i = input(sessions: [s], snaps: [out, on])
         i.trainSnapshots = [train]
@@ -178,9 +178,9 @@ final class BoardTests: LocalizedTestCase {
     func testTrainClassificationEnglishComments() {
         let s = makeSession("a", name: "Release Helper", prs: [101, 102])
         var out = snapshot(pr: 101, checks: [], labels: ["merge-train"])
-        out.comments = [TrainComment(body: "🚂 Merge train removed this PR: Train #120 CI failed (lint); this was the only member on the train.", at: t0)]
+        out.comments = [TrainComment(body: "🚂 Merge train removed this PR: Train #120 CI failed (lint); this was the only member on the train.", at: t0, author: "train-bot")]
         var on = snapshot(pr: 102, checks: [], labels: ["merge-train"])
-        on.comments = [TrainComment(body: "🚂 Boarded merge train #120 (https://github.com/o/r/pull/120). When CI is green", at: t0)]
+        on.comments = [TrainComment(body: "🚂 Boarded merge train #120 (https://github.com/o/r/pull/120). When CI is green", at: t0, author: "train-bot")]
         let train = snapshot(pr: 120, checks: [check("a", .pass, start: -10, end: -5), check("b", .run, start: -5)])
         var i = input(sessions: [s], snaps: [out, on])
         i.trainSnapshots = [train]
@@ -198,7 +198,7 @@ final class BoardTests: LocalizedTestCase {
         let s = makeSession("a", name: "Release Helper", prs: [102, 103])
         let members = [102, 103].map { n -> CheckSnapshot in
             var m = snapshot(pr: n, checks: [], labels: ["merge-train"])
-            m.comments = [TrainComment(body: "🚂 Boarded merge train #120 (https://github.com/o/r/pull/120).", at: t0)]
+            m.comments = [TrainComment(body: "🚂 Boarded merge train #120 (https://github.com/o/r/pull/120).", at: t0, author: "train-bot")]
             return m
         }
         let train = snapshot(pr: 120, checks: [check("a", .run, start: -5)])

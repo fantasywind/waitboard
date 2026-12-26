@@ -47,7 +47,7 @@ public final class MacHostLoop {
             pollCount += 1; lastPollAt = now; polled = true
             nextPollAt = now.addingTimeInterval(engine.nextInterval())
             try? engine.waitState(now: now).write(path: supportDir + "/state.json")
-            try? engine.boardSummary(now: now).write(path: supportDir + "/board-summary.json")
+            try? engine.boardSummary(now: now, previous: BoardSummary.read(path: supportDir + "/board-summary.json")).write(path: supportDir + "/board-summary.json")
         }
         let s = MacHostStatus(updatedAt: now, pid: pid, mode: "standalone", lastPollAt: lastPollAt, pollCount: pollCount, githubRequestsThisHour: engine.usedThisHour)
         try? WaitJSON.writeAtomically(try WaitJSON.encoder.encode(s), to: MacHostStatus.path(agentDir: supportDir + "/agent"), privateToOwner: true)

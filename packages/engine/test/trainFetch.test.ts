@@ -30,11 +30,11 @@ function pull(
 
 async function fetchWith(
   replies: readonly Scripted[],
-  o: { previous?: TrainData; config?: TrainConfig } = {},
+  o: { previous?: TrainData; config?: TrainConfig; integrators?: readonly string[] } = {},
 ): Promise<{ data: TrainData | undefined; urls: readonly string[] }> {
   const http = new FakeHttp().queue(...replies);
   const gh = new GitHubClient({ http, tokens: new FakeTokens(), clock: new FakeClock() });
-  const r = await fetchTrain(gh, o.config ?? config, o.previous, t0);
+  const r = await fetchTrain(gh, o.config ?? config, o.previous, t0, o.integrators);
   return {
     data: r.ok ? r.data : undefined,
     urls: http.requests.map((q) => q.url.replace('https://api.github.com/', '')),
@@ -88,6 +88,61 @@ describe('TrainFetchTests', () => {
     expect(urls[1]).toBe('repos/Acme/Widget/commits/sha120/check-runs?per_page=100');
     expect(urls[3]).toBe('repos/Acme/Widget/branches/staging');
     expect(urls.length).toBe(4);
+  });
+
+  it('testOnlyATrustedAuthorsTrainCommentNamesTheDriver', async () => {
+    // Swift: TrainFetchTests.testAStrangersTrainCommentNamesNoDriverAndIsNoActivity
+    const read = async (user: string): Promise<TrainData | undefined> =>
+      (
+        await fetchWith([
+          reply(200, '[' + pull(101, { title: 'a', ref: 'a', labels: ['merge-train'] }) + ']'),
+          reply(
+            200,
+            `[{"body":"🚂 Boarded merge train #1","created_at":"2027-01-15T07:59:00Z","user":{"login":"${user}"}}]`,
+          ),
+          reply(200, '{"commit":{"commit":{"committer":{"date":"2027-01-14T14:20:00Z"}}}}'),
+        ])
+      ).data;
+    const d = await read('mallory');
+    expect(d?.driver).toBeUndefined();
+    expect(d?.commentAuthor).toBeUndefined();
+    expect(d?.lastComment).toBeUndefined();
+  });
+
+  const commentedBy = async (
+    user: string,
+    o: { previous?: TrainData; integrators?: readonly string[] },
+  ): Promise<TrainData | undefined> =>
+    (
+      await fetchWith(
+        [
+          reply(200, '[' + pull(101, { title: 'a', ref: 'a', labels: ['merge-train'] }) + ']'),
+          reply(
+            200,
+            `[{"body":"🚂 Boarded merge train #1","created_at":"2027-01-15T07:59:00Z","user":{"login":"${user}"}}]`,
+          ),
+          reply(200, '{"commit":{"commit":{"committer":{"date":"2027-01-14T14:20:00Z"}}}}'),
+        ],
+        o,
+      )
+    ).data;
+
+  it('testAnIntegratorsCommentNamesTheDriver', async () => {
+    // Swift: TrainFetchTests.testAnIntegratorsCommentNamesTheDriver
+    const d = await commentedBy('Train-Bot', { integrators: ['train-bot'] });
+    expect(d?.driver).toBe('Train-Bot');
+    expect(d?.lastComment).toBe(parseISO('2027-01-15T07:59:00Z'));
+  });
+
+  it('testTheAuthorOfTheTrainThatJustClosedStaysTheDriver', async () => {
+    // Swift: TrainFetchTests.testTheAuthorOfTheTrainThatJustClosedStaysTheDriver
+    const previous: TrainData = {
+      ...data(),
+      train: { number: 9, title: 'train: 9', url: 'u', author: 'train-bot', headSha: 's', members: [] },
+    };
+    const d = await commentedBy('train-bot', { previous });
+    expect(d?.driver).toBe('train-bot');
+    expect(d?.lastComment).toBe(parseISO('2027-01-15T07:59:00Z'));
   });
 
   it('testNoDeployBranchUsesTheLatestClosedTrainPR', async () => {

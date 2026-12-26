@@ -1,6 +1,7 @@
 // Reads one merge train repo from GitHub (TrainFetcher.swift): the open PR list (train PR, waiting and removed PRs), the train PR's checks,
 // the newest train comment and the last release. Every request is a plain REST GET with an ETag (an unchanged answer is a free 304) and counts as `train`.
 import { GitHubError, URLSafety } from './github';
+import { trustedTrainAuthors } from './trainAuthors';
 import type { GitHubClient, GitHubFailure } from './github';
 import { asArray, asInt, asObject, asString, objectsOf, tryParseJSON } from './json';
 import type { JsonObject } from './json';
@@ -111,6 +112,7 @@ export async function fetchTrain(
   config: TrainConfig,
   previous: TrainData | undefined,
   now: number,
+  integrators: readonly string[] = [],
 ): Promise<TrainFetchResult> {
   const slug = config.repo;
   const base = newTrainData(slug, now);
@@ -120,12 +122,12 @@ export async function fetchTrain(
   let data: TrainData = {
     ...base,
     ...(previous?.closedFetchedAt === undefined ? {} : { closedFetchedAt: previous.closedFetchedAt }),
-    ...(previous?.closedTrainAuthor === undefined ? {} : { closedTrainAuthor: previous.closedTrainAuthor }),
-    ...(previous?.commentAuthor === undefined ? {} : { commentAuthor: previous.commentAuthor }),
-    ...(previous?.driver === undefined ? {} : { driver: previous.driver }),
     ...(previous?.lastRelease === undefined ? {} : { lastRelease: previous.lastRelease }),
     releaseIsDeploy: previous?.releaseIsDeploy ?? false,
   };
+  // the author of the train seen last time stays known after that train closes
+  const seenAuthor = previous?.train?.author ?? previous?.closedTrainAuthor;
+  if (seenAuthor !== undefined) data = { ...data, closedTrainAuthor: seenAuthor };
   const set = (patch: Partial<Record<keyof TrainData, unknown>>): void => {
     data = { ...data, ...(patch as Partial<TrainData>) };
   };
@@ -209,23 +211,17 @@ export async function fetchTrain(
     } else set({ ci: trainChecks(r.json) });
   }
 
-  // 3. the newest 🚂 comment of the repo (only worth a request while someone waits or a train is out)
+  // 3. the newest 🚂 comments of the repo (only worth a request while someone waits or a train is out); whose count is settled after step 4
+  let trainComments: readonly JsonObject[] = [];
   if (data.train !== undefined || data.passengers.length > 0) {
     const r = await attemptRest(`repos/${slug}/issues/comments?sort=created&direction=desc&per_page=30`);
     if (isFailure(r)) {
       if (!ignorable(r)) return { ok: false, failure: r };
     } else {
-      const hit = objectsOf(r.json).find((c) =>
+      trainComments = objectsOf(r.json).filter((c) =>
         (asString(c['body']) ?? '').replace(/^\s+|\s+$/g, '').startsWith('🚂'),
       );
-      const at = hit === undefined ? undefined : isoOf(hit['created_at']);
-      if (at === undefined) drop('lastComment');
-      else set({ lastComment: at });
-      const author = asString(asObject(hit?.['user'])?.['login']);
-      if (author !== undefined) set({ commentAuthor: author });
     }
-  } else {
-    drop('lastComment');
   }
 
   // 4. the last release: the deploy branch's newest commit; without one (or when it does not exist) the latest closed train PR
@@ -277,7 +273,18 @@ export async function fetchTrain(
     }
   }
 
-  const driver = data.train?.author ?? data.commentAuthor ?? data.closedTrainAuthor ?? data.driver;
+  // anyone can write a train comment: only a train PR's author or a known integrator names the driver or counts as activity
+  const trusted = trustedTrainAuthors(data, integrators);
+  const trustedLogin = (a: string | undefined): string | undefined =>
+    a !== undefined && trusted.has(a.toLowerCase()) ? a : undefined;
+  const loginOf = (c: JsonObject): string | undefined => asString(asObject(c['user'])?.['login']);
+  const hit = trainComments.find((c) => trustedLogin(loginOf(c)) !== undefined);
+  const commentedAt = hit === undefined ? undefined : isoOf(hit['created_at']);
+  if (commentedAt === undefined) drop('lastComment');
+  else set({ lastComment: commentedAt });
+  const commenter = hit === undefined ? trustedLogin(previous?.commentAuthor) : loginOf(hit);
+  if (commenter !== undefined) set({ commentAuthor: commenter });
+  const driver = data.train?.author ?? data.commentAuthor ?? data.closedTrainAuthor;
   if (driver === undefined) drop('driver');
   else set({ driver });
   return { ok: true, data };

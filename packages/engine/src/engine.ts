@@ -51,6 +51,7 @@ import type { Session } from './session';
 import { effectiveTrains, trainConfigFromContents, trainLabels } from './train';
 import type { TrainConfig } from './train';
 import type { TrainData } from './trainData';
+import { trustedTrainAuthors } from './trainAuthors';
 import { fetchTrain, isTrainDue } from './trainFetcher';
 import { trainStatusRows, waitTrainOf } from './trainStatus';
 import { HourlyUsageLogger } from './usageLog';
@@ -679,7 +680,8 @@ class EngineImpl implements Engine {
       if (!s.prOpen || c === undefined) continue;
       const labels = trainLabels(c);
       if (!s.labels.some((l) => labels.has(l))) continue;
-      const body = latestTrainComment(s);
+      const trusted = trustedTrainAuthors(this.trainData.get(repoSlug(s.target.repo).toLowerCase()));
+      const body = latestTrainComment(s, trusted)?.body;
       const n = body === undefined ? undefined : firstPRNumber(body);
       if (n !== undefined) {
         const t: CheckTarget = { kind: 'pr', repo: s.target.repo, number: n };

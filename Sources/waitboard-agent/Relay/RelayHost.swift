@@ -88,7 +88,7 @@ public final class RelayHost: RelayHosting {
         var state = engine.waitState()
         manager.decorate(&state)
         try? state.write()
-        try? engine.boardSummary().write()
+        try? engine.boardSummary(previous: BoardSummary.read()).write()
     }
 
     public func publish() { ipc?.tick() }

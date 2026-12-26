@@ -29,9 +29,11 @@ public enum TrainCLI {
         if let pid = state.pid, kill(pid, 0) != 0, errno == ESRCH { WaitCLI.stderr("waitboard: note: the WaitBoard app is not running; this is its last state") }
         else if !state.isFresh(now: now) { WaitCLI.stderr("waitboard: note: state is \(WaitEvaluator.short(now.timeIntervalSince(state.updatedAt))) old") }
         let trains = state.trains.filter { repo == nil || $0.repo.lowercased() == repo!.lowercased() }
-        let estimates = Dictionary(BoardSummary.read(path: summaryPath)?.trains.map { ($0.repo.lowercased(), $0) } ?? [], uniquingKeysWith: { a, _ in a })
+        let summary = BoardSummary.read(path: summaryPath)
+        let estimates = Dictionary(summary?.trains.map { ($0.repo.lowercased(), $0) } ?? [], uniquingKeysWith: { a, _ in a })
+        let details = Dictionary(summary?.details?.map { ($0.repo.lowercased(), $0) } ?? [], uniquingKeysWith: { a, _ in a })
         if json {
-            print(jsonText(trains, estimates: estimates))
+            print(jsonText(trains, estimates: estimates, details: details))
             return trains.isEmpty && repo != nil ? 1 : 0
         }
         guard !trains.isEmpty else {
@@ -42,8 +44,9 @@ public enum TrainCLI {
         return 0
     }
 
-    /// The trains as JSON. Each carries `estimateSeconds` and `estimatedDoneAt` (null when the departure log has nothing to base them on).
-    static func jsonText(_ trains: [WaitState.Train], estimates: [String: BoardSummary.TrainEstimate]) -> String {
+    /// The trains as JSON. Each carries `estimateSeconds` and `estimatedDoneAt` (null when the departure log has nothing to base them on)
+    /// and, when the app wrote them, the keys of `TrainDetail` (PR lists, checks, recent trips).
+    static func jsonText(_ trains: [WaitState.Train], estimates: [String: BoardSummary.TrainEstimate], details: [String: TrainDetail] = [:]) -> String {
         let e = WaitJSON.encoder
         let iso = ISO8601DateFormatter()
         let rows: [[String: Any]] = trains.map { t in
@@ -51,6 +54,9 @@ public enum TrainCLI {
             let est = estimates[t.repo.lowercased()]
             o["estimateSeconds"] = est?.estimateSeconds ?? NSNull()
             o["estimatedDoneAt"] = est?.estimatedDoneAt.map { iso.string(from: $0) } ?? NSNull()
+            if let d = details[t.repo.lowercased()], let extra = (try? e.encode(d)).flatMap({ try? JSONSerialization.jsonObject(with: $0) }) as? [String: Any] {
+                o.merge(extra) { own, _ in own }
+            }
             return o
         }
         let data = (try? JSONSerialization.data(withJSONObject: rows, options: [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes])) ?? Data("[]".utf8)

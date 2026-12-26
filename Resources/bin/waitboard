@@ -3,6 +3,7 @@
 #   waitboard wait <run-id | run-url> | pr <n> | --sha <sha>   wait for CI without polling the GitHub API
 #   waitboard train [--repo owner/name]                          merge train status from the app's state file
 #   waitboard status|runners [--json]                            board summary and runner groups from the app's state file
+#   waitboard history --json [--range 1h|24h|7d|30d]            time series from the local history
 #   waitboard ack --all | <failure-key>...                       mark failed CI rows as seen
 #   waitboard watch add|remove owner/name                        start or stop watching a repo
 #   waitboard notify-session <session-id> <message>              show a notification about a Claude Code session

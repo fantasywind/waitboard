@@ -166,9 +166,9 @@ final class Controller: NSObject {
         }
 
         work.async { [weak self] in self?.engine.reloadSessions(); self?.publish() }
-        watcher = DirectoryWatcher(path: homeDirectory + "/.claude/jobs", queue: work) { [weak self] in
-            self?.engine.reloadSessions()
-            self?.publish()
+        watcher = DirectoryWatcher(path: homeDirectory + "/.claude/jobs", queue: work, matches: SessionLoader.reads) { [weak self] in
+            // the timers publish what only time changes
+            if self?.engine.reloadSessions() == true { self?.publish() }
         }
         let tick = Timer(timeInterval: 30, repeats: true) { [weak self] _ in
             self?.work.async { self?.engine.reloadSessions(); self?.publish() }
@@ -261,7 +261,7 @@ final class Controller: NSObject {
         var state = engine.waitState()
         relay.decorate(&state)
         try? state.write()
-        try? engine.boardSummary().write()
+        try? engine.boardSummary(previous: BoardSummary.read()).write()
     }
 
     /// One line per whole hour in ~/Library/Logs/WaitBoard/usage.log.

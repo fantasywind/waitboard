@@ -475,11 +475,8 @@
       "trainData" : [
         {
           "closedFetchedAt" : "2027-01-15T08:00:00Z",
-          "commentAuthor" : "train-bot",
           "configInvalid" : false,
-          "driver" : "train-bot",
           "fetchedAt" : "2027-01-15T08:00:00Z",
-          "lastComment" : "2027-01-15T07:59:00Z",
           "passengers" : [
             {
               "author" : "dev",
@@ -554,8 +551,7 @@
         ],
         "trains" : [
           {
-            "driver" : "train-bot",
-            "lastActivityAt" : "2027-01-15T07:59:00Z",
+            "lastActivityAt" : "2027-01-15T07:55:00Z",
             "phase" : "waiting",
             "readable" : true,
             "releaseIsDeploy" : false,
@@ -608,7 +604,7 @@
         "GET /repos/Acme/Widget/issues/comments?sort=created&direction=desc&per_page=30",
         "GET /repos/Acme/Widget/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=30",
         "GET /repos/Acme/Widget/pulls?state=open&base=main&per_page=100&page=1",
-        "POST /graphql\nquery { t0: repository(owner: \"Acme\", name: \"Widget\") { pullRequest(number: 12) {\n  title url state isDraft headRefName labels(first: 10) { nodes { name } }\n  comments(last: 5) { nodes { body createdAt } }\n  commits(last: 1) { nodes { commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } }\nt1: repository(owner: \"Acme\", name: \"Widget\") { ref(qualifiedName: \"refs/heads/feat-login\") { target { ... on Commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } rateLimit { cost remaining limit resetAt } }"
+        "POST /graphql\nquery { t0: repository(owner: \"Acme\", name: \"Widget\") { pullRequest(number: 12) {\n  title url state isDraft headRefName labels(first: 10) { nodes { name } }\n  comments(last: 5) { nodes { author { __typename login } body createdAt } }\n  commits(last: 1) { nodes { commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } }\nt1: repository(owner: \"Acme\", name: \"Widget\") { ref(qualifiedName: \"refs/heads/feat-login\") { target { ... on Commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } rateLimit { cost remaining limit resetAt } }"
       ],
       "usage" : {
         "graphqlPointsHour" : 1,
@@ -962,11 +958,8 @@
         "trainData" : [
           {
             "closedFetchedAt" : "2027-01-15T08:00:00Z",
-            "commentAuthor" : "train-bot",
             "configInvalid" : false,
-            "driver" : "train-bot",
             "fetchedAt" : "2027-01-15T08:00:00Z",
-            "lastComment" : "2027-01-15T07:59:00Z",
             "passengers" : [
               {
                 "author" : "dev",
@@ -1040,8 +1033,7 @@
           ],
           "trains" : [
             {
-              "driver" : "train-bot",
-              "lastActivityAt" : "2027-01-15T07:59:00Z",
+              "lastActivityAt" : "2027-01-15T07:55:00Z",
               "phase" : "waiting",
               "readable" : true,
               "releaseIsDeploy" : false,
@@ -1108,7 +1100,7 @@
         "GET /repos/Acme/Widget/actions/runs?per_page=30",
         "GET /repos/Acme/Widget/actions/runs?status=in_progress&per_page=30",
         "GET /repos/Acme/Widget/actions/runs?status=queued&per_page=30",
-        "POST /graphql\nquery { t0: repository(owner: \"Acme\", name: \"Widget\") { pullRequest(number: 12) {\n  title url state isDraft headRefName labels(first: 10) { nodes { name } }\n  comments(last: 5) { nodes { body createdAt } }\n  commits(last: 1) { nodes { commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } }\nt1: repository(owner: \"Acme\", name: \"Widget\") { ref(qualifiedName: \"refs/heads/feat-login\") { target { ... on Commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } rateLimit { cost remaining limit resetAt } }"
+        "POST /graphql\nquery { t0: repository(owner: \"Acme\", name: \"Widget\") { pullRequest(number: 12) {\n  title url state isDraft headRefName labels(first: 10) { nodes { name } }\n  comments(last: 5) { nodes { author { __typename login } body createdAt } }\n  commits(last: 1) { nodes { commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } }\nt1: repository(owner: \"Acme\", name: \"Widget\") { ref(qualifiedName: \"refs/heads/feat-login\") { target { ... on Commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } rateLimit { cost remaining limit resetAt } }"
       ],
       "usage" : {
         "graphqlPointsHour" : 2,
@@ -1468,11 +1460,8 @@
         "trainData" : [
           {
             "closedFetchedAt" : "2027-01-15T08:00:00Z",
-            "commentAuthor" : "train-bot",
             "configInvalid" : false,
-            "driver" : "train-bot",
             "fetchedAt" : "2027-01-15T08:00:00Z",
-            "lastComment" : "2027-01-15T07:59:00Z",
             "passengers" : [
               {
                 "author" : "dev",
@@ -1546,8 +1535,7 @@
           ],
           "trains" : [
             {
-              "driver" : "train-bot",
-              "lastActivityAt" : "2027-01-15T07:59:00Z",
+              "lastActivityAt" : "2027-01-15T07:55:00Z",
               "phase" : "waiting",
               "readable" : true,
               "releaseIsDeploy" : false,
@@ -1616,7 +1604,7 @@
         "GET /repos/Acme/Widget/actions/runs?status=in_progress&per_page=30",
         "GET /repos/Acme/Widget/actions/runs?status=queued&per_page=30",
         "GET /repos/Acme/Widget/contents/.github/merge-train.json",
-        "POST /graphql\nquery { t0: repository(owner: \"Acme\", name: \"Widget\") { pullRequest(number: 12) {\n  title url state isDraft headRefName labels(first: 10) { nodes { name } }\n  comments(last: 5) { nodes { body createdAt } }\n  commits(last: 1) { nodes { commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } }\nt1: repository(owner: \"Acme\", name: \"Widget\") { ref(qualifiedName: \"refs/heads/feat-login\") { target { ... on Commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } rateLimit { cost remaining limit resetAt } }"
+        "POST /graphql\nquery { t0: repository(owner: \"Acme\", name: \"Widget\") { pullRequest(number: 12) {\n  title url state isDraft headRefName labels(first: 10) { nodes { name } }\n  comments(last: 5) { nodes { author { __typename login } body createdAt } }\n  commits(last: 1) { nodes { commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } }\nt1: repository(owner: \"Acme\", name: \"Widget\") { ref(qualifiedName: \"refs/heads/feat-login\") { target { ... on Commit { oid messageHeadline committedDate statusCheckRollup { state contexts(first: 60) { nodes {\n  __typename\n  ... on CheckRun { name status conclusion startedAt completedAt detailsUrl checkSuite { workflowRun { url workflow { name } } } }\n  ... on StatusContext { context state targetUrl createdAt }\n} } } } } } } rateLimit { cost remaining limit resetAt } }"
       ],
       "usage" : {
         "graphqlPointsHour" : 1,
@@ -1976,11 +1964,8 @@
         "trainData" : [
           {
             "closedFetchedAt" : "2027-01-15T08:00:00Z",
-            "commentAuthor" : "train-bot",
             "configInvalid" : false,
-            "driver" : "train-bot",
             "fetchedAt" : "2027-01-15T08:00:00Z",
-            "lastComment" : "2027-01-15T07:59:00Z",
             "passengers" : [
               {
                 "author" : "dev",
@@ -2055,8 +2040,7 @@
           ],
           "trains" : [
             {
-              "driver" : "train-bot",
-              "lastActivityAt" : "2027-01-15T07:59:00Z",
+              "lastActivityAt" : "2027-01-15T07:55:00Z",
               "phase" : "waiting",
               "readable" : true,
               "releaseIsDeploy" : false,
