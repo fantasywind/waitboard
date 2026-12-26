@@ -460,11 +460,12 @@ public final class History {
     /// other's trains. Merged comes from the member cache, which only the pulls API fills; the stored outcome and the members' merged flags are not used,
     /// since a train's own comment may set them. An account with write access could still list merged PRs in a train of its own; that only lets it relabel
     /// how trains ended in this log, which is a display.
+    /// CROSS JOIN fixes the order: left to itself SQLite reads every member list once per cached member of the repo, seconds instead of milliseconds.
     public func trainIntegrators(repo: String) -> Set<String> {
         var out = Set<String>()
         run("""
-            SELECT DISTINCT r.author FROM train_runs r, json_each(r.members) j
-            JOIN train_member_cache c ON c.repo = r.repo AND c.number = json_extract(j.value, '$.number') AND c.merged = 1
+            SELECT DISTINCT r.author FROM train_runs r CROSS JOIN json_each(r.members) j
+            CROSS JOIN train_member_cache c ON c.repo = r.repo AND c.number = json_extract(j.value, '$.number') AND c.merged = 1
             WHERE r.repo = ? AND r.author IS NOT NULL
             """, [repo.lowercased()]) {
             if let a = Self.text($0, 0), !a.isEmpty { out.insert(a.lowercased()) }

@@ -244,6 +244,19 @@ final class TrainLogHistoryTests: XCTestCase {
         XCTAssertEqual(h.trainIntegrators(repo: "Acme/Widget"), ["alice", "bob"])
     }
 
+    /// It is asked on every write of the state: a long log must not make it slow (it took seconds when each cached member read every member list again).
+    func testIntegratorsOfALongLogAreFoundQuickly() {
+        let h = temp()
+        for n in 0..<400 {
+            let members = (0..<4).map { TrainRunMember(number: 10_000 + n * 4 + $0, title: "A change with a title of a usual length", author: "dev", url: "https://github.com/acme/widget/pull/1", merged: true) }
+            h.saveTrainRun(TrainRun(repo: "acme/widget", number: n, title: "Train", url: "u", startedAt: t0, endedAt: t0, outcome: .landed, members: members, author: "bot"))
+            for m in members { h.cacheTrainMember(repo: "acme/widget", m, at: t0) }
+        }
+        let start = Date()
+        for _ in 0..<5 { XCTAssertEqual(h.trainIntegrators(repo: "acme/widget"), ["bot"]) }
+        XCTAssertLessThan(Date().timeIntervalSince(start), 1)
+    }
+
     func testMemberCacheAndBackfillMark() {
         let h = temp()
         let m = TrainRunMember(number: 5, title: "Fix", author: "ann", url: "https://github.com/Acme/Widget/pull/5", merged: true)
