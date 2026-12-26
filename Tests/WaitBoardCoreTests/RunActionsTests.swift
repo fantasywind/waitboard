@@ -191,16 +191,43 @@ final class RunActionsTests: XCTestCase {
     func testAnAuthorizationHeaderIsRedactedWhateverItsValue() {
         let cases = ["Authorization: Bearer abc": "Authorization: Bearer [redacted]",
                      "authorization: basic hunter": "authorization: basic [redacted]",
-                     "-H 'Authorization: token abcdefghijklmnop' https://api.github.com": "-H 'Authorization: token [redacted]' https://api.github.com",
+                     "-H 'Authorization: token abcdefghijklmnop' https://api.github.com": "-H 'Authorization: token [redacted]",
                      "{\"Authorization\": \"x1\"}": "{\"Authorization\": \"[redacted]\"}",
                      "{\\\"Authorization\\\":\\\"Bearer xy\\\"}": "{\\\"Authorization\\\":\\\"Bearer [redacted]\\\"}",
                      "'Authorization' => 'ab'": "'Authorization' => '[redacted]'",
-                     "Proxy-Authorization=Digest username=\"a\"": "Proxy-Authorization=[redacted]\"a\"",
+                     "Proxy-Authorization=Digest username=\"a\"": "Proxy-Authorization=[redacted]",
                      "Authorization: ApiKey abc def": "Authorization: [redacted]",
                      "AUTHORIZATION: basic ***": "AUTHORIZATION: basic ***"]
         for (line, expected) in cases { XCTAssertEqual(LogExcerpt.line(line), expected, line) }
         // without the header name a short word after `token` or `basic` is ordinary text
         for plain in ["the token expired yesterday", "a basic understanding", "bearer abc"] { XCTAssertEqual(LogExcerpt.line(plain), plain) }
+    }
+
+    func testNoPartOfAnAuthorizationValueSurvivesItsQuotes() {
+        let lines = [
+            #"Authorization: Token token="s3cr""#,
+            #"Authorization: ApiKey api_key="s3cr""#,
+            #"Authorization: Digest username="alice", realm="r3alm", nonce="n0nce", uri="/x", response="s3cr""#,
+            #"curl -H "Authorization: Token token=\"s3cr\"" https://api.github.com"#,
+            #"curl -H 'Authorization: Token token="s3cr"' https://api.github.com"#,
+            #"{"Authorization": "Token token=\"s3cr\"", "Accept": "json"}"#,
+            #"{\"Authorization\":\"Token token=\\\"s3cr\\\"\"}"#,
+            #"'Authorization' => 'Digest response="s3cr"'"#,
+            #"headers["Authorization"] = "s3cr""#,
+            #"Authorization: "Token token=\"s3cr\""#,
+            #"Authorization: "Token token="s3cr"#,
+            #"Authorization: 'unclosed s3cr"#,
+            #"Authorization: "a" then Authorization: Token k="s3cr""#,
+        ]
+        for line in lines {
+            let out = LogExcerpt.line(line)
+            XCTAssertTrue(out.contains("[redacted]"), out)
+            for secret in ["s3cr", "alice", "r3alm", "n0nce"] { XCTAssertFalse(out.contains(secret), "\(line) -> \(out)") }
+        }
+        // a quoted value ends at its own quote: what follows is kept
+        XCTAssertEqual(LogExcerpt.line(#"{"Authorization": "Token token=\"s3cr\"", "Accept": "json"}"#), #"{"Authorization": "Token [redacted]", "Accept": "json"}"#)
+        XCTAssertEqual(LogExcerpt.tail("Authorization: Digest nonce=\"s3cr\nnext line \"kept\"\n\"Authorization\": \"s3cr\nand this one", limit: 4),
+                       ["Authorization: [redacted]", "next line \"kept\"", "\"Authorization\": \"[redacted]", "and this one"])
     }
 
     func testTerminalTextDropsEscapesAndControlsAndKeepsOneLine() {

@@ -14,8 +14,6 @@ public enum LogExcerpt {
     private static let timestamp = rule("^\u{FEFF}?\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d+)?Z ?", "")
 
     private static let secrets: [(NSRegularExpression, String)] = [
-        // whatever follows an `Authorization` header is a credential, however short or plain it looks: up to the closing quote or the end of the line
-        rule(#"(?i)(authorization\\?["']?\s*(?:=>|:|=)\s*\\?["']?(?:(?:bearer|basic|token)[ \t]+)?)(?!(?:(?:bearer|basic|token)[ \t]+)?(?:\*\*\*|\[redacted\]))[^\s"'\\][^"'\\\r\n]*"#, "$1[redacted]"),
         rule("gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,}"),
         rule("\\b(?:AKIA|ASIA)[0-9A-Z]{16}\\b"),
         rule("AIza[0-9A-Za-z_-]{30,}|ya29\\.[0-9A-Za-z_-]{20,}"),
@@ -33,10 +31,53 @@ public enum LogExcerpt {
         r.0.stringByReplacingMatches(in: s, range: NSRange(s.startIndex..., in: s), withTemplate: r.1)
     }
 
+    /// The name of an `Authorization` header up to where its value starts: `Authorization: `, `"Authorization": `, `\"Authorization\":`, `'Authorization' => `.
+    private static let authorization = try! NSRegularExpression(pattern: #"(?i)authorization\\*["']?[ \t]*\]?[ \t]*(?:=>|:|=)[ \t]*"#)
+
+    /// Whatever an `Authorization` header holds is a credential, however short or plain it looks, and it may hold quotes of its own
+    /// (`Token token="…"`, Digest). A value that opens with a quote ends at the matching one; any other, and one whose quote never
+    /// closes, takes the rest of the line.
+    private static func redactAuthorization(_ s: String) -> String {
+        guard let match = authorization.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)), let name = Range(match.range, in: s) else { return s }
+        let head = String(s[..<name.upperBound]), value = s[name.upperBound...]
+        let slashes = value.prefix { $0 == "\\" }.count
+        guard let quote = value.dropFirst(slashes).first, quote == "\"" || quote == "'" else { return head + masked(value) }
+        let open = head + value.prefix(slashes + 1), body = value.dropFirst(slashes + 1)
+        guard let end = closing(body, quote: quote, slashes: slashes) else { return open + masked(body) }
+        return open + masked(body[..<end]) + redactAuthorization(String(body[end...]))
+    }
+
+    /// Where the delimiter that closes a quoted value begins. `slashes` is how many backslashes stood before the opening quote (one in
+    /// JSON written into a string); a quote with more of them than that belongs to the value. A quote that runs straight on into more text
+    /// is one of the value's own, left unescaped, so it closes nothing.
+    private static func closing(_ body: Substring, quote: Character, slashes: Int) -> Substring.Index? {
+        var run = 0
+        for i in body.indices {
+            if body[i] == quote, run % (2 * (slashes + 1)) == slashes {
+                guard let next = body[body.index(after: i)...].first, !next.isWhitespace, !",;)]}>|&".contains(next) else { return body.index(i, offsetBy: -slashes) }
+                return nil
+            }
+            run = body[i] == "\\" ? run + 1 : 0
+        }
+        return nil
+    }
+
+    /// The value without its credential; the scheme stays, and so does a value that is already masked.
+    private static func masked(_ value: Substring) -> String {
+        var start = value.startIndex
+        if let scheme = ["bearer", "basic", "token"].first(where: { value.prefix($0.count).lowercased() == $0 }) {
+            let after = value.dropFirst(scheme.count)
+            if after.first == " " || after.first == "\t" { start = after.firstIndex { $0 != " " && $0 != "\t" } ?? value.endIndex }
+        }
+        let secret = value[start...]
+        if ["", "***", redacted].contains(secret.trimmingCharacters(in: .whitespaces)) { return String(value) }
+        return value[..<secret.startIndex] + redacted
+    }
+
     /// One line of outside text, cleaned and redacted.
     public static func line(_ raw: String) -> String {
         let plain = apply(timestamp, apply(escapes, raw))
-        return String(secrets.reduce(String(plain.prefix(4 * maxLineLength))) { apply($1, $0) }.prefix(maxLineLength))
+        return String(secrets.reduce(redactAuthorization(String(plain.prefix(4 * maxLineLength)))) { apply($1, $0) }.prefix(maxLineLength))
     }
 
     /// The last `limit` lines up to the last error GitHub marked (the lines after it are the job cleaning up), or the last lines of the log.
