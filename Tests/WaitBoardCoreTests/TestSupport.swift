@@ -42,10 +42,14 @@ func input(sessions: [Session], snaps: [CheckSnapshot] = [], now: Date? = nil, q
     BoardInput(now: now ?? t0, sessions: sessions, snapshots: Dictionary(uniqueKeysWithValues: snaps.map { ($0.target, $0) }), queue: queue, prefs: prefs, trainIntegrators: ["acme/widget": ["train-bot"]])
 }
 
+/// The fetchers send several requests at once, so the arrays are only touched under the lock: unguarded, they corrupt the heap
+/// and the test run dies later, somewhere else.
 final class MockTransport: HTTPTransport {
     var replies: [HTTPReply] = []
     private(set) var requests: [URLRequest] = []
+    private let lock = NSLock()
     func send(_ request: URLRequest) throws -> HTTPReply {
+        lock.lock(); defer { lock.unlock() }
         requests.append(request)
         return replies.isEmpty ? HTTPReply(status: 500, headers: [:], body: Data()) : replies.removeFirst()
     }
