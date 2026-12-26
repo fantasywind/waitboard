@@ -258,6 +258,31 @@ public enum HistoryReport {
 
     // MARK: report
 
+    /// One trip of `trains`. Filled key by key: older compilers give up on a dictionary literal of this size.
+    private static func tripRow(_ t: Trip) -> [String: Any] {
+        func orNull(_ value: Any?) -> Any { value ?? NSNull() }
+        var row: [String: Any] = ["repo": t.repo, "number": t.number, "outcome": t.outcome, "members": t.members, "title": t.title, "url": t.url]
+        row["failed"] = t.outcome == TrainOutcome.failed.rawValue
+        row["started_at"] = Int(t.startedAt)
+        row["ended_at"] = orNull(t.endedAt.map { Int($0) })
+        row["seconds"] = orNull(t.endedAt.map { Int(max(0, $0 - t.startedAt)) })
+        row["driver"] = orNull(t.driver)
+        row["reason"] = orNull(t.reason)
+        row["member_prs"] = t.riders.map { m -> [String: Any] in
+            var pr: [String: Any] = ["number": m.number, "title": m.title, "url": m.url, "merged": m.merged]
+            pr["author"] = orNull(m.author)
+            return pr
+        }
+        row["removed_prs"] = t.removed.map { n -> [String: Any] in
+            let rider = t.riders.first { $0.number == n }
+            var pr: [String: Any] = ["number": n, "url": rider?.url ?? "https://github.com/\(t.repo)/pull/\(n)"]
+            pr["title"] = orNull(rider?.title)
+            pr["reason"] = orNull(t.reason)
+            return pr
+        }
+        return row
+    }
+
     public static func report(path: String, range: Range, state: WaitState?, summary: BoardSummary?, now: Date = Date()) throws -> [String: Any] {
         let window = Window(range: range, now: now)
         let rows = try read(path: path, from: window.from)
@@ -317,30 +342,21 @@ public enum HistoryReport {
             series["busy_\(arch.lowercased())"] = optional(values.busy)
         }
         // `now` holds only numbers, and is empty when there is nothing current; the per architecture rows sit beside it
-        let present: [String: Any] = current.map { c in
-            [
-                "runs_running": c.runsRunning, "runs_queued": c.runsQueued, "train_waiting": c.trainWaiting,
-                "online": c.groups.reduce(0) { $0 + $1.online }, "busy": c.groups.reduce(0) { $0 + $1.busy },
-                "queued": c.groups.reduce(0) { $0 + $1.queued }, "oldest_wait_seconds": Int((c.groups.map(\.oldestWait).max() ?? 0).rounded()),
-            ]
-        } ?? [:]
+        var present: [String: Any] = [:]
+        if let c = current {
+            present["runs_running"] = c.runsRunning
+            present["runs_queued"] = c.runsQueued
+            present["train_waiting"] = c.trainWaiting
+            present["online"] = c.groups.reduce(0) { $0 + $1.online }
+            present["busy"] = c.groups.reduce(0) { $0 + $1.busy }
+            present["queued"] = c.groups.reduce(0) { $0 + $1.queued }
+            present["oldest_wait_seconds"] = Int((c.groups.map(\.oldestWait).max() ?? 0).rounded())
+        }
         let groups: [[String: Any]] = (current?.groups ?? []).map {
             ["class": $0.arch.lowercased(), "online": $0.online, "busy": $0.busy, "queued": $0.queued, "oldest_wait_seconds": Int($0.oldestWait.rounded())]
         }
         // oldest first, as `train --json` lists trips
-        let trains: [[String: Any]] = rows.trips.reversed().map { t in
-            ["repo": t.repo, "number": t.number, "outcome": t.outcome, "failed": t.outcome == TrainOutcome.failed.rawValue, "members": t.members, "started_at": Int(t.startedAt),
-             "ended_at": t.endedAt.map { Int($0) as Any } ?? NSNull(), "seconds": t.endedAt.map { Int(max(0, $0 - t.startedAt)) as Any } ?? NSNull(),
-             "title": t.title, "url": t.url, "driver": t.driver.map { $0 as Any } ?? NSNull(), "reason": t.reason.map { $0 as Any } ?? NSNull(),
-             "member_prs": t.riders.map { m in
-                 ["number": m.number, "title": m.title, "author": m.author.map { $0 as Any } ?? NSNull(), "url": m.url, "merged": m.merged] as [String: Any]
-             },
-             "removed_prs": t.removed.map { n -> [String: Any] in
-                 let rider = t.riders.first { $0.number == n }
-                 return ["number": n, "title": rider.map { $0.title as Any } ?? NSNull(), "url": rider?.url ?? "https://github.com/\(t.repo)/pull/\(n)",
-                         "reason": t.reason.map { $0 as Any } ?? NSNull()]
-             }]
-        }
+        let trains: [[String: Any]] = rows.trips.reversed().map { tripRow($0) }
         let listed = timeline(rows.timeline, live: live)
         return [
             "schema": 1, "range": range.rawValue, "from": Int(w.from), "to": Int(w.to), "bucket_seconds": Int(w.bucket),
