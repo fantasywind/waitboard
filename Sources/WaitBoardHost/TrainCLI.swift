@@ -67,7 +67,7 @@ public enum TrainCLI {
 
     /// Plain English lines an agent can read at a glance.
     public static func describe(_ t: WaitState.Train, now: Date, estimate: BoardSummary.TrainEstimate? = nil) -> String {
-        guard t.readable else { return "\(t.repo): cannot read the merge train (no access)" }
+        guard t.readable else { return TerminalText.clean("\(t.repo): cannot read the merge train (no access)") }
         var head = "\(t.repo): \(t.phase)"
         if let d = t.ciDone, let n = t.ciTotal, t.phase == "ci" { head += " (CI \(d)/\(n))" }
         if let l = t.membersMerged, let n = t.membersTotal, t.phase == "merging" { head += " (\(l)/\(n) merged)" }
@@ -81,6 +81,6 @@ public enum TrainCLI {
             lines.append("  usual trip: \(WaitEvaluator.short(est.estimateSeconds))" + (est.estimatedDoneAt.map { $0 > now ? ", expected in \(WaitEvaluator.short($0.timeIntervalSince(now)))" : ", past the usual time" } ?? ""))
         }
         if let a = t.lastActivityAt { lines.append("  last activity: \(ago(a, now: now))") }
-        return lines.joined(separator: "\n")
+        return lines.map(TerminalText.clean).joined(separator: "\n")
     }
 }

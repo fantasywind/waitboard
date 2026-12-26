@@ -131,19 +131,19 @@ public enum StatusCLI {
         }
         let r = report(state, summary: summary, now: now)
         if json { print(encode(r)); return 0 }
-        print("mode: \(r.mode)\(r.holder.map { " (holder \($0))" } ?? "")\(r.degraded ? ", degraded" : "")")
+        print(TerminalText.clean("mode: \(r.mode)\(r.holder.map { " (holder \($0))" } ?? "")\(r.degraded ? ", degraded" : "")"))
         print("app: \(r.appRunning ? "running" : "not running"), state \(WaitEvaluator.short(max(0, now.timeIntervalSince(r.updatedAt)))) old\(r.fresh ? "" : " (stale)")")
         print("runs: \(r.counts.runsRunning) running, \(r.counts.runsFailed) failed   PRs open: \(r.counts.prsOpen)")
         print("unseen failures: \(r.counts.failuresUnseen)")
-        r.failures.filter { !$0.seen }.forEach { print("  \($0.key)  \($0.title): \($0.detail)") }
+        r.failures.filter { !$0.seen }.forEach { print("  " + TerminalText.clean("\($0.key)  \($0.title): \($0.detail)")) }
         print("runners: \(r.counts.runnersBusy)/\(r.counts.runnersTotal) busy, \(r.counts.runnersQueued) queued")
         return 0
     }
 
     static func describe(_ r: BoardSummary.Runner) -> String {
-        if r.accessDenied { return "\(r.org): no access to the runner list" + (r.queued > 0 ? ", \(r.queued) queued" : "") }
+        if r.accessDenied { return TerminalText.clean("\(r.org): no access to the runner list" + (r.queued > 0 ? ", \(r.queued) queued" : "")) }
         var line = "\(r.org) \(r.arch): \(r.busy)/\(r.total) busy"
         if r.queued > 0 { line += ", \(r.queued) queued (oldest \(WaitEvaluator.short(r.oldestWaitSeconds)))" }
-        return line
+        return TerminalText.clean(line)
     }
 }

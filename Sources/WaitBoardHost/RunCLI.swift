@@ -83,7 +83,9 @@ public enum RunCLI {
                 out(json(["schemaVersion": schemaVersion, "ok": false, "action": command,
                           "error": ["code": e.code.rawValue, "message": e.message, "nextStep": e.nextStep]]))
             } else {
-                err("waitboard: \(e.code.rawValue): \(e.message)\n\(e.nextStep)")
+                // the usage text is ours and has several lines
+                let next = e.code == .usage ? e.nextStep : TerminalText.clean(e.nextStep)
+                err("waitboard: \(e.code.rawValue): \(TerminalText.clean(e.message))\n\(next)")
             }
             return e.code == .usage ? WaitExit.usage : WaitExit.failure
         }
@@ -116,7 +118,7 @@ public enum RunCLI {
             do {
                 try CLIRequestQueue<RunChangedRequest>(directory: directory).enqueue(RunChangedRequest(repo: repo, runID: run.id, failureKeys: keys), now: now, ttl: 600)
                 notify()
-            } catch { err("waitboard: done on GitHub, but the app could not be told: \(error.localizedDescription)") }
+            } catch { err("waitboard: done on GitHub, but the app could not be told: \(TerminalText.clean(error.localizedDescription))") }
             var mode: String?, job: Int?
             if command == "rerun" {
                 switch o.mode {
@@ -130,7 +132,7 @@ public enum RunCLI {
                           "url": run.url, "acknowledged": keys]))
             } else {
                 let what = job.map { "job \($0) of run \(run.id)" } ?? (mode == "failed" ? "the failed jobs of run \(run.id)" : "run \(run.id)")
-                out("\(command == "rerun" ? "rerunning" : "cancelling") \(what) in \(repo)  \(run.url)")
+                out("\(command == "rerun" ? "rerunning" : "cancelling") \(what) in \(repo)  \(TerminalText.clean(run.url))")
             }
             return 0
         } catch let e as RunActionError { return fail(e) }
@@ -156,6 +158,6 @@ public enum RunCLI {
             lines += j.log.map { ["--- last \($0.count) log lines"] + $0 } ?? ["(log not read: \(j.logError ?? "unknown"))"]
         }
         if s.omittedJobs > 0 { lines += ["", "\(s.omittedJobs) more failed job\(s.omittedJobs == 1 ? "" : "s") not shown"] }
-        return lines.joined(separator: "\n")
+        return lines.map(TerminalText.clean).joined(separator: "\n")
     }
 }

@@ -344,7 +344,7 @@ public final class RelayManager: NSObject, RelayRuntimeDelegate, LocalRelay {
                                   return p
                               })
         rt.delegate = self
-        rt.log = { FileHandle.standardError.write(Data(("[relay] " + $0 + "\n").utf8)) }
+        rt.log = { FileHandle.standardError.write(Data(("[relay] " + TerminalText.clean($0) + "\n").utf8)) }
         rt.notifyOn = model.notifyOn
         backUpLocalPrefs(c.prefs)
         rt.onSharedPrefs = { [weak self] shared, fields in self?.receiveShared(shared, fields) }
@@ -718,7 +718,7 @@ public final class RelayManager: NSObject, RelayRuntimeDelegate, LocalRelay {
     /// `--relay-setup <url> <secret>`, `--relay-join <link>`, `--relay-add-device <file>` (writes the pairing link there and approves the first claim), `--relay-enable-cloud <token file> --relay-accept-cloud-trust`, `--relay-disable-cloud-on <file>`. For scripted runs only.
     public func runHeadless(_ args: [String]) {
         func value(_ flag: String, _ n: Int = 1) -> [String]? { args.firstIndex(of: flag).flatMap { $0 + n < args.count ? Array(args[($0 + 1)...($0 + n)]) : nil } }
-        func say(_ s: String) { FileHandle.standardError.write(Data(("[relay-headless] " + s + "\n").utf8)) }
+        func say(_ s: String) { FileHandle.standardError.write(Data(("[relay-headless] " + TerminalText.clean(s) + "\n").utf8)) }
         let name = value("--relay-name")?.first ?? "E2E Mac"
         let setup = value("--relay-setup", 2), join = value("--relay-join")
         if setup != nil || join != nil {

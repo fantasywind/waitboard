@@ -98,12 +98,12 @@ public enum WaitCLI {
         func emitProgress(_ text: String, now: Date) {
             guard now.timeIntervalSince(lastProgress) >= progressEvery else { return }
             lastProgress = now
-            say(text)
+            say(TerminalText.clean(text))
         }
         func degrade(_ reason: String) {
             guard usingApp else { return }
             usingApp = false
-            stderr("waitboard: \(reason); polling GitHub with gh every \(Int(GHFallback.minimumInterval)) s instead")
+            stderr("waitboard: \(TerminalText.clean(reason)); polling GitHub with gh every \(Int(GHFallback.minimumInterval)) s instead")
         }
 
         // first look: is there an app that can serve this?
@@ -121,7 +121,7 @@ public enum WaitCLI {
         }
 
         if usingApp, let src = WaitState.read(path: statePath)?.source, src.mode == "relay", let holder = src.holder, src.holderKind != "mac" {
-            stderr("waitboard: following CI through \(holder) (relay)")
+            stderr("waitboard: following CI through \(TerminalText.clean(holder)) (relay)")
         }
 
         while true {
@@ -141,18 +141,18 @@ public enum WaitCLI {
                 case .success(let st): state = st; fallbackFailures = 0
                 case .failure(let e):
                     fallbackFailures += 1
-                    stderr("waitboard: gh failed (\(fallbackFailures)/5): \(e.message)")
+                    stderr("waitboard: gh failed (\(fallbackFailures)/5): \(TerminalText.clean(e.message))")
                     if fallbackFailures >= 5 || e.fatal { say("waitboard: giving up, cannot read GitHub through gh"); return WaitExit.failure }
                 }
             }
             if let st = state {
                 switch WaitEvaluator.evaluate(req, state: st, now: now) {
                 case .done(let code, let line):
-                    say(line)
+                    say(TerminalText.clean(line))
                     return code
                 case .pending(let text, let head):
                     if let h = head, let prev = lastHead, h != prev {
-                        say("waitboard: \(req.repo)#\(req.pr ?? 0) head changed \(shortSHA(prev)) -> \(shortSHA(h)); following the new head")
+                        say(TerminalText.clean("waitboard: \(req.repo)#\(req.pr ?? 0) head changed \(shortSHA(prev)) -> \(shortSHA(h)); following the new head"))
                         lastProgress = .distantPast
                     }
                     if let h = head { lastHead = h }
@@ -160,10 +160,10 @@ public enum WaitCLI {
                 }
             } else if lastProgress == .distantPast {
                 lastProgress = now
-                say("waitboard: waiting for \(req.repo) \(req.kind.rawValue) \(req.run.map(String.init) ?? req.pr.map(String.init) ?? req.sha ?? "")")
+                say(TerminalText.clean("waitboard: waiting for \(req.repo) \(req.kind.rawValue) \(req.run.map(String.init) ?? req.pr.map(String.init) ?? req.sha ?? "")"))
             }
             if Date() >= deadline {
-                say("waitboard: timed out after \(WaitEvaluator.short(timeout)) waiting for \(req.repo) \(req.kind.rawValue) \(req.run.map(String.init) ?? req.pr.map(String.init) ?? shortSHA(req.sha ?? ""))")
+                say(TerminalText.clean("waitboard: timed out after \(WaitEvaluator.short(timeout)) waiting for \(req.repo) \(req.kind.rawValue) \(req.run.map(String.init) ?? req.pr.map(String.init) ?? shortSHA(req.sha ?? ""))"))
                 return WaitExit.timeout
             }
             let step = usingApp ? readEvery : min(readEvery, 1)

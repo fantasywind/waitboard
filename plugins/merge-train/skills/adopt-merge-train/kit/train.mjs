@@ -132,7 +132,8 @@ function ghJson(args) {
 
 /** @param {string} msg @returns {void} */
 function log(msg) {
-  process.stdout.write(`[merge-train] ${msg}\n`);
+  // messages carry titles, check names and errors from GitHub: no control characters, one line each
+  process.stdout.write(`[merge-train] ${sanitizeText(msg, Infinity)}\n`);
 }
 
 /** @param {number} ms @returns {Promise<void>} */
@@ -1378,7 +1379,7 @@ async function main() {
 main().then(
   code => process.exit(code),
   error => {
-    process.stderr.write(`[merge-train] ${error instanceof Error ? error.message : String(error)}\n`);
+    process.stderr.write(`[merge-train] ${sanitizeText(error instanceof Error ? error.message : String(error), Infinity)}\n`);
     process.exit(1);
   },
 );

@@ -26,7 +26,7 @@ public enum ShadowCLI {
         """)
         if last > 0, let text = try? String(contentsOf: ShadowStats.diffLogURL, encoding: .utf8) {
             let lines = text.split(separator: "\n").suffix(last)
-            if !lines.isEmpty { print("\nlast differences (\(ShadowStats.diffLogURL.path)):"); lines.forEach { print($0) } }
+            if !lines.isEmpty { print("\nlast differences (\(ShadowStats.diffLogURL.path)):"); lines.forEach { print(TerminalText.clean(String($0))) } }
         }
         return 0
     }

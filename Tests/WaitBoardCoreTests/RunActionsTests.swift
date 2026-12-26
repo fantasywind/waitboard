@@ -188,6 +188,26 @@ final class RunActionsTests: XCTestCase {
                        ["[redacted]", "[redacted]", "ok"])
     }
 
+    func testTerminalTextDropsEscapesAndControlsAndKeepsOneLine() {
+        let cases = ["a\u{1B}[31mred\u{1B}[0m": "ared", "a\u{9B}2Jb": "ab", "a\u{1B}]0;title\u{07}b": "ab", "a\u{1B}]8;;https://x\u{1B}\\b": "ab",
+                     "a\u{9D}0;t\u{9C}b": "ab", "a\u{1B}]unterminated": "aunterminated", "a\u{1B}cb": "ab", "a\r\nb\nc\rd\te\u{85}f\u{2028}g": "a b c d e f g",
+                     "a\u{00}\u{08}\u{7F}\u{80}\u{9F}b": "ab", "中文 é · ok": "中文 é · ok"]
+        for (raw, expected) in cases { XCTAssertEqual(TerminalText.clean(raw), expected, raw.debugDescription) }
+    }
+
+    func testTextFromGitHubIsCleanedForTheTerminalOnly() throws {
+        let evil = "x\u{1B}]0;owned\u{07}\ny\u{9B}2J"
+        var run = waitRun(9, status: "completed", conclusion: evil)
+        run.workflow = evil; run.branch = evil; run.url = evil
+        let job = FailureSummary.Job(id: 1, name: evil, conclusion: evil, url: evil, failedSteps: [.init(number: 1, name: evil, conclusion: evil)], log: [evil], logError: nil)
+        let summary = FailureSummary(run: run, attempt: 1, jobs: [job], omittedJobs: 0)
+        let text = RunCLI.describe(summary, repo: "Acme/Widget")
+        XCTAssertFalse(text.unicodeScalars.contains { $0 != "\n" && ($0.value < 0x20 || (0x7F...0x9F).contains($0.value)) }, text.debugDescription)
+        XCTAssertFalse(text.contains("owned"))
+        XCTAssertTrue(text.contains("== job x y [1] x y"), text)
+        XCTAssertEqual(RunCLI.failureJSON(summary, repo: "Acme/Widget")["workflow"] as? String, evil, "JSON keeps the content")
+    }
+
     func testAForgottenRunLeavesStateJson() {
         let tracker = RunTracker()
         tracker.runs[9] = waitRun(9, status: "completed", conclusion: "failure")

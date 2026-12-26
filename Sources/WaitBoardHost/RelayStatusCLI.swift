@@ -13,10 +13,10 @@ public enum RelayStatusCLI {
         if args.contains("--json") { print(String(decoding: data, as: UTF8.self)); return 0 }
         let source = WaitState.read(path: directory + "/state.json")?.source
         print("mode: relay")
-        print("relay: \(o["relay"] as? String ?? "?")")
-        print("this device: \(o["device"] as? String ?? "?")")
-        print("lease: \(o["state"] as? String ?? "?") (epoch \(o["leaseEpoch"] as? Int ?? 0))")
-        print("holder: \(source?.holder ?? (o["holder"] as? String) ?? "nobody")\(source.map { $0.holderKind.map { " (\($0))" } ?? "" } ?? "")")
+        print(TerminalText.clean("relay: \(o["relay"] as? String ?? "?")"))
+        print(TerminalText.clean("this device: \(o["device"] as? String ?? "?")"))
+        print(TerminalText.clean("lease: \(o["state"] as? String ?? "?") (epoch \(o["leaseEpoch"] as? Int ?? 0))"))
+        print(TerminalText.clean("holder: \(source?.holder ?? (o["holder"] as? String) ?? "nobody")\(source.map { $0.holderKind.map { " (\($0))" } ?? "" } ?? "")"))
         if let at = (o["lastViewAt"] as? String).flatMap({ ISO8601DateFormatter().date(from: $0) }) { print("last view: \(WaitEvaluator.short(Date().timeIntervalSince(at))) ago") }
         print("degraded: \((o["degraded"] as? Bool) == true ? "yes" : "no")")
         return 0
