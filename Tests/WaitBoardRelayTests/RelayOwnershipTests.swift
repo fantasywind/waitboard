@@ -285,3 +285,18 @@ final class RelayOwnershipTests: XCTestCase {
         XCTAssertTrue(RelayKeyStoreChoice.fileHoldsEnrollment(identityPath: identityPath))
     }
 }
+
+final class RequestOwnershipTests: XCTestCase {
+    func testEveryRequestFileHasOneConsumer() throws {
+        let dir = NSTemporaryDirectory() + "wb-own-" + String(UUID().uuidString.prefix(8))
+        defer { try? FileManager.default.removeItem(atPath: dir) }
+        func app(_ active: Bool) -> [Bool] { let r = RequestOwnership.ofApp(relayActive: active, supportDir: dir); return [r.notices, r.board] }
+        XCTAssertEqual(app(false), [true, true], "no background service")
+        let poller = try XCTUnwrap(AgentLock.tryAcquire(path: dir + "/agent.lock"))
+        XCTAssertEqual(app(false), [true, false], "the service polls: the app only shows notices")
+        let owner = try XCTUnwrap(AgentLock.tryAcquireRelayOwner(supportDir: dir))
+        XCTAssertEqual(app(false), [false, false], "the service's relay host takes all of them")
+        XCTAssertEqual(app(true), [true, true], "the app runs the relay itself")
+        owner.release(); poller.release()
+    }
+}

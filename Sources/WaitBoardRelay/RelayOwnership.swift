@@ -28,6 +28,16 @@ public extension AgentLock {
     static func isRelayOwned(supportDir: String = MacHost.supportDir) -> Bool { isHeld(path: RelayPaths.ownerLock(supportDir: supportDir)) }
 }
 
+/// Which request files of the command line are the app's to take. Every file has one consumer: the agent's relay host while it owns the
+/// relay, the agent's single-Mac poller (except notices, which it cannot show) while it holds `agent.lock`, the app otherwise.
+public enum RequestOwnership {
+    public static func ofApp(relayActive: Bool, supportDir: String = MacHost.supportDir) -> (notices: Bool, board: Bool) {
+        if relayActive { return (true, true) }
+        if AgentLock.isRelayOwned(supportDir: supportDir) { return (false, false) }
+        return (true, !AgentLock.isHeld(path: supportDir + "/agent.lock"))
+    }
+}
+
 /// Informational only (who, since when): whether a process may run the relay is decided by the lock.
 public struct RelayOwnerInfo: Codable, Equatable {
     public enum Owner: String, Codable { case agent, app }

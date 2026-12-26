@@ -25,9 +25,13 @@ public final class MacHostLoop {
     private var lock: AgentLock?
     private var nextPollAt = Date.distantPast
     private var lastSessionReload = Date.distantPast
+    private let loadPrefs: () -> Prefs
+    private let savePrefs: (Prefs) -> Void
 
-    public init(engine: Engine, supportDir: String = MacHost.supportDir, pid: Int32 = ProcessInfo.processInfo.processIdentifier) {
+    public init(engine: Engine, supportDir: String = MacHost.supportDir, pid: Int32 = ProcessInfo.processInfo.processIdentifier,
+                loadPrefs: @escaping () -> Prefs = { PrefsStore.load() }, savePrefs: @escaping (Prefs) -> Void = { PrefsStore.save($0) }) {
         self.engine = engine; self.supportDir = supportDir; self.pid = pid
+        self.loadPrefs = loadPrefs; self.savePrefs = savePrefs
     }
 
     public var lockPath: String { supportDir + "/agent.lock" }
@@ -46,17 +50,35 @@ public final class MacHostLoop {
             changes.forEach(engine.runChanged)
             nextPollAt = now
         }
+        // `notify-session` is left for the app: this process cannot show a notification
+        let acked = AckCLI.pendingKeys(directory: supportDir + "/ack-requests", now: now)
+        engine.seenFailures.formUnion(acked)
+        let watch = WatchCLI.pending(directory: supportDir + "/watch-requests", now: now)
+        if !watch.isEmpty {
+            var prefs = loadPrefs()      // as saved now: the app may have changed them since this process started
+            WatchCLI.apply(watch, to: &prefs)
+            savePrefs(prefs)
+            engine.prefs = prefs
+            nextPollAt = now
+        }
         if now >= nextPollAt {
             if now.timeIntervalSince(lastSessionReload) >= 30 || pollCount == 0 { engine.reloadSessions(); lastSessionReload = now }
             engine.poll(now: now)
             pollCount += 1; lastPollAt = now; polled = true
             nextPollAt = now.addingTimeInterval(engine.nextInterval())
             try? engine.waitState(now: now).write(path: supportDir + "/state.json")
-            try? engine.boardSummary(now: now, previous: BoardSummary.read(path: supportDir + "/board-summary.json")).write(path: supportDir + "/board-summary.json")
+            writeSummary(now: now)
+        } else if !acked.isEmpty, pollCount > 0 {
+            writeSummary(now: now)
         }
         let s = MacHostStatus(updatedAt: now, pid: pid, mode: "standalone", lastPollAt: lastPollAt, pollCount: pollCount, githubRequestsThisHour: engine.usedThisHour)
         try? WaitJSON.writeAtomically(try WaitJSON.encoder.encode(s), to: MacHostStatus.path(agentDir: supportDir + "/agent"), privateToOwner: true)
         return polled
+    }
+
+    private func writeSummary(now: Date) {
+        let path = supportDir + "/board-summary.json"
+        try? engine.boardSummary(now: now, previous: BoardSummary.read(path: path)).write(path: path)
     }
 
     /// The agent stops: the lock goes so the app takes the polling back at once.

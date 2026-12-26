@@ -115,6 +115,43 @@ final class MacHostTests: XCTestCase {
         XCTAssertFalse(AgentLock.isHeld(path: dir + "/agent.lock"), "and frees the lock")
     }
 
+    // MARK: request files
+
+    func testAgentLoopAppliesAckAndWatchRequestsWithoutPolling() throws {
+        let client = GitHubClient(transport: MockTransport(), tokenSource: { "fake" }, baseURL: "http://127.0.0.1:1")
+        let engine = Engine(client: client, history: History(path: dir + "/h.sqlite"), source: ManifestWatchSource(manifests: []))
+        var saved = Prefs()
+        saved.removedRepos = ["Acme/Widget", "acme/other"]
+        let loop = MacHostLoop(engine: engine, supportDir: dir, pid: 4242, loadPrefs: { saved }, savePrefs: { saved = $0 })
+        let t = Date()
+        XCTAssertTrue(loop.step(now: t))
+        let notices = CLIRequestQueue<SessionNotice>(directory: dir + "/notice-requests")
+        try notices.enqueue(SessionNotice(session: "s", title: "t", message: "m"), now: t)
+        try CLIRequestQueue<AckRequest>(directory: dir + "/ack-requests").enqueue(AckRequest(keys: ["acme/widget#7:abc"]), now: t)
+        try CLIRequestQueue<WatchRequest>(directory: dir + "/watch-requests").enqueue(WatchRequest(op: .add, repo: "acme/widget"), now: t)
+        XCTAssertTrue(loop.step(now: t.addingTimeInterval(1)), "a watched repo is looked at now")
+        XCTAssertEqual(saved.extraRepos, ["acme/widget"])
+        XCTAssertEqual(saved.removedRepos, ["acme/other"])
+        XCTAssertEqual(notices.drain(now: t).count, 1, "left for the app")
+        XCTAssertEqual(engine.seenFailures, ["acme/widget#7:abc"])
+        XCTAssertEqual(engine.prefs.extraRepos, ["acme/widget"])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir + "/ack-requests"), [])
+        // an ack alone rewrites the summary at once and asks GitHub nothing
+        try CLIRequestQueue<AckRequest>(directory: dir + "/ack-requests").enqueue(AckRequest(keys: ["acme/widget#8:def"]), now: t)
+        XCTAssertFalse(loop.step(now: t.addingTimeInterval(2)))
+        XCTAssertEqual(BoardSummary.read(path: dir + "/board-summary.json")?.updatedAt.timeIntervalSince1970.rounded(.down), t.addingTimeInterval(2).timeIntervalSince1970.rounded(.down))
+        loop.stop()
+    }
+
+    func testRequestsAreLeftAloneWhileAnotherProcessPolls() throws {
+        let engine = Engine(client: GitHubClient(transport: MockTransport(), tokenSource: { "fake" }), history: History(path: dir + "/h.sqlite"), source: ManifestWatchSource(manifests: []))
+        let other = try XCTUnwrap(AgentLock.tryAcquire(path: dir + "/agent.lock"))
+        try CLIRequestQueue<AckRequest>(directory: dir + "/ack-requests").enqueue(AckRequest(keys: ["k"]))
+        XCTAssertFalse(MacHostLoop(engine: engine, supportDir: dir).step())
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: dir + "/ack-requests").count, 1)
+        other.release()
+    }
+
     // MARK: launchctl guard
 
     func testInstallRefusesWithoutWBLaunchctlUnderTest() throws {

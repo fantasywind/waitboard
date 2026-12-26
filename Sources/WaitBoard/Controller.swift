@@ -198,8 +198,9 @@ final class Controller: NSObject {
         startWaitFastLane()
         waitObserver = DistributedNotificationCenter.default().addObserver(forName: WaitFiles.notificationName, object: nil, queue: nil) { [weak self] _ in
             self?.work.async {
+                self?.applyCLIRequests()
                 guard self?.agentSnapshot == nil else { return }
-                self?.applyCLIRequests(); self?.serveWaiters()
+                self?.serveWaiters()
             }
         }
     }
@@ -207,9 +208,12 @@ final class Controller: NSObject {
     /// Fast lane: every 5 s check whether an unfinished wait target has gone 30 s without a look, and if so look at just those targets.
     func startWaitFastLane() {
         let tick = Timer(timeInterval: 5, repeats: true) { [weak self] _ in
+            // the background service saves `watch add|remove` to the shared preferences: take them over, or the next save here would undo them
+            if self?.agentSnapshot != nil { self?.reloadPrefs() }
             self?.work.async {
-                guard let self, self.agentSnapshot == nil else { return }
+                guard let self else { return }
                 self.applyCLIRequests()
+                guard self.agentSnapshot == nil else { return }
                 self.engine.waiters = self.relay.waiters(local: self.requests.loadActive())
                 guard self.engine.waitersDue() else { return }
                 self.pollWaiters()
@@ -226,8 +230,16 @@ final class Controller: NSObject {
         writeState()
     }
 
-    /// `waitboard ack`, `watch` and `notify-session` hand over request files; apply what is waiting.
+    /// `waitboard ack`, `watch` and `notify-session` hand over request files; apply what is waiting and is this app's to apply.
+    /// Notices are shown here even while the background service polls: it has no way to show them itself.
     func applyCLIRequests() {
+        let mine = RequestOwnership.ofApp(relayActive: relay.active)
+        guard mine.notices else { return }
+        let notices = NotifySessionCLI.pending().map {
+            Notice(id: "session-\($0.session)", kind: .summary, title: $0.title, body: $0.message, actionTitle: nil, actionURL: nil, rowKey: nil, passCount: 0, failCount: 0)
+        }
+        if !notices.isEmpty { notifier.deliver(notices) }
+        guard mine.board else { return }
         let acked = AckCLI.pendingKeys()
         if !acked.isEmpty { engine.seenFailures.formUnion(acked); writeState() }
         let changes = RunCLI.pending()
@@ -239,21 +251,8 @@ final class Controller: NSObject {
         }
         let watch = WatchCLI.pending()
         if !watch.isEmpty {
-            DispatchQueue.main.async { [weak self] in
-                self?.update { p in
-                    for w in watch {
-                        let key = w.repo.lowercased()
-                        p.extraRepos.removeAll { $0.lowercased() == key }
-                        p.removedRepos.removeAll { $0.lowercased() == key }
-                        if w.op == .add { p.extraRepos.append(w.repo) } else { p.removedRepos.append(w.repo) }
-                    }
-                }
-            }
+            DispatchQueue.main.async { [weak self] in self?.update { WatchCLI.apply(watch, to: &$0) } }
         }
-        let notices = NotifySessionCLI.pending().map {
-            Notice(id: "session-\($0.session)", kind: .summary, title: $0.title, body: $0.message, actionTitle: nil, actionURL: nil, rowKey: nil, passCount: 0, failCount: 0)
-        }
-        if !notices.isEmpty { notifier.deliver(notices) }
     }
 
     /// The fast lane for `waitboard wait`: a shadow round of its own, since it moves the engine's state too.

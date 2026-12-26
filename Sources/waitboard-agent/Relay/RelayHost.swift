@@ -138,14 +138,7 @@ public final class RelayHost: RelayHosting {
         }
         let watch = WatchCLI.pending()
         if !watch.isEmpty {
-            update { p in
-                for w in watch {
-                    let key = w.repo.lowercased()
-                    p.extraRepos.removeAll { $0.lowercased() == key }
-                    p.removedRepos.removeAll { $0.lowercased() == key }
-                    if w.op == .add { p.extraRepos.append(w.repo) } else { p.removedRepos.append(w.repo) }
-                }
-            }
+            update { WatchCLI.apply(watch, to: &$0) }
         }
         let notes = NotifySessionCLI.pending().map {
             Notice(id: "session-\($0.session)", kind: .summary, title: $0.title, body: $0.message, actionTitle: nil, actionURL: nil, rowKey: nil, passCount: 0, failCount: 0)

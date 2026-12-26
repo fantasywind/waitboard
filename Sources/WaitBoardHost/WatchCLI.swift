@@ -37,6 +37,16 @@ public enum WatchCLI {
         }
     }
 
+    /// The preference change the requests ask for, whoever applies them.
+    public static func apply(_ requests: [WatchRequest], to prefs: inout Prefs) {
+        for w in requests {
+            let key = w.repo.lowercased()
+            prefs.extraRepos.removeAll { $0.lowercased() == key }
+            prefs.removedRepos.removeAll { $0.lowercased() == key }
+            if w.op == .add { prefs.extraRepos.append(w.repo) } else { prefs.removedRepos.append(w.repo) }
+        }
+    }
+
     public static func main(_ args: [String], directory: String = WaitFiles.watchDir, now: Date = Date(), notify: () -> Void = { AckCLI.postWakeup() }) -> Int32 {
         if args.contains("--help") || args.contains("-h") { print(usageText); return 0 }
         guard args.count == 2, let op = WatchRequest.Op(rawValue: args[0]) else { WaitCLI.stderr(usageText); return WaitExit.usage }
