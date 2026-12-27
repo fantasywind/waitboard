@@ -1,6 +1,6 @@
 cask "waitboard" do
-  version "0.10.0"
-  sha256 "13d3d77aa9231835d544c0e55d9e85e185a48ac4b755555c8ae9cea63fcd5693"
+  version "0.10.1"
+  sha256 "1ead276dbd02a170f6c86ba4bb83e20dc95fe75cc7482b45e92474aa80418459"
 
   url "https://github.com/fantasywind/waitboard/releases/download/v#{version}/WaitBoard-#{version}.zip"
   name "WaitBoard"
