@@ -175,8 +175,18 @@ public enum DaemonCLI {
         let installed = FileManager.default.fileExists(atPath: e.plistPath)
         let loaded = try runLaunchctl(e, ["print", "\(e.domain)/\(label)"]).status == 0
         let presence = AgentPresence.read(path: e.presencePath)
-        let alive = AgentLock.isHeld(path: e.lockPath)
-        return Status(installed: installed, loaded: loaded, agentAlive: alive, agentPid: alive ? presence?.pid : nil, plistPath: e.plistPath)
+        let polling = AgentLock.isHeld(path: e.lockPath)
+        // in relay mode an agent that follows another device holds no poller lock, only the relay's: it is running all the same
+        let relayPid = polling ? nil : relayAgentPid(supportDir: (e.lockPath as NSString).deletingLastPathComponent)
+        return Status(installed: installed, loaded: loaded, agentAlive: polling || relayPid != nil, agentPid: polling ? presence?.pid : relayPid, plistPath: e.plistPath)
+    }
+
+    private struct RelayOwnerFile: Decodable { let owner: String; let pid: Int32 }
+
+    static func relayAgentPid(supportDir: String) -> Int32? {
+        guard AgentLock.isHeld(path: supportDir + "/relay-owner.lock"), let data = FileManager.default.contents(atPath: supportDir + "/relay-owner.json"),
+              let owner = try? JSONDecoder().decode(RelayOwnerFile.self, from: data), owner.owner == "agent" else { return nil }
+        return owner.pid
     }
 
     public static func main(_ args: [String], environment: Environment = .current(), now: Date = Date()) -> Int32 {
