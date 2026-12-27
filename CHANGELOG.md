@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.1 — 2026-12-27
+
+### Fixed
+
+- The background service no longer ends when a program that asked it something hangs up before reading the answer.
+- `waitboard ... | head` under a parent that ignores SIGPIPE no longer aborts; the command keeps its own exit status.
+
 ## 0.10.0 — 2026-12-27
 
 ### Added
