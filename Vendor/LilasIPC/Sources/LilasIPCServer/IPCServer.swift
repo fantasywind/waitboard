@@ -193,7 +193,12 @@ public final class IPCServer: @unchecked Sendable {
         // Every descriptor the server serves stays out of any child process.
         FileDescriptors.setCloseOnExec(descriptor)
         var noSigPipe: Int32 = 1
-        _ = setsockopt(descriptor, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, socklen_t(MemoryLayout<Int32>.size))
+        // Fails (EINVAL) when the peer already hung up, as a client does that ran out of time in the accept queue.
+        // Answering it without the option would end this process with SIGPIPE.
+        guard setsockopt(descriptor, SOL_SOCKET, SO_NOSIGPIPE, &noSigPipe, socklen_t(MemoryLayout<Int32>.size)) == 0 else {
+            Darwin.close(descriptor)
+            return false
+        }
         _ = fcntl(descriptor, F_SETFL, fcntl(descriptor, F_GETFL) | O_NONBLOCK)
         let connection: ServerConnection? = lock.withLock {
             guard !stopped, connections.count < configuration.maxConnections else { return nil }

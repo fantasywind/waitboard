@@ -17,6 +17,23 @@ final class DescriptorTests: XCTestCase {
         XCTAssertTrue(accepted.allSatisfy(FileDescriptors.hasCloseOnExec))
     }
 
+    /// A client that ran out of time is gone before the server takes its connection; answering it must not end the process.
+    func testClientsThatHangUpBeforeTheyAreAcceptedDoNoHarm() throws {
+        let fixture = try ServerFixture()
+        defer { fixture.stop() }
+        for _ in 0..<300 {
+            let gone = try fixture.client()
+            gone.send(Frames.request(1, "hello"))
+        }
+        // The last of them may still hold their places.
+        let answered = try (0..<20).contains { _ in
+            if try fixture.client().call(2, "hello")?["result"] != nil { return true }
+            usleep(100_000)
+            return false
+        }
+        XCTAssertTrue(answered)
+    }
+
     /// Spawns a child with plain `posix_spawn` (everything not close-on-exec
     /// is inherited) and has it list the descriptors it holds.
     private func descriptorsHeldByChild() throws -> Set<Int32> {
