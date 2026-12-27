@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.2 — 2026-12-27
+
+### Fixed
+
+- Runner counts and their history no longer disappear when another device or agent polls GitHub without runner data; this device reads them itself, and old data says since when and why.
+- `waitboard daemon status` no longer says the agent is not running while it follows another device.
+
 ## 0.10.1 — 2026-12-27
 
 ### Fixed

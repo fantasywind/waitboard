@@ -8,7 +8,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.9"
-    MARKETING_VERSION: "0.10.1"
+    MARKETING_VERSION: "0.10.2"
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Manual
     "CODE_SIGN_STYLE[sdk=iphoneos*]": Automatic
