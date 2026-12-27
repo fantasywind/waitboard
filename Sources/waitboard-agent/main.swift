@@ -28,7 +28,8 @@ import WaitBoardAgentRelay
 
 func log(_ s: String) {
     let line = ISO8601DateFormatter().string(from: Date()) + " " + s + "\n"
-    FileHandle.standardError.write(Data(line.utf8))
+    // `write(contentsOf:)` throws on a broken pipe; `write(_:)` raises an exception nothing can catch.
+    try? FileHandle.standardError.write(contentsOf: Data(line.utf8))
 }
 
 struct AgentConfig {
@@ -282,6 +283,10 @@ func run(_ c: AgentConfig) throws {
     DispatchQueue.global().async { done.wait(); exit(0) }
     dispatchMain()
 }
+
+// A client that hung up (before it was accepted, or before its answer) must cost a failed write, never the
+// process. A handler, not SIG_IGN: child processes start with the default again.
+signal(SIGPIPE) { _ in }
 
 let args = Array(CommandLine.arguments.dropFirst())
 let command = args.first ?? "run"

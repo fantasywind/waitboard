@@ -101,6 +101,8 @@ var targets: [Target] = [
         name: "WaitBoardAgentIPCTests",
         dependencies: [
             "WaitBoardCore", "WaitBoardHost", "WaitBoardAgentIPC",
+            // Launched as a process by AgentProcessTests.
+            "waitboard-agent",
             .product(name: "LilasIPC", package: "LilasIPC", condition: .when(platforms: [.macOS])),
             .product(name: "LilasIPCServer", package: "LilasIPC", condition: .when(platforms: [.macOS])),
         ],
