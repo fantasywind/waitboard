@@ -26,7 +26,7 @@ public struct CLIRequestQueue<T: Codable> {
         for n in names where n.hasSuffix(".json") {
             let p = directory + "/" + n
             if let size = (try? FileManager.default.attributesOfItem(atPath: p))?[.size] as? Int, size > Self.maxFileBytes {
-                FileHandle.standardError.write(Data("waitboard: dropped an oversized request file (\(size) bytes): \(n)\n".utf8))
+                WaitCLI.stderr("waitboard: dropped an oversized request file (\(size) bytes): \(n)")
                 try? FileManager.default.removeItem(atPath: p)
                 continue
             }

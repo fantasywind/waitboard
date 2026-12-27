@@ -35,8 +35,10 @@ public enum CLIProcess {
 }
 
 public enum WaitCLI {
-    public static func stderr(_ s: String) { FileHandle.standardError.write(Data((s + "\n").utf8)) }
-    public static func say(_ s: String) { FileHandle.standardOutput.write(Data((s + "\n").utf8)) }
+    // `write(contentsOf:)` throws when the reader is gone (`waitboard ... | head` with SIGPIPE ignored by the parent);
+    // `write(_:)` raises an exception nothing can catch. The command goes on to its own exit status.
+    public static func stderr(_ s: String) { try? FileHandle.standardError.write(contentsOf: Data((s + "\n").utf8)) }
+    public static func say(_ s: String) { try? FileHandle.standardOutput.write(contentsOf: Data((s + "\n").utf8)) }
 
     /// Repo of `git remote get-url origin` in the working directory; no API call.
     public static func repoFromGit() -> String? {

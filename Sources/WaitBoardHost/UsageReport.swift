@@ -29,7 +29,7 @@ public enum UsageReport {
         var minutes = 60
         if let i = args.firstIndex(of: "--minutes") {
             guard i + 1 < args.count, let m = Int(args[i + 1]), m > 0, m <= 120 else {
-                FileHandle.standardError.write(Data("waitboard: --minutes takes 1 to 120\n".utf8)); return WaitExit.usage
+                WaitCLI.stderr("waitboard: --minutes takes 1 to 120"); return WaitExit.usage
             }
             minutes = m
         }

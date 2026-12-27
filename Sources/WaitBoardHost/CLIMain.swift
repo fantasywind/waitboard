@@ -28,7 +28,7 @@ public enum CLIMain {
     """
 
     public static func main(_ args: [String]) -> Int32 {
-        guard let cmd = args.first else { FileHandle.standardError.write(Data((usage + "\n").utf8)); return WaitExit.usage }
+        guard let cmd = args.first else { WaitCLI.stderr(usage); return WaitExit.usage }
         switch cmd {
         case "wait":
             if args.contains("--help") || args.contains("-h") { print(WaitArgParser.usageText); return 0 }
@@ -64,8 +64,8 @@ public enum CLIMain {
             return 0
         case "hook-mode":
             guard let v = args.dropFirst().first else { print(HookMode.current.rawValue); return 0 }
-            guard let m = HookMode(rawValue: v) else { FileHandle.standardError.write(Data("waitboard: hook-mode is off, guide or wrap\n".utf8)); return WaitExit.usage }
-            do { try HookMode.save(m); print(m.rawValue); return 0 } catch { FileHandle.standardError.write(Data("waitboard: cannot save: \(error.localizedDescription)\n".utf8)); return 1 }
+            guard let m = HookMode(rawValue: v) else { WaitCLI.stderr("waitboard: hook-mode is off, guide or wrap"); return WaitExit.usage }
+            do { try HookMode.save(m); print(m.rawValue); return 0 } catch { WaitCLI.stderr("waitboard: cannot save: \(error.localizedDescription)"); return 1 }
         case "usage":   // not in the help text: a measuring aid
             return UsageReport.main(Array(args.dropFirst()))
         case "--version", "version":
@@ -73,7 +73,7 @@ public enum CLIMain {
         case "--help", "-h", "help":
             print(usage); return 0
         default:
-            FileHandle.standardError.write(Data(("waitboard: unknown command \(cmd)\n" + usage + "\n").utf8)); return WaitExit.usage
+            WaitCLI.stderr("waitboard: unknown command \(cmd)\n" + usage); return WaitExit.usage
         }
     }
 }

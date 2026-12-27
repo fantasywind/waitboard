@@ -8,7 +8,7 @@ public enum ShadowCLI {
         var last = 10
         if let i = args.firstIndex(of: "--diffs"), i + 1 < args.count, let n = Int(args[i + 1]) { last = max(0, n) }
         guard let s = ShadowStats.load() else {
-            FileHandle.standardError.write(Data("waitboard shadow: no shadow run recorded in \(Paths.logDir) (start the app with WB_ENGINE=shadow)\n".utf8))
+            WaitCLI.stderr("waitboard shadow: no shadow run recorded in \(Paths.logDir) (start the app with WB_ENGINE=shadow)")
             return 1
         }
         if json {

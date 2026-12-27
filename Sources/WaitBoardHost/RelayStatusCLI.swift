@@ -4,7 +4,7 @@ import WaitBoardCore
 
 public enum RelayStatusCLI {
     public static func main(_ args: [String], directory: String = WaitFiles.supportDir) -> Int32 {
-        guard args.first == "status" else { FileHandle.standardError.write(Data("usage: waitboard relay status [--json]\n".utf8)); return WaitExit.usage }
+        guard args.first == "status" else { WaitCLI.stderr("usage: waitboard relay status [--json]"); return WaitExit.usage }
         let path = directory + "/relay.json"
         guard let data = FileManager.default.contents(atPath: path), let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             if args.contains("--json") { print("{\"mode\":\"standalone\"}") } else { print("mode: standalone (this Mac polls GitHub on its own)") }
