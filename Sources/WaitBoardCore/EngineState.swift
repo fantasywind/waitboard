@@ -86,6 +86,7 @@ extension Engine {
 
     /// Follower: replace the observable state with the holder's.
     public func applyView(_ v: EngineView, now: Date = Date()) {
+        let before = queue.runners
         snapshots = Dictionary(v.snapshots.map { ($0.target, $0) }) { a, _ in a }
         closedPRs = Set(v.closedPRs)
         trainSnapshots = v.trainSnapshots
@@ -99,6 +100,7 @@ extension Engine {
         appliedWaitState = v.waitState
         appliedInterval = v.nextInterval
         appliedQuota = v.quota
+        keepRunners(before: before, view: v, now: now)
     }
 
     /// Holder: the whole warm-start state for a handoff.
@@ -116,7 +118,9 @@ extension Engine {
         queueAskedAt = Dictionary(s.queueAskedAt.compactMap { k, v in RepoRef(slug: k).map { ($0, v) } }) { a, _ in a }
         runnersAskedAt = s.runnersAskedAt; listedAt = s.listedAt; waiterPolledAt = s.waiterPolledAt; backfilledAt = s.backfilledAt
         knownJobs = Dictionary(s.knownJobs.map { ($0.id, $0) }) { a, _ in a }
-        deadRepos = Set(s.deadRepos); runnerOrgsGone = Set(s.runnerOrgsGone); waiters = s.waiters
+        deadRepos = Set(s.deadRepos); waiters = s.waiters
+        // another device may have taken an organization it cannot see for a user account
+        runnerOrgsGone = Set(s.runnerOrgsGone.filter { !hasRunnerHistory($0, now: now) })
         tracker.import(s.tracker)
         if let log = s.trainLog { mergeTrainLog(log, now: now) }
         appliedWaitState = nil; appliedInterval = nil; appliedQuota = nil

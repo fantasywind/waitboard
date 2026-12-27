@@ -15,6 +15,9 @@ public struct BoardSummary: Codable, Equatable {
         public var accessDenied: Bool
         /// The runners of this architecture. Runners of an architecture without a group of its own (all offline) are listed in the organization's first group.
         public var members: [Member]
+        /// Set when the runners could not be read: when they were last read (null: never) and why
+        public var asOf: Date?
+        public var problem: String?
         public init(org: String, arch: String, busy: Int, total: Int, queued: Int, oldestWaitSeconds: Double, accessDenied: Bool = false, members: [Member] = []) {
             self.org = org; self.arch = arch; self.busy = busy; self.total = total; self.queued = queued; self.oldestWaitSeconds = oldestWaitSeconds; self.accessDenied = accessDenied
             self.members = members
@@ -27,6 +30,7 @@ public struct BoardSummary: Codable, Equatable {
                       total: try c.decode(Int.self, forKey: .total), queued: try c.decode(Int.self, forKey: .queued),
                       oldestWaitSeconds: try c.decode(Double.self, forKey: .oldestWaitSeconds), accessDenied: try c.decode(Bool.self, forKey: .accessDenied),
                       members: try c.decodeIfPresent([Member].self, forKey: .members) ?? [])
+            asOf = try c.decodeIfPresent(Date.self, forKey: .asOf); problem = try c.decodeIfPresent(String.self, forKey: .problem)
         }
     }
 
@@ -167,7 +171,7 @@ extension Engine {
             guard row.tone == .fail, !row.stale, let key = row.failureKey else { return nil }
             return BoardSummary.Failure(key: key, title: row.title, detail: row.rowStatus, url: row.prURL ?? row.runURL, seen: seenFailures.contains(key))
         }
-        return BoardSummary(updatedAt: now, runners: summaryRunners(b.runners), failures: failures, trains: trainEstimates(now: now),
+        return BoardSummary(updatedAt: now, runners: Self.carryingRunners(summaryRunners(b.runners), from: previous), failures: failures, trains: trainEstimates(now: now),
                             details: trainDetails(previous: previous, now: now), runs: runFacts(now: now), prs: prFacts(), liveJobs: liveJobs())
     }
 

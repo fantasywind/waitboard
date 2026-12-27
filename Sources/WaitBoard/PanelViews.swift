@@ -344,6 +344,10 @@ struct RunnerSection: View {
                                 CapacityBar(label: e.arch, busy: e.busy, total: e.total, estimated: true)
                             }
                         }
+                        if let stale = members.first(where: { $0.problem != nil }), let problem = stale.problem {
+                            Text(stale.asOf.map { "\(LF("As of %@", $0.formatted(date: .omitted, time: .shortened))) · \(L(problem))" } ?? L(problem))
+                                .font(.system(size: 11)).foregroundColor(Ink.tertiary).frame(maxWidth: .infinity, alignment: .leading)
+                        }
                         ForEach(members.filter { $0.total > 0 }) { g in CapacityBar(label: g.arch, busy: g.busy, total: g.total) }
                         if let util = model.board.runnerHistory[org]?.util, util.contains(where: { $0 != nil }) {
                             UtilStrip(values: util).padding(.leading, 46)

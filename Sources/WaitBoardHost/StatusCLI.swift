@@ -125,7 +125,7 @@ public enum StatusCLI {
         let summary = BoardSummary.read(path: summaryPath)
         if runners {
             if json { print(encode(RunnersReport(schemaVersion: schemaVersion, updatedAt: state.updatedAt, appRunning: appRunning(state), fresh: state.isFresh(now: now), runners: summary?.runners ?? []))); return 0 }
-            guard let list = summary?.runners, !list.isEmpty else { print("no runner group is known"); return 0 }
+            guard let list = summary?.runners, !list.isEmpty else { print("no runner data received yet"); return 0 }
             list.forEach { print(describe($0)) }
             return 0
         }
@@ -136,14 +136,33 @@ public enum StatusCLI {
         print("runs: \(r.counts.runsRunning) running, \(r.counts.runsFailed) failed   PRs open: \(r.counts.prsOpen)")
         print("unseen failures: \(r.counts.failuresUnseen)")
         r.failures.filter { !$0.seen }.forEach { print("  " + TerminalText.clean("\($0.key)  \($0.title): \($0.detail)")) }
-        print("runners: \(r.counts.runnersBusy)/\(r.counts.runnersTotal) busy, \(r.counts.runnersQueued) queued")
+        print(TerminalText.clean(runnersLine(r)))
         return 0
     }
 
+    /// Never "0/0": without data the line says so, and old data says since when and why.
+    static func runnersLine(_ r: Report) -> String {
+        let note = r.runners.first { $0.problem != nil }.map { staleNote($0) } ?? ""
+        if r.counts.runnersTotal == 0 {
+            let queued = r.counts.runnersQueued > 0 ? ", \(r.counts.runnersQueued) queued" : ""
+            if !note.isEmpty { return "runners: unknown\(queued)\(note)" }
+            return r.runners.contains { $0.accessDenied } ? "runners: no access to the runner list\(queued)" : "runners: unknown (no runner data received yet)\(queued)"
+        }
+        return "runners: \(r.counts.runnersBusy)/\(r.counts.runnersTotal) busy, \(r.counts.runnersQueued) queued\(note)"
+    }
+
+    static func staleNote(_ r: BoardSummary.Runner) -> String {
+        guard let problem = r.problem else { return "" }
+        guard let at = r.asOf else { return " (\(r.org): \(problem))" }
+        let f = DateFormatter(); f.dateFormat = "HH:mm"
+        return " (\(r.org) as of \(f.string(from: at)): \(problem))"
+    }
+
     static func describe(_ r: BoardSummary.Runner) -> String {
+        if r.problem != nil, r.total == 0 { return TerminalText.clean("\(r.org): runner list unavailable\(staleNote(r))") }
         if r.accessDenied { return TerminalText.clean("\(r.org): no access to the runner list" + (r.queued > 0 ? ", \(r.queued) queued" : "")) }
         var line = "\(r.org) \(r.arch): \(r.busy)/\(r.total) busy"
         if r.queued > 0 { line += ", \(r.queued) queued (oldest \(WaitEvaluator.short(r.oldestWaitSeconds)))" }
-        return TerminalText.clean(line)
+        return TerminalText.clean(line + staleNote(r))
     }
 }

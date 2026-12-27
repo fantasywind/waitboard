@@ -475,3 +475,9 @@
 "The Keychain refused to keep the relay keys on this Mac. Waiting does not help: check the login keychain in Keychain Access, then restart the background service." = "The Keychain refused to keep the relay keys on this Mac. Waiting does not help: check the login keychain in Keychain Access, then restart the background service.";
 "The background service is waiting." = "The background service is waiting.";
 "The background service is running but has not taken over the relay yet. WaitBoard keeps checking." = "The background service is running but has not taken over the relay yet. WaitBoard keeps checking.";
+"As of %@" = "As of %@";
+"no permission to list runners" = "no permission to list runners";
+"GitHub found no runner list" = "GitHub found no runner list";
+"GitHub quota used up" = "GitHub quota used up";
+"gh is not logged in" = "gh is not logged in";
+"GitHub could not be read" = "GitHub could not be read";

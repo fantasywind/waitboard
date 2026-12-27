@@ -113,6 +113,7 @@ public final class RelayHost: RelayHosting {
         applyRequestFiles()
         engine.waiters = manager.waiters(local: activeWaitRequests())
         if engine.waitersDue() { engine.pollWaiters(); writeState() }
+        if engine.readRunnersAsFollower() { writeState(); publish() }
         presence()
     }
 

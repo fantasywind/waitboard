@@ -475,3 +475,9 @@
 "The Keychain refused to keep the relay keys on this Mac. Waiting does not help: check the login keychain in Keychain Access, then restart the background service." = "鑰匙圈拒絕保存這台 Mac 的中繼站金鑰。等待無法解決：請在「鑰匙圈存取」檢查登入鑰匙圈，然後重新啟動背景服務。";
 "The background service is waiting." = "背景服務等待中。";
 "The background service is running but has not taken over the relay yet. WaitBoard keeps checking." = "背景服務正在執行，但尚未接手中繼站。WaitBoard 會持續偵測。";
+"As of %@" = "%@ 的資料";
+"no permission to list runners" = "沒有讀取 runner 清單的權限";
+"GitHub found no runner list" = "GitHub 查不到 runner 清單";
+"GitHub quota used up" = "GitHub 額度已用完";
+"gh is not logged in" = "gh 尚未登入";
+"GitHub could not be read" = "無法讀取 GitHub";

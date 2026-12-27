@@ -112,6 +112,8 @@ public struct RunnerGroupRow: Identifiable, Equatable {
     public var members: [RunnerMember] = []  // every runner of the organization, for the pop-up table
     public var queuedJobIDs: Set<Int> = []  // so an organization's queue is not counted twice across architectures
     public var accessDenied = false  // GitHub refused the runner list of this organization (needs organization admin access)
+    public var asOf: Date? = nil      // set with `problem`: when this organization's runners were last read
+    public var problem: String? = nil  // why they could not be read since
 }
 
 public struct Banner: Equatable, Identifiable {

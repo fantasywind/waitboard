@@ -54,6 +54,13 @@ public final class Engine {
     var runnersAskedAt: [String: Date] = [:]
     /// Each organization's runner list is fetched at most this often.
     static let runnersEvery: TimeInterval = 30
+    /// Last known runners kept beyond the poll or view that brought them (see RunnerContinuity.swift)
+    var keptRunners: [String: [ActionRunner]] = [:]
+    var runnersReadAt: [String: Date] = [:]
+    var runnerProblems: [String: String] = [:]
+    var followerRunnersAskedAt: [String: Date] = [:]
+    /// Organizations whose runners the last applied view carried
+    var viewRunnerOrgs = Set<String>()
     var pendingRuns: [BackfillRun] = []
     var listedAt: [String: Date] = [:]
     var backfilledAt: Date?
@@ -367,9 +374,14 @@ public final class Engine {
                 knownArchs[org, default: []].formUnion(found.map(\.arch))  // already normalized by ActionRunner.arch
                 recordCounts(org: org, runners: found, now: now)
                 runners += found
-            case .failure(.forbidden): denied.append(org)
-            case .failure(.notFound): runnerOrgsGone.insert(org)   // a user account, not an organization
-            case .failure: continue
+                runnersReadAt[org] = now; runnerProblems[org] = nil; keptRunners[org] = nil
+            case .failure(let f):
+                // what is asked next stays as in the TypeScript engine; the last answer is only kept for the board
+                if f == .forbidden { denied.append(org) }
+                if f == .notFound { runnerOrgsGone.insert(org) }   // a user account, not an organization
+                let known = queue.runners.filter { $0.org == org }
+                if !known.isEmpty { keptRunners[org] = known }
+                if keptRunners[org] != nil, f != .forbidden { runnerProblems[org] = Self.runnerProblem(f) }
             }
         }
         queueRepos = Array(liveRepos)
@@ -409,7 +421,7 @@ public final class Engine {
     // MARK: runner history
 
     /// One row per architecture of the organization, read from the runner list this poll already fetched (no extra request).
-    private func recordCounts(org: String, runners: [ActionRunner], now: Date) {
+    func recordCounts(org: String, runners: [ActionRunner], now: Date) {
         let present = runners.filter { $0.online || $0.busy }
         // sorted: a Set walks in a different order every launch, and samples of one instant would be stored in that order
         for arch in knownArchs[org, default: []].union(present.map(\.arch)).sorted() {
@@ -490,7 +502,7 @@ public final class Engine {
     private struct RESTResultBox { let json: Any }
 
     /// Jobs and runner counts of the last day per organization, as the panel's usage line and the Gantt chart draw them.
-    private func refreshRunnerHistories(now: Date) {
+    func refreshRunnerHistories(now: Date) {
         let from = now.addingTimeInterval(-24 * 3600)
         var out: [String: RunnerHistory] = [:]
         let refused = Set(queue.runnerOrgsDenied)
@@ -534,6 +546,7 @@ public final class Engine {
         let sessions = load.sessions
         let ctx = contexts(for: BoardBuilder.trackedSessions(sessions, now: now, prefs: prefs))
         let history = self.history
+        let queue = queueForBoard
         let input = BoardInput(
             now: now, sessions: sessions, formatUnreadable: load.formatUnreadable, cliVersions: load.cliVersions, contexts: ctx,
             snapshots: snapshots, trainSnapshots: trainSnapshots, queue: queue, githubFailure: failure, lastGitHubOK: lastOK,
@@ -542,6 +555,7 @@ public final class Engine {
             trains: trainConfigs, trainData: Array(trainData.values),
             trainIntegrators: Dictionary(uniqueKeysWithValues: trainConfigs.keys.map { ($0, history.trainIntegrators(repo: $0)) }))
         var board = BoardBuilder.build(input)
+        board.runners = markStaleRunners(board.runners)
         board.runnerHistory = runnerHistories
         board.quota = quota
         return board

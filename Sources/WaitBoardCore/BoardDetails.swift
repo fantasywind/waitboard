@@ -23,8 +23,24 @@ extension Engine {
                                            url: Self.jobURL(repo: $0.repo.slug, runID: $0.runID, jobID: $0.id))
                 })
             }
-            return BoardSummary.Runner(org: row.org, arch: row.arch, busy: row.busy, total: row.total, queued: row.queued, oldestWaitSeconds: row.oldestWait,
-                                       accessDenied: row.accessDenied, members: members)
+            var runner = BoardSummary.Runner(org: row.org, arch: row.arch, busy: row.busy, total: row.total, queued: row.queued, oldestWaitSeconds: row.oldestWait,
+                                             accessDenied: row.accessDenied, members: members)
+            runner.asOf = row.asOf; runner.problem = row.problem
+            return runner
+        }
+    }
+
+    /// An organization that cannot be read and has nothing in memory (after a restart) keeps what the last summary said.
+    static func carryingRunners(_ now: [BoardSummary.Runner], from previous: BoardSummary?) -> [BoardSummary.Runner] {
+        guard let previous else { return now }
+        return now.flatMap { r -> [BoardSummary.Runner] in
+            guard let problem = r.problem, r.total == 0, r.arch.isEmpty else { return [r] }
+            let old = previous.runners.filter { $0.org == r.org && $0.total > 0 }.map { o -> BoardSummary.Runner in
+                var kept = o
+                kept.problem = problem; kept.asOf = o.asOf ?? previous.updatedAt
+                return kept
+            }
+            return old.isEmpty ? [r] : old
         }
     }
 

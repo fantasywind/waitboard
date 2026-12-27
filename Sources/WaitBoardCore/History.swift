@@ -186,6 +186,15 @@ public final class History {
         run("INSERT INTO runner_counts VALUES(?,?,?,?,?)", [at.timeIntervalSince1970, org, arch, online, busy])
     }
 
+    /// Organizations that have had a runner online since `since`.
+    public func runnerOrgs(since: Date) -> [String] {
+        var out: [String] = []
+        run("SELECT DISTINCT org FROM runner_counts WHERE ts >= ? AND online > 0", [since.timeIntervalSince1970]) { st in
+            if let org = Self.text(st, 0) { out.append(org) }
+        }
+        return out
+    }
+
     public func runnerCounts(org: String, since: Date) -> [RunnerCountSample] {
         var out: [RunnerCountSample] = []
         run("SELECT ts, arch, online, busy FROM runner_counts WHERE org = ? COLLATE NOCASE AND ts >= ? ORDER BY ts", [org, since.timeIntervalSince1970]) { st in
