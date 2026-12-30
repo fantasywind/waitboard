@@ -132,4 +132,68 @@ final class HistoryReportTests: XCTestCase {
         _ = try series(.month)
         XCTAssertLessThan(Date().timeIntervalSince(began), 1)
     }
+
+    // MARK: days
+
+    private var utc: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }
+
+    private func runJob(_ id: Int, run: Int?, name: String = "test", ago: TimeInterval, conclusion: String? = "success", queuedEarlier: TimeInterval = 0) {
+        history.recordJob(id: id, repo: "Acme/Widget", labels: ["self-hosted"], workflow: "ci", queuedAt: now.addingTimeInterval(-ago - 100 - queuedEarlier),
+                          startedAt: now.addingTimeInterval(-ago - 60), completedAt: now.addingTimeInterval(-ago), jobName: name, runID: run,
+                          conclusion: conclusion, seenAt: now.addingTimeInterval(-ago))
+    }
+
+    private func days(_ summary: BoardSummary? = nil) throws -> (days: [[String: Any]], report: [String: Any]) {
+        let report = try HistoryReport.report(path: path, range: .week, state: nil, summary: summary, now: now, calendar: utc)
+        return (try XCTUnwrap(report["days"] as? [[String: Any]]), report)
+    }
+
+    private func repo(_ day: [String: Any]) -> [String: Any]? { (day["repos"] as? [[String: Any]])?.first }
+    private func read(_ day: [String: Any]) -> String? { (day["read"] as? [String: String])?["acme"] }
+
+    func testDaysCountRunsNotJobsAndTheLatestTryDecides() throws {
+        runJob(1, run: 1, ago: 30)
+        runJob(2, run: 1, name: "lint", ago: 20)
+        // failed, then passed when run again
+        runJob(3, run: 2, ago: 25, conclusion: "failure", queuedEarlier: 500)
+        runJob(4, run: 2, ago: 10)
+        runJob(5, run: 3, ago: 15, conclusion: "failure")
+        runJob(6, run: 3, name: "lint", ago: 15, conclusion: "failure")
+        runJob(7, run: 4, ago: 15, conclusion: "cancelled")
+        runJob(8, run: 5, ago: 15, conclusion: "skipped")
+        let (all, report) = try days()
+        XCTAssertEqual(all.count, 30)
+        let today = try XCTUnwrap(repo(all[29]))
+        XCTAssertEqual([today["passed"] as? Int, today["failed"] as? Int, today["cancelled"] as? Int], [2, 1, 1])
+        XCTAssertEqual(today["failed_jobs"] as? [String], ["lint", "test"])
+        XCTAssertEqual((report["days_repos"] as? [[String: Any]])?.first?["median_seconds"] as? Int, 73)
+        XCTAssertNil((try HistoryReport.report(path: path, range: .day, state: nil, summary: nil, now: now))["days"])
+    }
+
+    func testADayBeforeTheRecordOrWithoutReadingsIsNotAQuietDay() throws {
+        // the record begins two days ago; readings cover today only
+        runJob(1, run: 1, ago: 2 * 86_400)
+        let midnight = utc.startOfDay(for: now)
+        for t in stride(from: midnight.timeIntervalSince1970, through: now.timeIntervalSince1970, by: 300) {
+            history.recordRunnerCount(org: "acme", arch: "x64", online: 1, busy: 0, at: Date(timeIntervalSince1970: t))
+        }
+        let all = try days().days
+        XCTAssertEqual(read(all[26]), "none")
+        XCTAssertEqual(read(all[28]), "none", "no readings that day")
+        XCTAssertEqual(read(all[29]), "full")
+        XCTAssertEqual(repo(all[27])?["passed"] as? Int, 1, "a run is counted even where the readings are missing")
+    }
+
+    func testARowWithoutARunMakesItsDayPartialAndARunStillGoingIsNotCounted() throws {
+        runJob(1, run: nil, ago: 40 * 60, conclusion: nil)
+        runJob(2, run: 7, ago: 20)
+        history.recordRunnerCount(org: "acme", arch: "x64", online: 1, busy: 0, at: now.addingTimeInterval(-86_400 * 3))
+        runJob(3, run: 8, ago: 4 * 86_400)
+        let all = try days().days
+        XCTAssertEqual(all.compactMap { repo($0)?["passed"] as? Int }.reduce(0, +), 2)
+    }
 }

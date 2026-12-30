@@ -206,6 +206,8 @@ A refusal is `{ "schemaVersion": 1, "ok": false, "action": "rerun", "error": { "
 - `jobs`: the jobs on your own runners that finished inside the range, plus the queued and running ones, oldest queued first. At most 2000, the newest; `jobs_truncated` says some were left out.
 - `capacity`: each change of the online runner count per organization and architecture, including the count at the start of the range and the first one after a gap.
 - `gaps`: spans with no runner reading (nothing was polling).
+- `days` (with `--range 7d` or `30d`): the last 30 local calendar days, today last, whatever the range. Each has `date`, `from`, `to`, `read` per organization (`full`, `partial` or `none`: a `none` day was not read, so it is not a quiet one) and `repos` with the finished runs on your own runners (`passed`, `failed`, `cancelled`, and for failures `failed_jobs`, at most five, plus `failed_jobs_more`). A run counts once, on the day its last job ended. It is not cut at 2000 jobs.
+- `days_repos`: per repository, the median length of the successful runs of those days (`median_seconds`).
 - `trains` (the latest 24 trips, whatever the range) also has `title`, `url`, `driver` (the account that opened the train), `reason`, `member_prs` and `removed_prs`.
 
 ```json
@@ -215,6 +217,9 @@ A refusal is `{ "schemaVersion": 1, "ok": false, "action": "rerun", "error": { "
   "jobs_truncated": false,
   "capacity": [ { "at": 1767600000, "org": "acme", "class": "x64", "online": 2 } ],
   "gaps": [ { "org": "acme", "from": 1767590000, "to": 1767593600 } ],
+  "days": [ { "date": "2026-01-05", "from": 1767571200, "to": 1767657600, "read": { "acme": "full" },
+              "repos": [ { "repo": "acme/widget", "passed": 12, "failed": 1, "cancelled": 0, "failed_jobs": [ "build" ], "failed_jobs_more": 0 } ] } ],
+  "days_repos": [ { "repo": "acme/widget", "median_seconds": 210 } ],
   "trains": [ { "repo": "acme/widget", "number": 9, "driver": "train-bot", "outcome": "failed", "started_at": 1767590000, "ended_at": 1767591000,
                 "reason": "CI failed", "member_prs": [ { "number": 7, "title": "Fix the widget", "author": "octocat", "url": "https://github.com/acme/widget/pull/7", "merged": false } ],
                 "removed_prs": [ { "number": 7, "title": "Fix the widget", "url": "https://github.com/acme/widget/pull/7", "reason": "CI failed" } ] } ] }

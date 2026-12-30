@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `waitboard history --json` with `--range 7d` or `30d` also answers `days`: finished runs per repository for each of the last 30 local days, with the failed job names and whether the day was read, and `days_repos` with each repository's median run length. Unlike `jobs`, it is not cut at 2000.
+
 ## 0.10.2 — 2026-12-27
 
 ### Fixed

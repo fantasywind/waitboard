@@ -102,6 +102,41 @@ public enum HistoryReport {
         return rows
     }
 
+    /// What `days` is counted from: its own span, whatever the range of the report.
+    static func readDays(path: String, from: Double) throws -> HistoryDays.Source {
+        var db: OpaquePointer?
+        defer { sqlite3_close(db) }
+        guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else { throw ReadError(description: "cannot open the history database") }
+        sqlite3_busy_timeout(db, 3000)
+        func query(_ sql: String, _ since: Double?, _ row: (OpaquePointer) -> Void) throws {
+            var statement: OpaquePointer?
+            defer { sqlite3_finalize(statement) }
+            guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK, let st = statement else { throw ReadError(description: String(cString: sqlite3_errmsg(db))) }
+            if let since { sqlite3_bind_double(st, 1, since) }
+            var code = sqlite3_step(st)
+            while code == SQLITE_ROW { row(st); code = sqlite3_step(st) }
+            guard code == SQLITE_DONE else { throw ReadError(description: String(cString: sqlite3_errmsg(db))) }
+        }
+        func text(_ st: OpaquePointer, _ i: Int32) -> String? { sqlite3_column_text(st, i).map { String(cString: $0) } }
+        var source = HistoryDays.Source()
+        try query("""
+            SELECT repo, run_id, job_id, job_name, workflow, queued_at, started_at, completed_at, conclusion FROM job_samples
+            WHERE completed_at >= ? AND labels LIKE '%self-hosted%' AND COALESCE(runner_name, '') NOT LIKE 'GitHub Actions%'
+            """, from) { st in
+            source.rows.append(HistoryDays.Row(
+                repo: text(st, 0) ?? "", runID: sqlite3_column_type(st, 1) == SQLITE_NULL ? nil : Int(sqlite3_column_int64(st, 1)),
+                jobID: Int(sqlite3_column_int64(st, 2)), name: text(st, 3) ?? "", workflow: text(st, 4) ?? "", queued: sqlite3_column_double(st, 5),
+                started: sqlite3_column_double(st, 6), completed: sqlite3_column_double(st, 7), conclusion: text(st, 8)))
+        }
+        try query("SELECT ts, org FROM runner_counts WHERE ts >= ?", from - Gantt.gapThreshold) { st in
+            source.readings[(text(st, 1) ?? "").lowercased(), default: []].append(sqlite3_column_double(st, 0))
+        }
+        try query("SELECT MIN(t) FROM (SELECT MIN(completed_at) AS t FROM job_samples UNION ALL SELECT MIN(ts) FROM runner_counts)", nil) { st in
+            source.recordFrom = sqlite3_column_type(st, 0) == SQLITE_NULL ? nil : sqlite3_column_double(st, 0)
+        }
+        return source
+    }
+
     // MARK: buckets
 
     struct Window {
@@ -283,13 +318,21 @@ public enum HistoryReport {
         return row
     }
 
-    public static func report(path: String, range: Range, state: WaitState?, summary: BoardSummary?, now: Date = Date()) throws -> [String: Any] {
+    /// `calendar` cuts `days`, which the reports of a week and longer carry.
+    public static func report(path: String, range: Range, state: WaitState?, summary: BoardSummary?, now: Date = Date(),
+                              calendar: Calendar = Calendar(identifier: .gregorian)) throws -> [String: Any] {
         let window = Window(range: range, now: now)
         let rows = try read(path: path, from: window.from)
         let present = current(state, summary: summary, now: now)
-        return build(rows, range: range, window: window, current: present, updatedAt: state?.updatedAt,
-                     live: present == nil ? [] : summary?.liveJobs ?? [],
-                     orgs: Set((summary?.runners ?? []).filter { $0.total > 0 }.map { $0.org.lowercased() }))
+        let live = present == nil ? [] : summary?.liveJobs ?? []
+        let orgs = Set((summary?.runners ?? []).filter { $0.total > 0 }.map { $0.org.lowercased() })
+        var out = build(rows, range: range, window: window, current: present, updatedAt: state?.updatedAt, live: live, orgs: orgs)
+        guard range == .week || range == .month, let first = HistoryDays.bounds(now: now, calendar: calendar).first else { return out }
+        let days = HistoryDays.build(try readDays(path: path, from: first.timeIntervalSince1970), live: Set(live.map(\.runID)),
+                                     orgs: orgs, now: now, calendar: calendar)
+        out["days"] = days.days
+        out["days_repos"] = days.repos
+        return out
     }
 
     static func build(_ rows: Rows, range: Range, window w: Window, current: Current?, updatedAt: Date?,
