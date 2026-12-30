@@ -14,10 +14,13 @@ cask "waitboard" do
 
   # Runs on install and on `brew upgrade` (Homebrew's upgrade installs the new cask's artifacts, postflight included). A LaunchAgent that is already loaded keeps
   # running the old binary after the app bundle is replaced, so it is restarted; when it is not loaded (first install, or never set up) nothing happens.
-  postflight do
-    agent = "gui/#{Process.uid}/com.waitboard.agent"
-    loaded = system_command("/bin/launchctl", args: ["print", agent], print_stderr: false, must_succeed: false).exit_status.zero?
-    system_command "/bin/launchctl", args: ["kickstart", "-k", agent] if loaded
+  postflight_steps do
+    run "/bin/sh",
+        args: [
+          "-c",
+          'agent="gui/$(/usr/bin/id -u)/com.waitboard.agent"; ' \
+          'if /bin/launchctl print "$agent" >/dev/null 2>&1; then exec /bin/launchctl kickstart -k "$agent"; fi',
+        ]
   end
 
   # `uninstall` also runs on `brew upgrade`, so the LaunchAgent must not be
